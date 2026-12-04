@@ -45,9 +45,9 @@ export function applyNnbArtDirection(THREE, scene, renderer) {
 
   // A compact three-step ramp gives existing gym surfaces an anime/cel-shaded read.
   const ramp = new Uint8Array([
-    22, 22, 20, 255,
-    103, 112, 80, 255,
-    232, 224, 190, 255,
+    22, 22, 22, 255,
+    112, 112, 112, 255,
+    232, 232, 232, 255,
   ]);
   const gradientMap = new THREE.DataTexture(ramp, 3, 1, THREE.RGBAFormat);
   gradientMap.minFilter = THREE.NearestFilter;
