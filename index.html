@@ -97,8 +97,8 @@ if(!cafe){
   marker('Listening Room',9,1.5,-6,'Lo-fi listening station. A live 24/7 radio and artist-curated sets are planned; this demo includes a locally generated ambient tone.');marker('Coffee Bar',-7,1.6,-8.2,'NorthLeftChef café. In the future, visitors can meet, order, and redeem digital experiences here.');marker('Sol Road Connection',0,1.6,-12,'The future Sol Road entrance connects this virtual café to the Portland neighborhood and 1AGE World.');
   light(0xf9a567,25,-8,5,-6,22);light(0x8873db,20,8,5,-10,22);light(0xe7b8a2,10,0,6,4,22);
 }
-if (!cafe) applyNnbArtDirection(THREE, scene, renderer);
 for(let x of [-14.6,14.6])for(let z of [-12,0,12]){box(.18,5,.18,x,2.5,z,cafe?0x7b5a45:0x2c5554)}
+if (!cafe) applyNnbArtDirection(THREE, scene, renderer);
 let yaw=0,pitch=0;let pressed=new Set(),active=true,dragging=false,lastX=0,lastY=0;const panel=document.querySelector('#panel');
 function look(dx,dy){yaw-=dx*.003;pitch=Math.max(-1.35,Math.min(1.35,pitch-dy*.003));camera.rotation.set(pitch,yaw,0,'YXZ')}
 renderer.domElement.addEventListener('click',()=>{if(active&&!round&&!document.pointerLockElement&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.().catch(()=>{})});document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement)look(e.movementX,e.movementY)});renderer.domElement.addEventListener('pointerdown',e=>{if(round)return;dragging=true;lastX=e.clientX;lastY=e.clientY});renderer.domElement.addEventListener('pointermove',e=>{if(dragging&&!document.pointerLockElement){look(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY}});window.addEventListener('pointerup',()=>dragging=false);
