@@ -1,3 +1,124 @@
+/* NNB art direction — scoped to the NNB experience only. */
+:root {
+  color-scheme: dark;
+  --nnb-black: #0b0b0b;
+  --nnb-charcoal: #161616;
+  --nnb-ink: #1c1c18;
+  --nnb-forest: #2a462b;
+  --nnb-olive: #565f3a;
+  --nnb-sage: #687050;
+  --nnb-khaki: #9a8b64;
+  --nnb-lime: #7cff00;
+}
+body.nnb-art-direction {
+  background: var(--nnb-black);
+  color: #e9e5d7;
+  font-family: "Arial Narrow", "Roboto Condensed", ui-monospace, monospace;
+}
+.nnb-art-direction .brand {
+  color: var(--nnb-khaki);
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+.nnb-art-direction .sub {
+  color: var(--nnb-lime);
+  letter-spacing: .16em;
+}
+.nnb-art-direction #vr,
+.nnb-art-direction #help,
+.nnb-art-direction #mute,
+.nnb-art-direction #hq1-exit {
+  border: 1px solid #687050;
+  border-radius: 3px;
+  background: #0b0b0be8;
+  color: #e9e5d7;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+.nnb-art-direction #center {
+  border-color: var(--nnb-lime);
+  box-shadow: 0 0 0 4px #7cff0018, 0 0 12px #7cff0080;
+}
+.nnb-art-direction #prompt {
+  border: 1px solid #7cff0080;
+  border-radius: 2px;
+  background: #0b0b0bf0;
+  color: #e9e5d7;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.nnb-art-direction #intro {
+  background: linear-gradient(145deg, #050605f2, #161b10e8 58%, #050605f5);
+}
+.nnb-art-direction #intro .card {
+  border: 1px solid #687050;
+  border-left: 3px solid var(--nnb-lime);
+  border-radius: 2px;
+  background: #0b0b0bf2;
+  box-shadow: 0 24px 100px #000e;
+  text-align: left;
+}
+.nnb-art-direction #intro h1 {
+  color: var(--nnb-khaki);
+  font-family: "Arial Narrow", "Roboto Condensed", ui-monospace, monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.nnb-art-direction #intro p { color: #c7c4b3; }
+.nnb-art-direction #enter {
+  border: 1px solid var(--nnb-lime);
+  border-radius: 2px;
+  background: var(--nnb-lime);
+  color: #0b0b0b;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+.nnb-art-direction #panel {
+  border: 1px solid var(--nnb-lime);
+  border-left: 3px solid var(--nnb-lime);
+  border-radius: 2px;
+  background: #0b0b0bf5;
+  color: #e9e5d7;
+  box-shadow: 0 12px 80px #000e;
+}
+.nnb-art-direction #panel h2,
+.nnb-art-direction #bag-workout h2 {
+  color: var(--nnb-khaki);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.nnb-art-direction #panel p { color: #c7c4b3; }
+.nnb-art-direction #close,
+.nnb-art-direction #bag-workout button,
+.nnb-art-direction #mobile button {
+  border: 1px solid #687050;
+  border-radius: 2px;
+  background: #161616;
+  color: #e9e5d7;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.nnb-art-direction #bag-workout {
+  border: 1px solid #7cff0080;
+  border-left: 3px solid var(--nnb-lime);
+  border-radius: 2px;
+  background: #0b0b0bf5;
+  color: #e9e5d7;
+  box-shadow: 0 12px 80px #000e;
+}
+.nnb-art-direction #bag-workout progress { accent-color: var(--nnb-lime); }
+.nnb-art-direction #info {
+  color: var(--nnb-khaki);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.nnb-art-direction #mobile button:active,
+.nnb-art-direction #bag-workout button:active {
+  border-color: var(--nnb-lime);
+  color: var(--nnb-lime);
+}
+
+/* Existing mobile layout and training controls are retained. */
 #mobile{display:block;right:auto;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom))}
 #mobile .move{display:none}
 #hud #prompt{bottom:max(78px,calc(env(safe-area-inset-bottom) + 55px));white-space:normal;width:max-content}
