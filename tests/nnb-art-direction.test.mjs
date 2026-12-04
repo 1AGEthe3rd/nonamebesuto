@@ -8,7 +8,7 @@ test('NNB keeps its electric lime as a deliberate signal accent', () => {
 
 test('NNB maps dark and neutral materials into its approved palette', () => {
   assert.equal(getNnbPaletteColor(0x050607), NNB_PALETTE.black);
-  assert.equal(getNnbPaletteColor(0x303030), NNB_PALETTE.ink);
+  assert.equal(getNnbPaletteColor(0x555555), NNB_PALETTE.ink);
   assert.equal(getNnbPaletteColor(0xffffff), NNB_PALETTE.khaki);
 });
 
