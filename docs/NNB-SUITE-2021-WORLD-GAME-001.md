@@ -14,7 +14,7 @@ Status: active design/build branch; concept only, not a lease, construction plan
 - Rent advertised: $13.80/SF/year, Triple Net (NNN), term negotiable
 - Listing URL: https://www.loopnet.com/Listing/2021-2033-NE-Martin-Luther-King-Jr-Blvd-Portland-OR/22588643/
 
-**Suite identification rule:** NNB's primary target is the 5,750 sq ft first-floor Suite 2021 only. Do not merge it with the other separately advertised suites or assume NNB controls them. The other smaller suites may be represented as optional neighboring training destinations in a future game expansion, but only after their availability, boundaries, and lease rights are confirmed.
+**Suite identification rule:** NNB's primary target is the 5,750 sq ft first-floor Suite 2021. The listing separately identifies three smaller spaces: first-floor Suite 2025 (850 sq ft), first-floor Suite 2027 (900 sq ft), and second-floor Suite 2033 (1,500 sq ft). A related marketing description calls the three smaller units former yoga/studio spaces. They are not automatically part of the Suite 2021 lease. Treat them as optional adjacent NNB training destinations in the game and possible future real-world expansion only after availability, boundaries, access, and lease rights are confirmed.
 
 ## Source accuracy and drawing rules
 
@@ -34,6 +34,15 @@ NNB is a **1AGE game**, not merely a static virtual tour. The Suite 2021 environ
 - Creative influence: energetic anime atmosphere, strong world-building, memorable original characters, expressive training spaces and original music; do not copy Naruto or other protected characters/worlds.
 - The new NNB art direction is not locked to the old generic gym or the previous olive/lime draft.
 - Preserve the existing game identity and working controls while the new environment is developed separately.
+
+## Four-suite NNB campus concept (optional expansion)
+
+- **Suite 2021 — 5,750 sq ft, first floor:** primary NNB headquarters, boxing ring, reception, bag work and core game loop.
+- **Suite 2025 — 850 sq ft, first floor:** proposed mobility / recovery studio.
+- **Suite 2027 — 900 sq ft, first floor:** proposed group technique / footwork studio.
+- **Suite 2033 — 1,500 sq ft, second floor:** proposed coaching academy, event / viewing room or advanced training space.
+
+The smaller studios are a future campus concept, not confirmed NNB premises. In the game they may appear as clearly marked neighboring doors or locked expansion spaces until the real-world tenancy is confirmed. Do not imply the founder has leased or controls them.
 
 ## Proposed spatial program (conceptual, not measured)
 
