@@ -16,6 +16,7 @@ import { addMlkGymEnvironment } from './mlk-gym-environment.mjs';
 import { addSuite2021Environment } from './suite-2021-environment.mjs';
 import { gymArrival, hq1Doorway, returnToHQ1 } from './venue-entry.mjs';
 const studioPreview = new URLSearchParams(location.search).get('preview') === '1';
+const testMode = new URLSearchParams(location.search).get('test') === '1';
 if (studioPreview) document.body.classList.add('project-preview');
 const mode='gym', cafe=mode==='cafe', accent=new THREE.Color('#1bfd9c');
 const scene=new THREE.Scene();scene.background=new THREE.Color(cafe?0x090c19:0x070a0d);scene.fog=new THREE.FogExp2(cafe?0x151124:0x080e12,cafe?.018:.021);
@@ -103,7 +104,9 @@ let yaw=0,pitch=0;let pressed=new Set(),active=true,dragging=false,lastX=0,lastY
 function look(dx,dy){yaw-=dx*.003;pitch=Math.max(-1.35,Math.min(1.35,pitch-dy*.003));camera.rotation.set(pitch,yaw,0,'YXZ')}
 renderer.domElement.addEventListener('click',()=>{if(active&&!round&&!document.pointerLockElement&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.().catch(()=>{})});document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement)look(e.movementX,e.movementY)});renderer.domElement.addEventListener('pointerdown',e=>{if(round)return;dragging=true;lastX=e.clientX;lastY=e.clientY});renderer.domElement.addEventListener('pointermove',e=>{if(dragging&&!document.pointerLockElement){look(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY}});window.addEventListener('pointerup',()=>dragging=false);
 window.addEventListener('keydown',e=>{pressed.add(e.code);if (!e.repeat && e.code==='KeyE')interact();if(e.code==='Escape'){if(round)closeRound();else panel.style.display='none';}if(round && !e.repeat && ['KeyQ','KeyR'].includes(e.code)) hit(e.code==='KeyQ'?'left':'right')});window.addEventListener('keyup',e=>pressed.delete(e.code));document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);pressed.add(k)});for(let event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>pressed.delete(k))});document.querySelector('#interact').onclick=interact;
-function nearest(){let best=null,dist=hq1Doorway.range;for(let i of interactions){let d=camera.position.distanceTo(i.position);if(d<dist){dist=d;best=i}}return best}const doorRay = new THREE.Raycaster();
+function nearest(){let best=null,dist=hq1Doorway.range;for(let i of interactions){let d=camera.position.distanceTo(i.position);if(d<dist){dist=d;best=i}}return best}
+if (testMode) window.__NNB_TEST__ = { camera, nearest, markerLabels: interactions.map(item => item.label) };
+const doorRay = new THREE.Raycaster();
 function selectExitDoor(clientX, clientY) {
   if (round || panel.style.display === 'block' || !exitDoor || nearest()?.label !== 'HQ1 exit') return false;
   const bounds = renderer.domElement.getBoundingClientRect();
