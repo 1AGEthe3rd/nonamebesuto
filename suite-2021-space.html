@@ -136,7 +136,11 @@ function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.
  if(keys.has('KeyW'))m.add(f);if(keys.has('KeyS'))m.sub(f);if(keys.has('KeyD'))m.add(r);if(keys.has('KeyA'))m.sub(r);
  if(m.lengthSq()){m.normalize().multiplyScalar(14*dt);camera.position.add(m)}
  camera.position.x=THREE.MathUtils.clamp(camera.position.x,-W/2+1.5,W/2-1.5);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-D/2+1.5,D/2-1.5);
- camera.position.y=camera.position.y>mezzY+2?camera.position.y:5.5;
+ const stairT=THREE.MathUtils.clamp((-camera.position.z-3)/14,0,1);
+ const stairX=THREE.MathUtils.lerp(-1,-8,stairT);
+ const onStairs=camera.position.z<=-3&&camera.position.z>=-17&&Math.abs(camera.position.x-stairX)<3.5;
+ const onMezz=camera.position.x>=mezzX-mezzW/2&&camera.position.x<=mezzX+mezzW/2&&camera.position.z>=mezzZ-mezzD/2&&camera.position.z<=mezzZ+mezzD/2;
+ camera.position.y=onStairs?5.5+stairT*mezzY:(onMezz?mezzY+5.5:5.5);
  }
  renderer.render(scene,camera)}
 tick();
