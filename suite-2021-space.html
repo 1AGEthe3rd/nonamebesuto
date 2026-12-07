@@ -38,6 +38,14 @@ function box(w,h,d,x,y,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
 function beam(a,b,r,m){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),delta=new THREE.Vector3().subVectors(B,A);const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,delta.length(),8),m);o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());scene.add(o);return o}
 function railBar(a,b,r=.12){beam(a,b,r,rail)}
 function pointLight(x,y,z,intensity=65){const l=new THREE.PointLight(0xffe0b8,intensity,38,2);l.position.set(x,y,z);scene.add(l)}
+function signLabel(label,x,y,z,width=2.4,height=.55,ink='#f4f0e8',background='rgba(18,31,39,.82)'){
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+ const ctx=canvas.getContext('2d');ctx.clearRect(0,0,512,128);ctx.fillStyle=background;ctx.fillRect(0,0,512,128);
+ ctx.font='700 76px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=ink;ctx.fillText(label,256,66);
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,height),new THREE.MeshBasicMaterial({map:texture,transparent:true,side:THREE.DoubleSide}));
+ mesh.position.set(x,y,z);scene.add(mesh);return mesh;
+}
 // Main first-floor shell.
 box(W,.5,D,0,-.25,0,concrete);
 box(W,H,.5,0,H/2,-D/2,wall);
@@ -64,6 +72,7 @@ box(1.5,H-1,.45,15,H/2,D/2,steel);
 box(1.5,H-1,.45,39,H/2,D/2,steel);
 box(1.1,7,.55,27,3.5,D/2-.25,steel);
 for(let x=18;x<=36;x+=6)box(.16,7,.18,x,3.5,D/2-.12,steel);
+signLabel('2021',27,5.35,D/2-.08,2.2,.5,'#ffffff','rgba(20,35,43,.78)');
 // Side/back windows and masonry piers.
 for(let z=-21;z<=19;z+=13){
   box(.14,5.5,.18,-W/2+.28,10,z,steel);box(.12,5,.12,-W/2+.3,10,z,glass);
@@ -74,6 +83,15 @@ box(22,10,.35,28,5.1,12,wall);
 box(.3,10,13,17,5.1,18,dark);
 box(13,3,2.2,31,1.5,18,wood);
 box(13,.35,2.4,31,3.15,18,dark);
+// Reception photo reference: add a return to make the wood counter read as an L-shaped desk.
+box(2.2,3,1.0,24.6,1.5,17.2,wood);
+box(2.35,.35,1.1,24.6,3.15,17.2,dark);
+// Three understated pendant fixtures over the reception counter.
+for(const x of [26,32,37]){
+ beam([x,H-1.2,15],[x,8.4,15],.045,steel);
+ const shade=new THREE.Mesh(new THREE.CylinderGeometry(.18,.48,.28,16),steel);
+ shade.position.set(x,8.25,15);scene.add(shade);pointLight(x,8.0,15,28);
+}
 box(1.4,2.4,.25,25,1.2,16,white);
 box(1.4,2.4,.25,37,1.2,16,white);
 // Low raised concrete work/platform visible in the original interior photographs.
@@ -114,6 +132,13 @@ for(let z=-D/2+5;z<D/2-2;z+=11.5){
   beam([-W/2+2,H-1,z],[0,H-5,z],.16,wood);
   beam([0,H-5,z],[W/2-2,H-1,z],.16,wood);
   beam([-W/2+2,H-5,z],[W/2-2,H-5,z],.13,wood);
+}
+// Permit energy documentation identifies roof skylights. Their exact positions are
+// not available yet, so these four glazed roof panels are visual placeholders.
+const skylightMaterial=new THREE.MeshStandardMaterial({color:0x9bbec5,roughness:.2,metalness:.08,transparent:true,opacity:.34,side:THREE.DoubleSide});
+for(const [x,z] of [[-27,-17],[-2,-17],[22,17],[0,17]]){
+ const pane=new THREE.Mesh(new THREE.PlaneGeometry(12,5),skylightMaterial);
+ pane.rotation.x=-Math.PI/2;pane.position.set(x,H-.45,z);scene.add(pane);
 }
 // Long rectangular HVAC trunk and branches.
 box(3,1.8,43,5,H-3,-2,dark);
