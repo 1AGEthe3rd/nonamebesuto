@@ -178,7 +178,7 @@ addEventListener('keyup',e=>keys.delete(e.code));
 const clock=new THREE.Clock();
 function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04);
  if(mode==='walk'){const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),m=new THREE.Vector3();
- if(keys.has('KeyW'))m.add(f);if(keys.has('KeyS'))m.sub(f);if(keys.has('KeyD'))m.add(r);if(keys.has('KeyA'))m.sub(r);m.addScaledVector(f,-Math.abs(gy)<0?0:gy);m.addScaledVector(r,gx);m.addScaledVector(f,-moveTouch.y);m.addScaledVector(r,moveTouch.x);
+ if(keys.has('KeyW'))m.add(f);if(keys.has('KeyS'))m.sub(f);if(keys.has('KeyD'))m.add(r);if(keys.has('KeyA'))m.sub(r);m.addScaledVector(f,-gy);m.addScaledVector(r,gx);m.addScaledVector(f,-moveTouch.y);m.addScaledVector(r,moveTouch.x);
  if(m.lengthSq()){m.normalize().multiplyScalar(14*dt);camera.position.add(m)}
  camera.position.x=THREE.MathUtils.clamp(camera.position.x,-W/2+1.5,W/2-1.5);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-D/2+1.5,D/2-1.5);
  const stairT=THREE.MathUtils.clamp((-camera.position.z-3)/14,0,1);
