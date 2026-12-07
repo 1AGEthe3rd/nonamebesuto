@@ -14,8 +14,8 @@ export function addSuite2021Environment(THREE, scene, { box, cyl, text, light, m
   // Arrival identity: warehouse-style entrance and a dedicated NNB welcome point.
   box(5.4, .18, 1.0, 8.4, .20, 11.8, 0x202829);
   box(4.9, .10, .72, 8.4, .36, 11.8, 0x4a514d);
-  text('NNB  /  SUITE 2021', 8.4, 2.55, 10.1, .27, '#e9ddc8');
-  text('WELCOME · CHECK IN · BEGIN', 8.4, 2.12, 10.1, .12, '#8cff32');
+  text('NNB  /  SUITE 2021', 8.4, 2.55, 10.1, .42, '#e9ddc8');
+  text('WELCOME · CHECK IN · BEGIN', 8.4, 2.12, 10.1, .18, '#8cff32');
   box(.08, 2.7, .08, 5.75, 1.35, 11.1, warm);
   box(.08, 2.7, .08, 11.05, 1.35, 11.1, warm);
   marker('NNB reception', 8.4, 1.25, 9.6,
@@ -24,7 +24,7 @@ export function addSuite2021Environment(THREE, scene, { box, cyl, text, light, m
   // Reception counter and waiting bench are kept outside the central training lane.
   box(3.5, .92, .82, 8.4, .52, 8.3, 0x343b39);
   box(3.56, .08, .88, 8.4, 1.02, 8.3, warm);
-  text('CHECK IN', 8.4, 1.32, 7.86, .16, '#e9ddc8');
+  text('CHECK IN', 8.4, 1.32, 7.86, .24, '#e9ddc8');
   box(3.0, .16, .62, 11.1, .32, 12.6, 0x725b48);
   for (const x of [9.9, 12.3]) box(.12, .32, .12, x, .16, 12.6, metal);
 
@@ -50,7 +50,7 @@ export function addSuite2021Environment(THREE, scene, { box, cyl, text, light, m
   for (let x = -12.0; x <= -6.0; x += 1.5) {
     box(.07, .07, 4.0, x, .08, 8.5, 0x52625c);
   }
-  text('MOVEMENT + MOBILITY', -9.2, 3.6, -15.55, .22, '#c8e7d8');
+  text('MOVEMENT + MOBILITY', -9.2, 3.6, -15.55, .34, '#c8e7d8');
   marker('Mobility studio', -9.2, 1.0, 8.2,
     'Movement, stretching, balance and recovery drills. This is a proposed NNB training zone.');
 
@@ -60,7 +60,7 @@ export function addSuite2021Environment(THREE, scene, { box, cyl, text, light, m
     box(1.35, .12, .62, x, 2.25, -11.6, 0x59615d);
     for (const z of [-12.0, -11.2]) cyl(.20, .20, .12, x, .34, z, 0x9a8b78, 16);
   }
-  text('STRENGTH + CONDITIONING', 8.2, 3.6, -15.55, .19, '#f1c5a4');
+  text('STRENGTH + CONDITIONING', 8.2, 3.6, -15.55, .30, '#f1c5a4');
   marker('Conditioning station', 8.2, 1.0, -9.2,
     'Strength, stamina and athletic conditioning challenges.');
 
@@ -69,7 +69,7 @@ export function addSuite2021Environment(THREE, scene, { box, cyl, text, light, m
     const x = -11.2 + i * 1.15;
     box(.055, .025, 3.8, x, .035, -7.7, 0x8a75c8);
   }
-  text('FOOTWORK + TECHNIQUE', -8.8, 3.45, -15.55, .20, '#d6cafa');
+  text('FOOTWORK + TECHNIQUE', -8.8, 3.45, -15.55, .31, '#d6cafa');
   marker('Footwork drills', -8.7, 1.0, -5.9,
     'Practice footwork patterns, movement and technique challenges.');
 
@@ -82,7 +82,7 @@ export function addSuite2021Environment(THREE, scene, { box, cyl, text, light, m
   for (let x = -13.2; x <= -6.0; x += 1.2) {
     box(.045, .55, .045, x, 4.12, -9.62, warm);
   }
-  text('NNB VIEWING DECK · CONCEPT', -9.6, 4.75, -15.35, .16, '#f0d9b7');
+  text('NNB VIEWING DECK · CONCEPT', -9.6, 4.75, -15.35, .24, '#f0d9b7');
   marker('Viewing deck concept', -9.5, 4.45, -11.2,
     'Conceptual mezzanine use. Real access, structure, guardrails and occupancy must be verified before any landlord or construction plan relies on it.');
 
@@ -91,7 +91,7 @@ export function addSuite2021Environment(THREE, scene, { box, cyl, text, light, m
   for (let x = 10.9; x <= 13.9; x += 1.0) {
     box(.12, .9, .48, x, .48, 3.2, metal);
   }
-  text('BESUTO FIGHTER PROGRAM', 0, 5.45, -15.42, .22, '#e9ddc8');
+  text('BESUTO FIGHTER PROGRAM', 0, 5.45, -15.42, .35, '#e9ddc8');
   light(0x8cff32, 12, 0, 5.7, -2.5, 18);
   light(0xe6a46f, 10, -9.4, 5.1, 8.0, 14);
 }
