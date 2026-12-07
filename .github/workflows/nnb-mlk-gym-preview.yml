@@ -89,7 +89,7 @@ jobs:
               if(!opened||errors.length)failed=true;
               if(opened){
                 await page.keyboard.press('q');await page.waitForTimeout(250);await page.keyboard.press('r');
-                await page.keyboard.press('escape');
+                await page.keyboard.press('Escape');
                 await page.evaluate(()=>{
                   const target=window.__NNB_TEST__.interactions.find(item=>item.label==='Mobility studio');
                   window.__NNB_TEST__.camera.position.copy(target.position);
