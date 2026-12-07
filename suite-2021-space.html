@@ -53,7 +53,22 @@ const warm=new THREE.PointLight(0xffd9a4,95,85,2);
 warm.position.set(5,13,-7);scene.add(warm);
 
 const material=(color,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness,side:THREE.DoubleSide});
-const concrete=material(0x777b76),wall=material(0xd0cec7),blue=material(0x243d50,.65),dark=material(0x303a3b,.7),glass= new THREE.MeshStandardMaterial({color:0x8ba9ad,roughness:.18,metalness:.12,transparent:true,opacity:.3,side:THREE.DoubleSide}),wood=material(0x76563a),steel=material(0x414b4a,.42,.55),rail=material(0x4a5552,.42,.55),white=material(0xe0ddd5);
+function surfaceTexture(base, grain=false){
+ const c=document.createElement('canvas');c.width=512;c.height=512;
+ const ctx=c.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,512,512);
+ if(grain){
+  for(let i=0;i<95;i++){const y=Math.random()*512;ctx.strokeStyle=i%3===0?'rgba(31,20,12,.13)':'rgba(235,190,135,.10)';ctx.lineWidth=.5+Math.random()*2;ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(130,y-5,330,y+5,512,y+(Math.random()-.5)*8);ctx.stroke()}
+  for(let i=0;i<18;i++){ctx.fillStyle='rgba(35,23,15,.10)';ctx.beginPath();ctx.ellipse(Math.random()*512,Math.random()*512,5+Math.random()*20,1+Math.random()*3,0,0,Math.PI*2);ctx.fill()}
+ }else{
+  for(let i=0;i<18000;i++){const v=Math.random()*.12;ctx.fillStyle=Math.random()>.5?'rgba(255,255,255,'+v+')':'rgba(0,0,0,'+v+')';const s=.5+Math.random()*2;ctx.fillRect(Math.random()*512,Math.random()*512,s,s)}
+ }
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
+}
+const concrete=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#777b76'),roughness:.96});
+const wall=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#d0cec7'),roughness:.92});
+const blue=material(0x243d50,.65),dark=material(0x303a3b,.7),glass=new THREE.MeshStandardMaterial({color:0x8ba9ad,roughness:.18,metalness:.12,transparent:true,opacity:.3,side:THREE.DoubleSide});
+const wood=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#76563a',true),roughness:.86});
+const steel=material(0x414b4a,.42,.55),rail=material(0x4a5552,.42,.55),white=material(0xe0ddd5);
 function box(w,h,d,x,y,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);scene.add(o);return o}
 function beam(a,b,r,m){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),delta=new THREE.Vector3().subVectors(B,A);const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,delta.length(),8),m);o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());scene.add(o);return o}
 function railBar(a,b,r=.12){beam(a,b,r,rail)}
