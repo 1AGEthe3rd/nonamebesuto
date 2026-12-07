@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#101718"><title>NNB · Suite 2021 Space Builder</title>
 <style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101718}canvas{display:block;touch-action:none}
 #hud{position:fixed;inset:0;z-index:5;pointer-events:none;font:600 11px/1.3 Arial,sans-serif;color:#e8f3e8;letter-spacing:.12em}
-#topbar{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#topbar{position:absolute;top:14px;right:14px;display:flex;justify-content:flex-end;align-items:center;gap:8px}
 #brand{padding:9px 12px;border:1px solid #6d8a77;background:#101b1bd9;border-radius:8px}
 #actions{display:flex;gap:7px;pointer-events:auto}
 #actions button{border:1px solid #66816e;background:#14221fe8;color:#f2f5ee;border-radius:7px;padding:9px 11px;font-weight:700;letter-spacing:.08em}
@@ -21,9 +21,9 @@
 </head>
 <body>
 <div id="hud">
- <div id="topbar"><div id="brand">NNB · SUITE 2021 <span style="color:#9be0a3">/ WALKTHROUGH</span></div>
+ <div id="topbar">
  <div id="actions"><button id="planBtn">PLAN</button><button id="gridBtn">GRID</button><button id="resetBtn">RESET</button></div></div>
- <div id="hint">LEFT STICK / WASD: MOVE · RIGHT STICK / DRAG: LOOK · CONTROLLER SUPPORTED</div>
+ 
  <div id="pads"><div class="pad" id="movePad" data-label="MOVE"><div class="knob"></div></div><div class="pad" id="lookPad" data-label="LOOK"><div class="knob"></div></div></div>
 </div>
 <script type="module">
