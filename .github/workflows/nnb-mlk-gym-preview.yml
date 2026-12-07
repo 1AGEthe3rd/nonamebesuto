@@ -87,7 +87,19 @@ jobs:
               console.log('preserved-boxing',{beforeZ:before.z,afterMoveZ:afterMove.z,opened,errors});
               await page.screenshot({path:'review/nnb-mlk-bag-interaction-desktop.png',timeout:15000});
               if(!opened||errors.length)failed=true;
-              if(opened){await page.keyboard.press('q');await page.waitForTimeout(250);await page.keyboard.press('r');}
+              if(opened){
+                await page.keyboard.press('q');await page.waitForTimeout(250);await page.keyboard.press('r');
+                await page.keyboard.press('escape');
+                await page.evaluate(()=>{
+                  const target=window.__NNB_TEST__.interactions.find(item=>item.label==='Mobility studio');
+                  window.__NNB_TEST__.camera.position.copy(target.position);
+                });
+                await page.keyboard.press('e');await page.waitForTimeout(200);
+                const stationPanel=await page.locator('#panel').isVisible();
+                const stationTitle=await page.locator('#paneltitle').textContent();
+                console.log('station-interaction',{stationPanel,stationTitle});
+                if(!stationPanel||stationTitle!=='Mobility studio')failed=true;
+              }
             }catch(error){failed=true;console.error('original-gym-interaction',error);}
             await context.close();
             await browser.close();
