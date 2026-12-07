@@ -33,7 +33,7 @@ export function addSuite2021Environment(THREE, scene, { box, cyl, text, light, m
   const lane = (x, z, w, d, color) => {
     const m = new THREE.Mesh(
       new THREE.PlaneGeometry(w, d),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .18, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .065, side: THREE.DoubleSide })
     );
     m.rotation.x = -Math.PI / 2;
     m.position.set(x, .018, z);
@@ -41,9 +41,9 @@ export function addSuite2021Environment(THREE, scene, { box, cyl, text, light, m
     return m;
   };
   lane(-9.3, 8.0, 8.5, 8.0, 0x4a9f82);
-  lane(8.5, -10.8, 9.0, 6.5, 0xc58b61);
-  lane(-8.5, -9.8, 8.5, 6.0, 0x8a75c8);
-  lane(0, 5.2, 8.5, 5.8, 0x8cff32);
+  lane(8.5, -10.8, 9.0, 6.5, 0xb98968);
+  lane(-8.5, -9.8, 8.5, 6.0, 0x8d83aa);
+  lane(0, 5.2, 8.5, 5.8, 0x79a987);
 
   // Dedicated movement / mobility corner inspired by the property's studio history.
   box(7.5, .10, .08, -9.2, .12, 12.0, 0x52625c);
