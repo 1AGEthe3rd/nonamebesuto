@@ -1,44 +1,145 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080d0d"><title>NNB · Suite 2021 Space Builder</title>
-<style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111918}canvas{display:block;touch-action:none}</style></head><body><script type="module">
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101718"><title>NNB · Suite 2021 Space Builder</title>
+<style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101718}canvas{display:block;touch-action:none}</style>
+</head>
+<body>
+<script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
-const W=100,D=57.5,H=16;
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x111918);scene.fog=new THREE.Fog(0x111918,90,190);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,240);camera.position.set(0,5,18);
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.prepend(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xe2f0e8,0x303a36,1.5));const sun=new THREE.DirectionalLight(0xffe6c4,1.1);sun.position.set(-25,35,20);scene.add(sun);
-const mat=(color,roughness=.8,transparent=false,opacity=1)=>new THREE.MeshStandardMaterial({color,roughness,transparent,opacity,side:THREE.DoubleSide});
+
+// Suite 2021: 5,750 SF advertised first-floor area.
+// The 100 x 57.5 ft footprint is still a provisional area-matched rectangle.
+// Mezzanine position/size and 19 ft clear height are visual placeholders pending verified plans.
+const W=100,D=57.5,H=19;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x111918);
+scene.fog=new THREE.Fog(0x111918,150,310);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,400);
+camera.position.set(0,5.5,23);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.05;
+document.body.prepend(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xe6f1e9,0x343b37,1.65));
+const daylight=new THREE.DirectionalLight(0xffe8ca,1.35);
+daylight.position.set(-30,40,35);scene.add(daylight);
+const warm=new THREE.PointLight(0xffd9a4,95,85,2);
+warm.position.set(5,13,-7);scene.add(warm);
+
+const material=(color,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness,side:THREE.DoubleSide});
+const concrete=material(0x777b76),wall=material(0xd0cec7),blue=material(0x243d50,.65),dark=material(0x303a3b,.7),glass= new THREE.MeshStandardMaterial({color:0x8ba9ad,roughness:.18,metalness:.12,transparent:true,opacity:.3,side:THREE.DoubleSide}),wood=material(0x76563a),steel=material(0x414b4a,.42,.55),rail=material(0x4a5552,.42,.55),white=material(0xe0ddd5);
 function box(w,h,d,x,y,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);scene.add(o);return o}
-const floor=box(W,.35,D,0,-.18,0,mat(0x555b57));floor.name='empty-floor';
-const ceiling=box(W,.25,D,0,H+.12,0,mat(0x252e2b));
-const wall=mat(0x7b7770),inner=mat(0x595e59),glass=mat(0x729398,.2,true,.27),steel=mat(0x3a4542);
-box(W,H,.45,0,H/2,-D/2,wall);box(.45,H,D,-W/2,H/2,0,wall);box(.45,H,D,W/2,H/2,0,wall);
-// Front street-facing wall: broad glazing with a central entry and a roll-up loading door zone.
-box(28,H,.45,-36,H/2,D/2,wall);box(27,H,.45,36.5,H/2,D/2,wall);
-box(18,.8,.45,0,H-.4,D/2,wall);box(18,1.2,.45,0,.6,D/2,wall);
-box(1.2,H-2,.5,-9,H/2,D/2,steel);box(1.2,H-2,.5,9,H/2,D/2,steel);
-const frontGlass=box(16,H-2.2,.12,0,H/2,D/2-.18,glass);
-box(7.5,H,.55,20,H/2,D/2,steel);box(7.5,.45,.65,20,H-.25,D/2,steel);
-for(let x=-42;x<=42;x+=14){if(Math.abs(x)>9){box(.22,H,.35,x,H/2,D/2-.1,steel)}}
-for(let z=-20;z<=20;z+=10){box(.18,.18,.18,-W/2+.4,H/2,z,steel);box(.18,.18,.18,W/2-.4,H/2,z,steel)}
-// Bare industrial roof beams only: no furniture, partitions, branding fixtures, or gym equipment.
-for(let z=-D/2+5;z<D/2;z+=11.5){box(W,.35,.35,0,H-.5,z,steel)}
+function beam(a,b,r,m){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),delta=new THREE.Vector3().subVectors(B,A);const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,delta.length(),8),m);o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());scene.add(o);return o}
+function railBar(a,b,r=.12){beam(a,b,r,rail)}
+function pointLight(x,y,z,intensity=65){const l=new THREE.PointLight(0xffe0b8,intensity,38,2);l.position.set(x,y,z);scene.add(l)}
+// Main first-floor shell.
+box(W,.5,D,0,-.25,0,concrete);
+box(W,H,.5,0,H/2,-D/2,wall);
+box(.5,H,D,-W/2,H/2,0,wall);
+box(.5,H,D,W/2,H/2,0,wall);
+// Street-facing wall: white masonry, navy fascia, glazed overhead door and storefront entry.
+box(18,H,.5,-41,H/2,D/2,wall);
+box(17,H,.5,41,H/2,D/2,wall);
+box(65,2.2,.65,0,H-1.1,D/2,wall);
+box(65,.8,.7,0,H-.4,D/2,blue);
+box(65,.55,.7,0,.275,D/2,blue);
+// Wide glass-panel overhead door on the left.
+box(30,.65,.45,-23,H-.33,D/2,steel);
+box(30,.65,.45,-23,.33,D/2,steel);
+box(.45,H-1,.45,-38,H/2,D/2,steel);
+box(.45,H-1,.45,-8,H/2,D/2,steel);
+box(29,H-1,.12,-23,H/2,D/2-.2,glass);
+for(let x=-36;x<=-10;x+=5){box(.16,H-1,.16,x,H/2,D/2-.1,steel)}
+for(let y=2;y<H-1;y+=3.5)box(29,.15,.16,-23,y,D/2-.1,steel);
+// Glazed entry and reception frontage on the right.
+box(23,H-1,.12,27,H/2,D/2-.2,glass);
+for(let x=16;x<=38;x+=5.5)box(.16,H-1,.16,x,H/2,D/2-.1,steel);
+box(1.5,H-1,.45,15,H/2,D/2,steel);
+box(1.5,H-1,.45,39,H/2,D/2,steel);
+box(1.1,7,.55,27,3.5,D/2-.25,steel);
+for(let x=18;x<=36;x+=6)box(.16,7,.18,x,3.5,D/2-.12,steel);
+// Side/back windows and masonry piers.
+for(let z=-21;z<=19;z+=13){
+  box(.14,5.5,.18,-W/2+.28,10,z,steel);box(.12,5,.12,-W/2+.3,10,z,glass);
+  box(.14,5.5,.18,W/2-.28,10,z,steel);box(.12,5,.12,W/2-.3,10,z,glass);
+}
+// Existing reception / lobby core, kept architectural and unfurnished beyond fixed counter.
+box(22,10,.35,28,5.1,12,wall);
+box(.3,10,13,17,5.1,18,dark);
+box(13,3,2.2,31,1.5,18,wood);
+box(13,.35,2.4,31,3.15,18,dark);
+box(1.4,2.4,.25,25,1.2,16,white);
+box(1.4,2.4,.25,37,1.2,16,white);
+// Low raised concrete work/platform visible in the original interior photographs.
+box(21,.8,11,-30,.4,-5,concrete);
+// Mezzanine deck: included as the suite's upper level. Its footprint is provisional until plans are verified.
+const mezzY=9.5,mezzX=-25,mezzZ=-12,mezzW=43,mezzD=22;
+box(mezzW,.65,mezzD,mezzX,mezzY,mezzZ,steel);
+box(mezzW-.7,.12,mezzD-.7,mezzX,mezzY+.39,mezzZ,wood);
+// Open guardrail around the exposed mezzanine edges.
+for(let x=mezzX-mezzW/2;x<=mezzX+mezzW/2+.1;x+=2.5){
+  box(.16,3,.16,x,mezzY+1.85,mezzZ-mezzD/2,rail);
+  box(.16,3,.16,x,mezzY+1.85,mezzZ+mezzD/2,rail);
+}
+box(mezzW, .16,.16,mezzX,mezzY+3.25,mezzZ-mezzD/2,rail);
+box(mezzW, .16,.16,mezzX,mezzY+3.25,mezzZ+mezzD/2,rail);
+for(let z=mezzZ-mezzD/2;z<=mezzZ+mezzD/2+.1;z+=2.5){
+  box(.16,3,.16,mezzX-mezzW/2,mezzY+1.85,z,rail);
+  box(.16,3,.16,mezzX+mezzW/2,mezzY+1.85,z,rail);
+}
+box(.16, .16,mezzD,mezzX-mezzW/2,mezzY+3.25,mezzZ,rail);
+box(.16, .16,mezzD,mezzX+mezzW/2,mezzY+3.25,mezzZ,rail);
+// Staircase up to mezzanine, with visible treads, stringers and handrails.
+const stairStart=new THREE.Vector3(-1,.2,-3),stairEnd=new THREE.Vector3(-8,mezzY,-17);
+const stairLen=15,steps=15;
+beam([stairStart.x,.2,stairStart.z],[stairEnd.x,mezzY,stairEnd.z],.2,steel);
+beam([stairStart.x+3,.2,stairStart.z],[stairEnd.x+3,mezzY,stairEnd.z],.2,steel);
+for(let i=0;i<steps;i++){
+  const t=(i+.5)/steps,x=THREE.MathUtils.lerp(stairStart.x,stairEnd.x,t),y=THREE.MathUtils.lerp(.35,mezzY,t),z=THREE.MathUtils.lerp(stairStart.z,stairEnd.z,t);
+  box(4,.22,.95,x,y,z,wood);
+}
+beam([-1,1,-3],[-8,mezzY+3,-17],.11,rail);
+beam([2,1,-3],[-5,mezzY+3,-17],.11,rail);
+// Exposed timber roof trusses and suspended HVAC ducts from the property photographs.
+for(let z=-D/2+5;z<D/2-2;z+=11.5){
+  beam([-W/2+2,H-1,z],[0,H-1.2,z],.32,wood);
+  beam([0,H-1.2,z],[W/2-2,H-1,z],.32,wood);
+  beam([-W/2+2,H-1,z],[W/2-2,H-1,z],.22,wood);
+  beam([-W/2+2,H-1,z],[0,H-5,z],.16,wood);
+  beam([0,H-5,z],[W/2-2,H-1,z],.16,wood);
+  beam([-W/2+2,H-5,z],[W/2-2,H-5,z],.13,wood);
+}
+// Long rectangular HVAC trunk and branches.
+box(3,1.8,43,5,H-3,-2,dark);
+box(1.2,1.2,30,-8,H-3.6,-3,steel);
+for(let z=-19;z<=17;z+=12){box(5,.18,.22,5,H-4,z,steel);pointLight(5,H-5,z,55)}
+// Roof structure remains open to view; no solid false ceiling.
 const grid=new THREE.GridHelper(100,100,0x8cff32,0x52615a);grid.position.y=.012;grid.scale.set(1,1,.575);grid.visible=false;scene.add(grid);
-// Footprint dimension leaders and labels.
-function line(a,b,color=0x8cff32){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a),new THREE.Vector3(...b)]);scene.add(new THREE.Line(g,new THREE.LineBasicMaterial({color})));}
-line([-W/2,.05,D/2+2],[W/2,.05,D/2+2]);line([-W/2,.05,D/2+1.2],[-W/2,.05,D/2+2.8]);line([W/2,.05,D/2+1.2],[W/2,.05,D/2+2.8]);
-line([-W/2-2,.05,-D/2],[-W/2-2,.05,D/2]);line([-W/2-2,.05,-D/2],[-W/2-2,.05,-D/2+1.4]);line([-W/2-2,.05,D/2],[-W/2-2,.05,D/2-1.4]);
-const labels=[];function label(txt,x,y,z){const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');ctx.font='bold 34px system-ui';ctx.fillStyle='#caffad';ctx.textAlign='center';ctx.fillText(txt,256,60);const t=new THREE.CanvasTexture(c);const m=new THREE.Mesh(new THREE.PlaneGeometry(13,2.4),new THREE.MeshBasicMaterial({map:t,transparent:true,depthTest:false,side:THREE.DoubleSide}));m.position.set(x,y,z);scene.add(m);labels.push(m);m.visible=false;}
-label('100 FT',0,.18,D/2+2.8);label('57.5 FT',-W/2-2,.18,0);
-let mode='walk',yaw=0,pitch=0,keys=new Set(),drag=false,lastX=0,lastY=0,showGrid=false,showLabels=false,touchCount=0,lastTouchY=0;
-function setMode(next){mode=next;if(mode==='plan'){camera.position.set(0,112,.01);camera.up.set(0,0,-1);camera.lookAt(0,0,0);camera.fov=48;camera.updateProjectionMatrix();}else{camera.up.set(0,1,0);camera.position.set(0,5,18);yaw=0;pitch=0;camera.rotation.set(0,0,0);camera.fov=72;camera.updateProjectionMatrix();}}
+let mode='walk',yaw=0,pitch=0,keys=new Set(),drag=false,lastX=0,lastY=0;
+function setMode(next){mode=next;if(mode==='plan'){camera.position.set(0,125,.01);camera.up.set(0,0,-1);camera.lookAt(0,0,0);camera.fov=48;camera.updateProjectionMatrix()}else{camera.up.set(0,1,0);camera.position.set(0,5.5,23);yaw=0;pitch=0;camera.rotation.set(0,0,0);camera.fov=72;camera.updateProjectionMatrix()}}
 renderer.domElement.addEventListener('click',()=>{if(mode==='walk'&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.()});
-addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0025;pitch=Math.max(-1.1,Math.min(1.1,pitch-e.movementY*.0025));camera.rotation.set(pitch,yaw,0,'YXZ')}});
-renderer.domElement.addEventListener('pointerdown',e=>{if(matchMedia('(pointer:coarse)').matches){drag=true;lastX=e.clientX;lastY=e.clientY;touchCount=e.pointerType==='touch'?1:0;lastTouchY=e.clientY;}});
-renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;if(e.pointerType==='touch'){yaw-=(e.clientX-lastX)*.004;pitch=Math.max(-1.1,Math.min(1.1,pitch-(e.clientY-lastY)*.004));camera.rotation.set(pitch,yaw,0,'YXZ');}lastX=e.clientX;lastY=e.clientY;});
-addEventListener('pointerup',()=>{drag=false;touchCount=0;});
-addEventListener('keydown',e=>{if(['KeyV','KeyG','KeyM','KeyR'].includes(e.code)){e.preventDefault();if(e.code==='KeyV')setMode(mode==='walk'?'plan':'walk');if(e.code==='KeyG'){showGrid=!showGrid;grid.visible=showGrid;}if(e.code==='KeyM'){showLabels=!showLabels;labels.forEach(x=>x.visible=showLabels);}if(e.code==='KeyR')setMode('walk');}else keys.add(e.code);});
+addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0025;pitch=Math.max(-1.15,Math.min(1.15,pitch-e.movementY*.0025));camera.rotation.set(pitch,yaw,0,'YXZ')}});
+renderer.domElement.addEventListener('pointerdown',e=>{if(matchMedia('(pointer:coarse)').matches){drag=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture?.(e.pointerId)}});
+renderer.domElement.addEventListener('pointermove',e=>{if(!drag||e.pointerType!=='touch')return;yaw-=(e.clientX-lastX)*.004;pitch=Math.max(-1.15,Math.min(1.15,pitch-(e.clientY-lastY)*.004));camera.rotation.set(pitch,yaw,0,'YXZ');lastX=e.clientX;lastY=e.clientY});
+addEventListener('pointerup',()=>drag=false);
+addEventListener('keydown',e=>{if(e.code==='KeyV')setMode(mode==='walk'?'plan':'walk');else if(e.code==='KeyG')grid.visible=!grid.visible;else if(e.code==='KeyR')setMode('walk');else keys.add(e.code)});
 addEventListener('keyup',e=>keys.delete(e.code));
-const clock=new THREE.Clock();function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04);if(mode==='walk'){const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let move=new THREE.Vector3();if(keys.has('KeyW'))move.add(forward);if(keys.has('KeyS'))move.sub(forward);if(keys.has('KeyD'))move.add(right);if(keys.has('KeyA'))move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar(12*dt);camera.position.add(move)}camera.position.x=THREE.MathUtils.clamp(camera.position.x,-W/2+1.5,W/2-1.5);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-D/2+1.5,D/2-1.5);camera.position.y=5;}renderer.render(scene,camera)}tick();
+const clock=new THREE.Clock();
+function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04);
+ if(mode==='walk'){const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),m=new THREE.Vector3();
+ if(keys.has('KeyW'))m.add(f);if(keys.has('KeyS'))m.sub(f);if(keys.has('KeyD'))m.add(r);if(keys.has('KeyA'))m.sub(r);
+ if(m.lengthSq()){m.normalize().multiplyScalar(14*dt);camera.position.add(m)}
+ camera.position.x=THREE.MathUtils.clamp(camera.position.x,-W/2+1.5,W/2-1.5);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-D/2+1.5,D/2-1.5);
+ camera.position.y=camera.position.y>mezzY+2?camera.position.y:5.5;
+ }
+ renderer.render(scene,camera)}
+tick();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-</script></body></html>
+</script>
+</body></html>
