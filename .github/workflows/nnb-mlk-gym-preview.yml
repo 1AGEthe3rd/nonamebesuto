@@ -63,16 +63,20 @@ jobs:
             const errors=[];page.on('pageerror',e=>errors.push(e.message));
             try{
               await page.goto('http://127.0.0.1:4173/?test=1',{waitUntil:'domcontentloaded',timeout:30000});
+              await page.bringToFront();
+              await page.evaluate(()=>window.focus());
               await page.waitForTimeout(1200);
               const before=await page.evaluate(()=>({
+                focused:document.hasFocus(),
                 ready:!!window.__NNB_TEST__,
                 z:window.__NNB_TEST__?.camera.position.z,
                 labels:window.__NNB_TEST__?.interactions.map(item=>item.label)
               }));
               if(!before.ready||!before.labels.includes('Heavy bag training'))throw new Error('NNB test hooks or heavy-bag marker missing');
-              await page.keyboard.down('w');await page.waitForTimeout(900);await page.keyboard.up('w');
-              const afterMove=await page.evaluate(()=>window.__NNB_TEST__.camera.position.z);
-              if(!(afterMove<before.z-1.5))throw new Error('Keyboard movement did not advance the player');
+              await page.keyboard.down('w');await page.waitForTimeout(1200);await page.keyboard.up('w');
+              const afterMove=await page.evaluate(()=>({z:window.__NNB_TEST__.camera.position.z,focused:document.hasFocus()}));
+              console.log('movement-check',{before,afterMove});
+              if(!before.focused||!afterMove.focused||!(afterMove.z<before.z-1.5))throw new Error('Keyboard movement did not advance the focused player');
               await page.evaluate(()=>{
                 const target=window.__NNB_TEST__.interactions.find(item=>item.label==='Heavy bag training');
                 window.__NNB_TEST__.camera.position.copy(target.position);
@@ -80,7 +84,7 @@ jobs:
               await page.keyboard.press('e');
               await page.waitForTimeout(250);
               const opened=await page.locator('#bag-workout').isVisible();
-              console.log('preserved-boxing',{beforeZ:before.z,afterMoveZ:afterMove,opened,errors});
+              console.log('preserved-boxing',{beforeZ:before.z,afterMoveZ:afterMove.z,opened,errors});
               await page.screenshot({path:'review/nnb-mlk-bag-interaction-desktop.png',timeout:15000});
               if(!opened||errors.length)failed=true;
               if(opened){await page.keyboard.press('q');await page.waitForTimeout(250);await page.keyboard.press('r');}
