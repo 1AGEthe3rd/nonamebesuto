@@ -179,28 +179,98 @@ for(const [x,z] of [[-27,-17],[-2,-17],[22,17],[0,17]]){
 box(3,1.8,43,5,H-3,-2,dark);
 box(1.2,1.2,30,-8,H-3.6,-3,steel);
 for(let z=-19;z<=17;z+=12){box(5,.18,.22,5,H-4,z,steel);pointLight(5,H-5,z,55)}
+// Subtle concrete control joints add scale to the otherwise open floor.
+const jointMat=new THREE.MeshStandardMaterial({color:0x555a55,roughness:1});
+for(let x=-40;x<=40;x+=20)box(.035,.012,D-1,x,.012,0,jointMat);
+for(let z=-23;z<=23;z+=11.5)box(W-1,.012,.035,0,.013,z,jointMat);
+// Simple industrial high-bay fixtures: dark housings with softly glowing diffusers.
+const fixtureMetal=material(0x303a39,.48,.38);
+const diffuser=new THREE.MeshStandardMaterial({color:0xffedcf,emissive:0xffd9a0,emissiveIntensity:1.15,roughness:.35});
+for(const x of [-34,-12,12,34]){
+ for(const z of [-21,-7,7,21]){
+  box(7,.22,.72,x,H-2.1,z,fixtureMetal);
+  box(6.25,.045,.48,x,H-1.96,z,diffuser);
+  const lamp=new THREE.PointLight(0xffdfb2,22,25,2);
+  lamp.position.set(x,H-2.5,z);scene.add(lamp);
+ }
+}
 // Roof structure remains open to view; no solid false ceiling.
 const grid=new THREE.GridHelper(100,100,0x8cff32,0x52615a);grid.position.y=.012;grid.scale.set(1,1,.575);grid.visible=false;scene.add(grid);
 let mode='walk',yaw=0,pitch=0,keys=new Set(),drag=false,lastX=0,lastY=0;
-function setMode(next){mode=next;if(mode==='plan'){camera.position.set(0,125,.01);camera.up.set(0,0,-1);camera.lookAt(0,0,0);camera.fov=48;camera.updateProjectionMatrix()}else{camera.up.set(0,1,0);camera.position.set(0,5.5,23);yaw=0;pitch=0;camera.rotation.set(0,0,0);camera.fov=72;camera.updateProjectionMatrix()}}
+const moveTouch={x:0,y:0},lookTouch={x:0,y:0};
+let gamepadTogglePlan=false,gamepadToggleGrid=false;
+function setMode(next){
+ mode=next;
+ if(mode==='plan'){
+  camera.position.set(0,125,.01);camera.up.set(0,0,-1);camera.lookAt(0,0,0);camera.fov=48;camera.updateProjectionMatrix();
+ }else{
+  camera.up.set(0,1,0);camera.position.set(0,5.5,23);yaw=0;pitch=0;camera.rotation.set(0,0,0);camera.fov=72;camera.updateProjectionMatrix();
+ }
+}
+function togglePlan(){setMode(mode==='walk'?'plan':'walk')}
+function attachPad(id,axis,onMove){
+ const pad=document.getElementById(id),knob=pad.querySelector('.knob');
+ let active=false;
+ const release=()=>{active=false;axis.x=0;axis.y=0;knob.style.transform='translate(0px,0px)'};
+ pad.addEventListener('pointerdown',e=>{active=true;pad.setPointerCapture(e.pointerId);update(e);});
+ function update(e){
+  if(!active)return;
+  const rect=pad.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+  const max=Math.min(rect.width,rect.height)*.30;
+  let dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy);
+  if(len>max){dx=dx/len*max;dy=dy/len*max}
+  axis.x=dx/max;axis.y=dy/max;
+  knob.style.transform='translate('+dx+'px,'+dy+'px)';
+  if(onMove)onMove(axis.x,axis.y);
+ }
+ pad.addEventListener('pointermove',update);
+ pad.addEventListener('pointerup',release);
+ pad.addEventListener('pointercancel',release);
+}
+attachPad('movePad',moveTouch);
+attachPad('lookPad',lookTouch,(x,y)=>{
+ yaw-=x*.045;
+ pitch=THREE.MathUtils.clamp(pitch+y*.035,-1.15,1.15);
+ if(mode==='walk')camera.rotation.set(pitch,yaw,0,'YXZ');
+});
+document.getElementById('planBtn').addEventListener('click',togglePlan);
+document.getElementById('gridBtn').addEventListener('click',()=>grid.visible=!grid.visible);
+document.getElementById('resetBtn').addEventListener('click',()=>{grid.visible=false;setMode('walk')});
 renderer.domElement.addEventListener('click',()=>{if(mode==='walk'&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.()});
-addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0025;pitch=Math.max(-1.15,Math.min(1.15,pitch-e.movementY*.0025));camera.rotation.set(pitch,yaw,0,'YXZ')}});
-renderer.domElement.addEventListener('pointerdown',e=>{if(matchMedia('(pointer:coarse)').matches){drag=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture?.(e.pointerId)}});
-renderer.domElement.addEventListener('pointermove',e=>{if(!drag||e.pointerType!=='touch')return;yaw-=(e.clientX-lastX)*.004;pitch=Math.max(-1.15,Math.min(1.15,pitch-(e.clientY-lastY)*.004));camera.rotation.set(pitch,yaw,0,'YXZ');lastX=e.clientX;lastY=e.clientY});
-addEventListener('pointerup',()=>drag=false);
-addEventListener('keydown',e=>{if(e.code==='KeyV')setMode(mode==='walk'?'plan':'walk');else if(e.code==='KeyG')grid.visible=!grid.visible;else if(e.code==='KeyR')setMode('walk');else keys.add(e.code)});
+addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement&&mode==='walk'){yaw-=e.movementX*.0025;pitch=Math.max(-1.15,Math.min(1.15,pitch-e.movementY*.0025));camera.rotation.set(pitch,yaw,0,'YXZ')}});
+addEventListener('keydown',e=>{
+ if(e.code==='KeyV')togglePlan();
+ else if(e.code==='KeyG')grid.visible=!grid.visible;
+ else if(e.code==='KeyR'){grid.visible=false;setMode('walk')}
+ else keys.add(e.code);
+});
 addEventListener('keyup',e=>keys.delete(e.code));
+function readGamepad(){
+ const pads=navigator.getGamepads?.()||[];
+ const gp=Array.from(pads).find(p=>p&&p.connected);
+ if(!gp){gamepadTogglePlan=false;gamepadToggleGrid=false;return {x:0,y:0,lookX:0,lookY:0}}
+ const dead=v=>Math.abs(v)<.16?0:v;
+ const axes={x:dead(gp.axes[0]||0),y:dead(gp.axes[1]||0),lookX:dead(gp.axes[2]||0),lookY:dead(gp.axes[3]||0)};
+ const plan=!!gp.buttons[9]?.pressed,gridPress=!!gp.buttons[8]?.pressed;
+ if(plan&&!gamepadTogglePlan)togglePlan();
+ if(gridPress&&!gamepadToggleGrid)grid.visible=!grid.visible;
+ gamepadTogglePlan=plan;gamepadToggleGrid=gridPress;
+ return axes;
+}
 const clock=new THREE.Clock();
-function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04);
- if(mode==='walk'){const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),m=new THREE.Vector3();
- if(keys.has('KeyW'))m.add(f);if(keys.has('KeyS'))m.sub(f);if(keys.has('KeyD'))m.add(r);if(keys.has('KeyA'))m.sub(r);m.addScaledVector(f,-gy);m.addScaledVector(r,gx);m.addScaledVector(f,-moveTouch.y);m.addScaledVector(r,moveTouch.x);
- if(m.lengthSq()){m.normalize().multiplyScalar(14*dt);camera.position.add(m)}
- camera.position.x=THREE.MathUtils.clamp(camera.position.x,-W/2+1.5,W/2-1.5);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-D/2+1.5,D/2-1.5);
- const stairT=THREE.MathUtils.clamp((-camera.position.z-3)/14,0,1);
- const stairX=THREE.MathUtils.lerp(-1,-8,stairT);
- const onStairs=camera.position.z<=-3&&camera.position.z>=-17&&Math.abs(camera.position.x-stairX)<3.5;
- const onMezz=camera.position.x>=mezzX-mezzW/2&&camera.position.x<=mezzX+mezzW/2&&camera.position.z>=mezzZ-mezzD/2&&camera.position.z<=mezzZ+mezzD/2;
- camera.position.y=onStairs?5.5+stairT*mezzY:(onMezz?mezzY+5.5:5.5);
+function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04),gp=readGamepad();
+ if(mode==='walk'){
+  const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),m=new THREE.Vector3();
+  if(keys.has('KeyW'))m.add(f);if(keys.has('KeyS'))m.sub(f);if(keys.has('KeyD'))m.add(r);if(keys.has('KeyA'))m.sub(r);
+  m.addScaledVector(f,-moveTouch.y-gp.y);m.addScaledVector(r,moveTouch.x+gp.x);
+  if(m.lengthSq()){m.normalize().multiplyScalar(14*dt);camera.position.add(m)}
+  yaw-=gp.lookX*.045;pitch=THREE.MathUtils.clamp(pitch+gp.lookY*.035,-1.15,1.15);
+  if(Math.abs(gp.lookX)+Math.abs(gp.lookY)>.01)camera.rotation.set(pitch,yaw,0,'YXZ');
+  camera.position.x=THREE.MathUtils.clamp(camera.position.x,-W/2+1.5,W/2-1.5);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-D/2+1.5,D/2-1.5);
+  const stairT=THREE.MathUtils.clamp((-camera.position.z-3)/14,0,1),stairX=THREE.MathUtils.lerp(-1,-8,stairT);
+  const onStairs=camera.position.z<=-3&&camera.position.z>=-17&&Math.abs(camera.position.x-stairX)<3.5;
+  const onMezz=camera.position.x>=mezzX-mezzW/2&&camera.position.x<=mezzX+mezzW/2&&camera.position.z>=mezzZ-mezzD/2&&camera.position.z<=mezzZ+mezzD/2;
+  camera.position.y=onStairs?5.5+stairT*mezzY:(onMezz?mezzY+5.5:5.5);
  }
  renderer.render(scene,camera)}
 tick();
