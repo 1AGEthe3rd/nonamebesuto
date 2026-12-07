@@ -31,6 +31,21 @@ Source: https://www.portlandoregon.gov/bds/appeals/index.cfm?action=getfile&appe
 
 This 3,492 sq ft number is not established as the whole building's gross area, not established as a separate fifth space, and not established as a number to add to the four listing suite areas. It is a permit energy-compliance scope figure that needs its underlying drawings and related permit records to explain. Do not use it as a substitute for the 5,750 sq ft marketing area or as a multiplier for the 3D shell.
 
+
+## Strong working hypothesis for Suite 2021 area
+
+The City COMcheck record reports 3,492 sq ft as the retail/nonresidential floor area and also reports 3,492 sq ft as the roof assembly area. The marketing listing reports Suite 2021 at 5,750 sq ft and explicitly says it has a mezzanine.
+
+The arithmetic difference is:
+
+- Advertised Suite 2021 area: 5,750 sq ft
+- COMcheck floor/roof area: 3,492 sq ft
+- Difference: 2,258 sq ft
+
+A plausible explanation is that 3,492 sq ft represents the ground-floor footprint and the 5,750 sq ft marketed area includes an additional mezzanine level of approximately 2,258 sq ft. The exact arithmetic fit is meaningful, but the available records do not explicitly label the 2,258 sq ft as mezzanine area. Treat this as the leading hypothesis—not a verified measurement—until the actual floor plan or permit drawing confirms it.
+
+This would explain why the earlier 5,750 sq ft single-level rectangle was misleading: the suite may be a 3,492 sq ft ground-level warehouse plus a substantial mezzanine, rather than a 5,750 sq ft ground-level rectangle. The mezzanine footprint and stair position still need to be confirmed.
+
 ## Listing area arithmetic
 
 - Suite 2021: 5,750 sq ft
