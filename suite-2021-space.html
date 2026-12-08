@@ -64,6 +64,17 @@ const concrete=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture
 const wall=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#d0cec7'),roughness:.92});
 const blue=material(0x243d50,.65),dark=material(0x303a3b,.7),glass=new THREE.MeshStandardMaterial({color:0x8ba9ad,roughness:.18,metalness:.12,transparent:true,opacity:.3,side:THREE.DoubleSide});
 const wood=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#76563a',true),roughness:.86});
+function osbTexture(){
+ const c=document.createElement('canvas');c.width=512;c.height=512;
+ const ctx=c.getContext('2d');ctx.fillStyle='#b28a5c';ctx.fillRect(0,0,512,512);
+ for(let i=0;i<12500;i++){
+  const x=Math.random()*512,y=Math.random()*512,w=2+Math.random()*16,h=.6+Math.random()*2.6;
+  const tones=['rgba(58,38,22,.28)','rgba(225,190,139,.38)','rgba(139,91,49,.30)','rgba(244,218,177,.24)'];
+  ctx.save();ctx.translate(x,y);ctx.rotate((Math.random()-.5)*1.1);ctx.fillStyle=tones[i%tones.length];ctx.fillRect(0,0,w,h);ctx.restore();
+ }
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
+}
+const osb=new THREE.MeshStandardMaterial({color:0xffffff,map:osbTexture(),roughness:.92,side:THREE.DoubleSide});
 const steel=material(0x414b4a,.42,.55),rail=material(0x4a5552,.42,.55),white=material(0xe0ddd5);
 function box(w,h,d,x,y,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);scene.add(o);return o}
 function beam(a,b,r,m){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),delta=new THREE.Vector3().subVectors(B,A);const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,delta.length(),8),m);o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());scene.add(o);return o}
@@ -158,23 +169,25 @@ for(let z=mezzZ-mezzD/2;z<=mezzZ+mezzD/2+.1;z+=2.5){
 }
 box(.16, .16,mezzD,mezzX-mezzW/2,mezzY+3.25,mezzZ,rail);
 box(.16, .16,mezzD,mezzX+mezzW/2,mezzY+3.25,mezzZ,rail);
-// Keep the rear portion of the stairwell open, but give the stair a real upper landing
-// that joins flush with the mezzanine deck. The remaining opening is guarded on three sides.
+// Mezzanine stairwell enclosure based on the listing's photo 6:
+// OSB-clad half-height walls frame the opening; the approach remains open at the landing end.
 const stairTopZ=-17,landingFront=stairOpening.front,landingDepth=landingFront-stairTopZ;
 box(stairOpening.right-stairOpening.left,.12,landingDepth,
  (stairOpening.left+stairOpening.right)/2,mezzY+.39,(stairTopZ+landingFront)/2,wood);
-for(const x of [stairOpening.left,stairOpening.right]){
- for(const z of [stairOpening.back,(stairOpening.back+stairTopZ)/2,stairTopZ]){
-  box(.14,3,.14,x,mezzY+1.85,z,rail);
- }
- box(.14,.16,stairTopZ-stairOpening.back,x,mezzY+3.25,(stairOpening.back+stairTopZ)/2,rail);
- // Low landing guardrails continue beside the landing, leaving its walking path open.
- box(.14,.16,landingDepth,x,mezzY+3.25,(stairTopZ+landingFront)/2,rail);
- for(const z of [stairTopZ+1.2,stairTopZ+landingDepth]){
-  box(.14,3,.14,x,mezzY+1.85,z,rail);
- }
+const osbWallHeight=3.35,osbWallThickness=.28,osbWallY=mezzY+osbWallHeight/2;
+const openingCenterX=(stairOpening.left+stairOpening.right)/2;
+const openingCenterZ=(stairOpening.back+stairOpening.front)/2;
+// Two long OSB parapets and the short end wall create the photographed U-shaped enclosure.
+for(const x of [stairOpening.left+osbWallThickness/2,stairOpening.right-osbWallThickness/2]){
+ const panel=box(osbWallThickness,osbWallHeight,stairOpening.front-stairOpening.back,
+  x,osbWallY,openingCenterZ,osb);
+ box(osbWallThickness+.08,.18,stairOpening.front-stairOpening.back,
+  x,mezzY+osbWallHeight+.08,openingCenterZ,wood);
 }
-box(stairOpening.right-stairOpening.left,.16,.14,(stairOpening.left+stairOpening.right)/2,mezzY+3.25,stairOpening.back,rail);
+box(stairOpening.right-stairOpening.left,osbWallHeight,osbWallThickness,
+ openingCenterX,osbWallY,stairOpening.back+osbWallThickness/2,osb);
+box(stairOpening.right-stairOpening.left+.08,.18,osbWallThickness+.08,
+ openingCenterX,mezzY+osbWallHeight+.08,stairOpening.back+osbWallThickness/2,wood);
 // Straight stair flight with a flush upper landing, compact steel stringers and supported handrails.
 const stairStart=new THREE.Vector3(-8,.2,-3),stairEnd=new THREE.Vector3(-8,mezzY,stairTopZ);
 const stairDX=stairEnd.x-stairStart.x,stairDZ=stairEnd.z-stairStart.z,stairRun=Math.hypot(stairDX,stairDZ);
