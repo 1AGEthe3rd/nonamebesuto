@@ -342,7 +342,7 @@ function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.
   const lookX=lookTouch.x+gp.lookX,lookY=lookTouch.y+gp.lookY;
   const lookDead=v=>Math.abs(v)<.12?0:Math.sign(v)*(Math.abs(v)-.12)/.88;
   yaw-=lookDead(lookX)*1.45*dt;
-  pitch=THREE.MathUtils.clamp(pitch+lookDead(lookY)*1.15*dt,-1.15,1.15);
+  pitch=THREE.MathUtils.clamp(pitch-lookDead(lookY)*1.15*dt,-1.15,1.15);
   camera.rotation.set(pitch,yaw,0,'YXZ');
   camera.position.x=THREE.MathUtils.clamp(camera.position.x,-W/2+1.5,W/2-1.5);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-D/2+1.5,D/2-1.5);
   const stairT=THREE.MathUtils.clamp((-camera.position.z-3)/14,0,1),stairX=THREE.MathUtils.lerp(-1,-8,stairT);
