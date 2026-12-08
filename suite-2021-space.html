@@ -135,7 +135,8 @@ const stairOpening={left:-11,right:-5,back:-21,front:-14};
 function deckSection(x1,x2,z1,z2,material,yOffset=0){
  const w=x2-x1,d=z2-z1;
  if(w<=0||d<=0)return;
- box(w,.65,d,(x1+x2)/2,mezzY+yOffset,(z1+z2)/2,material);
+ const thickness=material===wood?.12:.65;
+ box(w,thickness,d,(x1+x2)/2,mezzY+yOffset,(z1+z2)/2,material);
 }
 for(const mat of [steel,wood]){
  const off=mat===wood?.39:0;
