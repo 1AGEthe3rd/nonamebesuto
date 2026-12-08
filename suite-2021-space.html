@@ -208,28 +208,37 @@ function setMode(next){
  }
 }
 function togglePlan(){setMode(mode==='walk'?'plan':'walk')}
-function attachPad(id,axis,onMove){
+function attachPad(id,axis){
  const pad=document.getElementById(id),knob=pad.querySelector('.knob');
- let active=false;
- const release=()=>{active=false;axis.x=0;axis.y=0;knob.style.transform='translate(0px,0px)'};
- pad.addEventListener('pointerdown',e=>{active=true;pad.setPointerCapture(e.pointerId);update(e);});
+ let activePointer=null;
+ const release=e=>{
+  if(e&&activePointer!==e.pointerId)return;
+  activePointer=null;axis.x=0;axis.y=0;
+  knob.style.transform='translate(0px,0px)';
+ };
  function update(e){
-  if(!active)return;
+  if(activePointer!==e.pointerId)return;
   const rect=pad.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
-  const max=Math.min(rect.width,rect.height)*.30;
+  const max=Math.max(1,Math.min(rect.width,rect.height)*.30);
   let dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy);
   if(len>max){dx=dx/len*max;dy=dy/len*max}
   axis.x=dx/max;axis.y=dy/max;
-  knob.style.transform='translate('+dx+'px,'+dy+'px)';
-  if(onMove)onMove(axis.x,axis.y);
+  knob.style.transform='translate3d('+dx+'px,'+dy+'px,0)';
  }
- pad.addEventListener('pointermove',update);
- pad.addEventListener('pointerup',release);
- pad.addEventListener('pointercancel',release);
+ pad.addEventListener('pointerdown',e=>{
+  if(activePointer!==null)return;
+  e.preventDefault();activePointer=e.pointerId;
+  try{pad.setPointerCapture(e.pointerId)}catch{}
+  update(e);
+ });
+ window.addEventListener('pointermove',e=>{if(activePointer===e.pointerId){e.preventDefault();update(e)}},{passive:false});
+ window.addEventListener('pointerup',release);
+ window.addEventListener('pointercancel',release);
+ window.addEventListener('blur',()=>release());
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
 }
 attachPad('movePad',moveTouch);
-// LOOK is a continuous axis, just like a physical controller stick.
-// The render loop applies it using elapsed time so speed is stable across devices.
+// LOOK is read continuously in the animation loop, not from individual touch events.
 attachPad('lookPad',lookTouch);
 document.getElementById('planBtn').addEventListener('click',togglePlan);
 document.getElementById('gridBtn').addEventListener('click',()=>grid.visible=!grid.visible);
@@ -263,9 +272,9 @@ function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.
   m.addScaledVector(f,-moveTouch.y-gp.y);m.addScaledVector(r,moveTouch.x+gp.x);
   if(m.lengthSq()){m.normalize().multiplyScalar(14*dt);camera.position.add(m)}
   const lookX=lookTouch.x+gp.lookX,lookY=lookTouch.y+gp.lookY;
-  const lookDead=v=>Math.abs(v)<.08?0:Math.sign(v)*(Math.abs(v)-.08)/.92;
-  yaw-=lookDead(lookX)*2.1*dt;
-  pitch=THREE.MathUtils.clamp(pitch+lookDead(lookY)*1.7*dt,-1.15,1.15);
+  const lookDead=v=>Math.abs(v)<.12?0:Math.sign(v)*(Math.abs(v)-.12)/.88;
+  yaw-=lookDead(lookX)*1.45*dt;
+  pitch=THREE.MathUtils.clamp(pitch+lookDead(lookY)*1.15*dt,-1.15,1.15);
   camera.rotation.set(pitch,yaw,0,'YXZ');
   camera.position.x=THREE.MathUtils.clamp(camera.position.x,-W/2+1.5,W/2-1.5);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-D/2+1.5,D/2-1.5);
   const stairT=THREE.MathUtils.clamp((-camera.position.z-3)/14,0,1),stairX=THREE.MathUtils.lerp(-1,-8,stairT);
