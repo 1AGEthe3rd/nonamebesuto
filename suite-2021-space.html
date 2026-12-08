@@ -228,11 +228,9 @@ function attachPad(id,axis,onMove){
  pad.addEventListener('pointercancel',release);
 }
 attachPad('movePad',moveTouch);
-attachPad('lookPad',lookTouch,(x,y)=>{
- yaw-=x*.045;
- pitch=THREE.MathUtils.clamp(pitch+y*.035,-1.15,1.15);
- if(mode==='walk')camera.rotation.set(pitch,yaw,0,'YXZ');
-});
+// LOOK is a continuous axis, just like a physical controller stick.
+// The render loop applies it using elapsed time so speed is stable across devices.
+attachPad('lookPad',lookTouch);
 document.getElementById('planBtn').addEventListener('click',togglePlan);
 document.getElementById('gridBtn').addEventListener('click',()=>grid.visible=!grid.visible);
 document.getElementById('resetBtn').addEventListener('click',()=>{grid.visible=false;setMode('walk')});
@@ -264,8 +262,11 @@ function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.
   if(keys.has('KeyW'))m.add(f);if(keys.has('KeyS'))m.sub(f);if(keys.has('KeyD'))m.add(r);if(keys.has('KeyA'))m.sub(r);
   m.addScaledVector(f,-moveTouch.y-gp.y);m.addScaledVector(r,moveTouch.x+gp.x);
   if(m.lengthSq()){m.normalize().multiplyScalar(14*dt);camera.position.add(m)}
-  yaw-=gp.lookX*.045;pitch=THREE.MathUtils.clamp(pitch+gp.lookY*.035,-1.15,1.15);
-  if(Math.abs(gp.lookX)+Math.abs(gp.lookY)>.01)camera.rotation.set(pitch,yaw,0,'YXZ');
+  const lookX=lookTouch.x+gp.lookX,lookY=lookTouch.y+gp.lookY;
+  const lookDead=v=>Math.abs(v)<.08?0:Math.sign(v)*(Math.abs(v)-.08)/.92;
+  yaw-=lookDead(lookX)*2.1*dt;
+  pitch=THREE.MathUtils.clamp(pitch+lookDead(lookY)*1.7*dt,-1.15,1.15);
+  camera.rotation.set(pitch,yaw,0,'YXZ');
   camera.position.x=THREE.MathUtils.clamp(camera.position.x,-W/2+1.5,W/2-1.5);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-D/2+1.5,D/2-1.5);
   const stairT=THREE.MathUtils.clamp((-camera.position.z-3)/14,0,1),stairX=THREE.MathUtils.lerp(-1,-8,stairT);
   const onStairs=camera.position.z<=-3&&camera.position.z>=-17&&Math.abs(camera.position.x-stairX)<3.5;
