@@ -193,19 +193,37 @@ const stairStart=new THREE.Vector3(-8,.2,-3),stairEnd=new THREE.Vector3(-8,mezzY
 const stairDX=stairEnd.x-stairStart.x,stairDZ=stairEnd.z-stairStart.z,stairRun=Math.hypot(stairDX,stairDZ);
 const stairDirX=stairDX/stairRun,stairDirZ=stairDZ/stairRun;
 const stairPerpX=stairDirZ,stairPerpZ=-stairDirX,stairAngle=Math.atan2(stairDirX,stairDirZ),steps=15;
-// Full-height side cheek walls contain the flight; timber-faced to match the OSB stairwell enclosure.
+// Full-height stair cheek walls: vertical in world space, with top and bottom edges
+// following the stair pitch. Do not rotate a box: that tilts the wall's vertical axis.
 const stairWallHeight=3.65,stairWallThickness=.30,stairWallOffset=2.18;
-const stairSlopeAngle=Math.atan2(mezzY-stairStart.y,stairEnd.z-stairStart.z);
-for(const side of [-1,1]){
+function makeStairCheek(side){
  const wallX=stairStart.x+stairPerpX*side*stairWallOffset;
- const wallZ=(stairStart.z+stairEnd.z)/2;
- const wallY=(stairStart.y+mezzY)/2+stairWallHeight/2;
- const cheek=box(stairWallThickness,stairWallHeight,stairRun,wallX,wallY,wallZ,osb);
- cheek.rotation.x=stairSlopeAngle;
- // Continuous timber cap along the upper edge of each stair wall.
- const cap=box(stairWallThickness+.12,.20,stairRun,wallX,wallY+stairWallHeight/2-.05,wallZ,wood);
- cap.rotation.x=stairSlopeAngle;
+ const x0=wallX-stairWallThickness/2,x1=wallX+stairWallThickness/2;
+ const y0=stairStart.y,y1=stairEnd.y,z0=stairStart.z,z1=stairEnd.z;
+ const verts=[
+  x0,y0,z0,  x0,y1,z1,  x0,y1+stairWallHeight,z1,  x0,y0+stairWallHeight,z0,
+  x1,y0,z0,  x1,y1,z1,  x1,y1+stairWallHeight,z1,  x1,y0+stairWallHeight,z0
+ ];
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+ geo.setIndex([
+  0,1,2, 0,2,3, 4,6,5, 4,7,6,
+  0,4,5, 0,5,1, 3,2,6, 3,6,7,
+  0,3,7, 0,7,4, 1,5,6, 1,6,2
+ ]);
+ geo.computeVertexNormals();
+ const cheek=new THREE.Mesh(geo,osb);
+ scene.add(cheek);
+ // Narrow cap follows the sloping top edge; its vertical thickness stays small.
+ const capGeo=new THREE.BufferGeometry();
+ const capX0=x0-.07,capX1=x1+.07,capY0=y0+stairWallHeight-.02,capY1=y1+stairWallHeight-.02;
+ const capVerts=[capX0,capY0,z0,capX0,capY1,z1,capX1,capY0,z0,capX1,capY1,z1];
+ capGeo.setAttribute('position',new THREE.Float32BufferAttribute(capVerts,3));
+ capGeo.setIndex([0,1,3,0,3,2]);
+ capGeo.computeVertexNormals();
+ const cap=new THREE.Mesh(capGeo,wood);cap.material.side=THREE.DoubleSide;scene.add(cap);
 }
+makeStairCheek(-1);makeStairCheek(1);
 for(let i=0;i<steps;i++){
  const t=(i+.5)/steps,x=THREE.MathUtils.lerp(stairStart.x,stairEnd.x,t),y=THREE.MathUtils.lerp(.35,mezzY,t),z=THREE.MathUtils.lerp(stairStart.z,stairEnd.z,t);
  const tread=box(4,.22,stairRun/steps+.08,x,y,z,wood);tread.rotation.y=stairAngle;
