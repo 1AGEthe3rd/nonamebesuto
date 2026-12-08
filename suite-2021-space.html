@@ -193,17 +193,18 @@ const stairStart=new THREE.Vector3(-8,.2,-3),stairEnd=new THREE.Vector3(-8,mezzY
 const stairDX=stairEnd.x-stairStart.x,stairDZ=stairEnd.z-stairStart.z,stairRun=Math.hypot(stairDX,stairDZ);
 const stairDirX=stairDX/stairRun,stairDirZ=stairDZ/stairRun;
 const stairPerpX=stairDirZ,stairPerpZ=-stairDirX,stairAngle=Math.atan2(stairDirX,stairDirZ),steps=15;
+// Full-height side cheek walls contain the flight; timber-faced to match the OSB stairwell enclosure.
+const stairWallHeight=3.65,stairWallThickness=.30,stairWallOffset=2.18;
+const stairSlopeAngle=Math.atan2(mezzY-stairStart.y,stairEnd.z-stairStart.z);
 for(const side of [-1,1]){
- const x1=stairStart.x+stairPerpX*side*2.05,z1=stairStart.z+stairPerpZ*side*2.05;
- const x2=stairEnd.x+stairPerpX*side*2.05,z2=stairEnd.z+stairPerpZ*side*2.05;
- beam([x1,.2,z1],[x2,mezzY,z2],.13,steel);
- beam([x1,1.15,z1],[x2,mezzY+3,z2],.075,rail);
- for(const t of [.18,.38,.58,.78,.96]){
-  const px=THREE.MathUtils.lerp(x1,x2,t),pz=THREE.MathUtils.lerp(z1,z2,t);
-  const py=THREE.MathUtils.lerp(1.15,mezzY+3,t);
-  const deckY=THREE.MathUtils.lerp(.35,mezzY,t);
-  beam([px,deckY+.1,pz],[px,py,pz],.055,rail);
- }
+ const wallX=stairStart.x+stairPerpX*side*stairWallOffset;
+ const wallZ=(stairStart.z+stairEnd.z)/2;
+ const wallY=(stairStart.y+mezzY)/2+stairWallHeight/2;
+ const cheek=box(stairWallThickness,stairWallHeight,stairRun,wallX,wallY,wallZ,osb);
+ cheek.rotation.x=stairSlopeAngle;
+ // Continuous timber cap along the upper edge of each stair wall.
+ const cap=box(stairWallThickness+.12,.20,stairRun,wallX,wallY+stairWallHeight/2-.05,wallZ,wood);
+ cap.rotation.x=stairSlopeAngle;
 }
 for(let i=0;i<steps;i++){
  const t=(i+.5)/steps,x=THREE.MathUtils.lerp(stairStart.x,stairEnd.x,t),y=THREE.MathUtils.lerp(.35,mezzY,t),z=THREE.MathUtils.lerp(stairStart.z,stairEnd.z,t);
@@ -402,17 +403,21 @@ function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.
   camera.rotation.set(pitch,yaw,0,'YXZ');
   camera.position.x=THREE.MathUtils.clamp(camera.position.x,-W/2+1.5,W/2-1.5);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-D/2+1.5,D/2-1.5);
   const relX=camera.position.x-stairStart.x,relZ=camera.position.z-stairStart.z;
-  const stairT=(relX*stairDX+relZ*stairDZ)/(stairRun*stairRun);
-  const stairCross=relX*stairDirZ-relZ*stairDirX;
-  const onStairs=stairT>=-.06&&stairT<=1.06&&Math.abs(stairCross)<2.25;
-  if(typeof mezzanineLevel==='undefined')mezzanineLevel=false;
-  if(typeof stairTraversal==='undefined')stairTraversal=false;
-  if(onStairs&&((!mezzanineLevel&&stairT<.22)||(mezzanineLevel&&stairT>.78)))stairTraversal=true;
+  let stairT=(relX*stairDX+relZ*stairDZ)/(stairRun*stairRun);
+  let stairCross=relX*stairDirZ-relZ*stairDirX;
+  const onStairs=stairT>=-.10&&stairT<=1.10&&Math.abs(stairCross)<2.9;
+  if(onStairs&&((!mezzanineLevel&&stairT<.24)||(mezzanineLevel&&stairT>.76)))stairTraversal=true;
   if(stairTraversal){
-   const progress=THREE.MathUtils.clamp(stairT,0,1);
-   camera.position.y=5.5+progress*mezzY;
-   if(progress>=.985){mezzanineLevel=true;stairTraversal=false}
-   else if(progress<=.015){mezzanineLevel=false;stairTraversal=false}
+   // Project the player back onto the stair centreline so camera yaw/look cannot pull
+   // the body through a cheek wall or let it drift off the steps.
+   stairT=THREE.MathUtils.clamp(stairT,0,1);
+   const centerX=stairStart.x+stairDX*stairT,centerZ=stairStart.z+stairDZ*stairT;
+   const lateral=THREE.MathUtils.clamp(stairCross,-1.35,1.35);
+   camera.position.x=centerX+stairPerpX*lateral;
+   camera.position.z=centerZ+stairPerpZ*lateral;
+   camera.position.y=5.5+stairT*mezzY;
+   if(stairT>=.995){mezzanineLevel=true;stairTraversal=false;camera.position.y=mezzY+5.5}
+   else if(stairT<=.005){mezzanineLevel=false;stairTraversal=false;camera.position.y=5.5}
   }else camera.position.y=mezzanineLevel?mezzY+5.5:5.5;
   if(mezzanineLevel){
    camera.position.x=THREE.MathUtils.clamp(camera.position.x,mezzLeft+1,mezzRight-1);
