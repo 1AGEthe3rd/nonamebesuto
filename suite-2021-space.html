@@ -131,7 +131,7 @@ box(21,.8,11,-30,.4,-5,concrete);
 const mezzY=9.5,mezzX=-25,mezzZ=-12,mezzW=43,mezzD=22;
 // Split the mezzanine deck around a real stair opening; the opening is deliberately visible from below.
 const mezzLeft=mezzX-mezzW/2,mezzRight=mezzX+mezzW/2,mezzBack=mezzZ-mezzD/2,mezzFront=mezzZ+mezzD/2;
-const stairOpening={left:-11,right:-5,back:-21,front:-14};
+const stairOpening={left:-11,right:-5,back:-21,front:-12};
 function deckSection(x1,x2,z1,z2,material,yOffset=0){
  const w=x2-x1,d=z2-z1;
  if(w<=0||d<=0)return;
@@ -158,28 +158,45 @@ for(let z=mezzZ-mezzD/2;z<=mezzZ+mezzD/2+.1;z+=2.5){
 }
 box(.16, .16,mezzD,mezzX-mezzW/2,mezzY+3.25,mezzZ,rail);
 box(.16, .16,mezzD,mezzX+mezzW/2,mezzY+3.25,mezzZ,rail);
-// Guard the three exposed edges of the stairwell; the front edge stays open for stair access.
+// Keep the rear portion of the stairwell open, but give the stair a real upper landing
+// that joins flush with the mezzanine deck. The remaining opening is guarded on three sides.
+const stairTopZ=-17,landingFront=stairOpening.front,landingDepth=landingFront-stairTopZ;
+box(stairOpening.right-stairOpening.left,.12,landingDepth,
+ (stairOpening.left+stairOpening.right)/2,mezzY+.39,(stairTopZ+landingFront)/2,wood);
 for(const x of [stairOpening.left,stairOpening.right]){
- box(.14,3,.14,x,mezzY+1.85,(stairOpening.back+stairOpening.front)/2,rail);
- box(.14,.16,stairOpening.front-stairOpening.back,x,mezzY+3.25,(stairOpening.back+stairOpening.front)/2,rail);
+ for(const z of [stairOpening.back,(stairOpening.back+stairTopZ)/2,stairTopZ]){
+  box(.14,3,.14,x,mezzY+1.85,z,rail);
+ }
+ box(.14,.16,stairTopZ-stairOpening.back,x,mezzY+3.25,(stairOpening.back+stairTopZ)/2,rail);
+ // Low landing guardrails continue beside the landing, leaving its walking path open.
+ box(.14,.16,landingDepth,x,mezzY+3.25,(stairTopZ+landingFront)/2,rail);
+ for(const z of [stairTopZ+1.2,stairTopZ+landingDepth]){
+  box(.14,3,.14,x,mezzY+1.85,z,rail);
+ }
 }
 box(stairOpening.right-stairOpening.left,.16,.14,(stairOpening.left+stairOpening.right)/2,mezzY+3.25,stairOpening.back,rail);
-// Straight, aligned stair flight with matching treads, twin stringers, handrails and a clear upper landing.
-const stairStart=new THREE.Vector3(-8,.2,-3),stairEnd=new THREE.Vector3(-8,mezzY,-17);
+// Straight stair flight with a flush upper landing, compact steel stringers and supported handrails.
+const stairStart=new THREE.Vector3(-8,.2,-3),stairEnd=new THREE.Vector3(-8,mezzY,stairTopZ);
 const stairDX=stairEnd.x-stairStart.x,stairDZ=stairEnd.z-stairStart.z,stairRun=Math.hypot(stairDX,stairDZ);
 const stairDirX=stairDX/stairRun,stairDirZ=stairDZ/stairRun;
 const stairPerpX=stairDirZ,stairPerpZ=-stairDirX,stairAngle=Math.atan2(stairDirX,stairDirZ),steps=15;
 for(const side of [-1,1]){
  const x1=stairStart.x+stairPerpX*side*2.05,z1=stairStart.z+stairPerpZ*side*2.05;
  const x2=stairEnd.x+stairPerpX*side*2.05,z2=stairEnd.z+stairPerpZ*side*2.05;
- beam([x1,.2,z1],[x2,mezzY,z2],.2,steel);
- beam([x1,1.15,z1],[x2,mezzY+3,z2],.11,rail);
+ beam([x1,.2,z1],[x2,mezzY,z2],.13,steel);
+ beam([x1,1.15,z1],[x2,mezzY+3,z2],.075,rail);
+ for(const t of [.18,.38,.58,.78,.96]){
+  const px=THREE.MathUtils.lerp(x1,x2,t),pz=THREE.MathUtils.lerp(z1,z2,t);
+  const py=THREE.MathUtils.lerp(1.15,mezzY+3,t);
+  const deckY=THREE.MathUtils.lerp(.35,mezzY,t);
+  beam([px,deckY+.1,pz],[px,py,pz],.055,rail);
+ }
 }
 for(let i=0;i<steps;i++){
  const t=(i+.5)/steps,x=THREE.MathUtils.lerp(stairStart.x,stairEnd.x,t),y=THREE.MathUtils.lerp(.35,mezzY,t),z=THREE.MathUtils.lerp(stairStart.z,stairEnd.z,t);
  const tread=box(4,.22,stairRun/steps+.08,x,y,z,wood);tread.rotation.y=stairAngle;
 }
-// Upper landing remains open through the deck, with guardrails terminating at the opening.
+// The landing surface meets the mezzanine deck at its front edge; the rear stairwell stays open.
 // Exposed timber roof trusses and suspended HVAC ducts from the property photographs.
 for(let z=-D/2+5;z<D/2-2;z+=11.5){
   beam([-W/2+2,H-1,z],[0,H-1.2,z],.32,wood);
