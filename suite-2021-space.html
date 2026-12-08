@@ -139,8 +139,9 @@ function deckSection(x1,x2,z1,z2,material,yOffset=0){
 }
 for(const mat of [steel,wood]){
  const off=mat===wood?.39:0;
- deckSection(mezzLeft,stairOpening.left,mezzBack,mezzFront,mat,off);
- deckSection(stairOpening.right,mezzRight,mezzBack,mezzFront,mat,off);
+ deckSection(mezzLeft,stairOpening.left,stairOpening.back,stairOpening.front,mat,off);
+ deckSection(stairOpening.right,mezzRight,stairOpening.back,stairOpening.front,mat,off);
+ deckSection(mezzLeft,mezzRight,mezzBack,stairOpening.back,mat,off);
  deckSection(mezzLeft,mezzRight,stairOpening.front,mezzFront,mat,off);
 }
 // Open guardrail around the exposed mezzanine edges.
@@ -156,6 +157,12 @@ for(let z=mezzZ-mezzD/2;z<=mezzZ+mezzD/2+.1;z+=2.5){
 }
 box(.16, .16,mezzD,mezzX-mezzW/2,mezzY+3.25,mezzZ,rail);
 box(.16, .16,mezzD,mezzX+mezzW/2,mezzY+3.25,mezzZ,rail);
+// Guard the three exposed edges of the stairwell; the front edge stays open for stair access.
+for(const x of [stairOpening.left,stairOpening.right]){
+ box(.14,3,.14,x,mezzY+1.85,(stairOpening.back+stairOpening.front)/2,rail);
+ box(.14,.16,stairOpening.front-stairOpening.back,x,mezzY+3.25,(stairOpening.back+stairOpening.front)/2,rail);
+}
+box(stairOpening.right-stairOpening.left,.16,.14,(stairOpening.left+stairOpening.right)/2,mezzY+3.25,stairOpening.back,rail);
 // Straight, aligned stair flight with matching treads, twin stringers, handrails and a clear upper landing.
 const stairStart=new THREE.Vector3(-8,.2,-3),stairEnd=new THREE.Vector3(-8,mezzY,-17);
 const stairDX=stairEnd.x-stairStart.x,stairDZ=stairEnd.z-stairStart.z,stairRun=Math.hypot(stairDX,stairDZ);
