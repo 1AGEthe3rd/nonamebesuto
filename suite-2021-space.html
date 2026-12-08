@@ -129,8 +129,20 @@ box(1.4,2.4,.25,37,1.2,16,white);
 box(21,.8,11,-30,.4,-5,concrete);
 // Mezzanine deck: included as the suite's upper level. Its footprint is provisional until plans are verified.
 const mezzY=9.5,mezzX=-25,mezzZ=-12,mezzW=43,mezzD=22;
-box(mezzW,.65,mezzD,mezzX,mezzY,mezzZ,steel);
-box(mezzW-.7,.12,mezzD-.7,mezzX,mezzY+.39,mezzZ,wood);
+// Split the mezzanine deck around a real stair opening; the opening is deliberately visible from below.
+const mezzLeft=mezzX-mezzW/2,mezzRight=mezzX+mezzW/2,mezzBack=mezzZ-mezzD/2,mezzFront=mezzZ+mezzD/2;
+const stairOpening={left:-11,right:-5,back:-21,front:-14};
+function deckSection(x1,x2,z1,z2,material,yOffset=0){
+ const w=x2-x1,d=z2-z1;
+ if(w<=0||d<=0)return;
+ box(w,.65,d,(x1+x2)/2,mezzY+yOffset,(z1+z2)/2,material);
+}
+for(const mat of [steel,wood]){
+ const off=mat===wood?.39:0;
+ deckSection(mezzLeft,stairOpening.left,mezzBack,mezzFront,mat,off);
+ deckSection(stairOpening.right,mezzRight,mezzBack,mezzFront,mat,off);
+ deckSection(mezzLeft,mezzRight,stairOpening.front,mezzFront,mat,off);
+}
 // Open guardrail around the exposed mezzanine edges.
 for(let x=mezzX-mezzW/2;x<=mezzX+mezzW/2+.1;x+=2.5){
   box(.16,3,.16,x,mezzY+1.85,mezzZ-mezzD/2,rail);
@@ -144,17 +156,22 @@ for(let z=mezzZ-mezzD/2;z<=mezzZ+mezzD/2+.1;z+=2.5){
 }
 box(.16, .16,mezzD,mezzX-mezzW/2,mezzY+3.25,mezzZ,rail);
 box(.16, .16,mezzD,mezzX+mezzW/2,mezzY+3.25,mezzZ,rail);
-// Staircase up to mezzanine, with visible treads, stringers and handrails.
-const stairStart=new THREE.Vector3(-1,.2,-3),stairEnd=new THREE.Vector3(-8,mezzY,-17);
-const stairLen=15,steps=15;
-beam([stairStart.x,.2,stairStart.z],[stairEnd.x,mezzY,stairEnd.z],.2,steel);
-beam([stairStart.x+3,.2,stairStart.z],[stairEnd.x+3,mezzY,stairEnd.z],.2,steel);
-for(let i=0;i<steps;i++){
-  const t=(i+.5)/steps,x=THREE.MathUtils.lerp(stairStart.x,stairEnd.x,t),y=THREE.MathUtils.lerp(.35,mezzY,t),z=THREE.MathUtils.lerp(stairStart.z,stairEnd.z,t);
-  box(4,.22,.95,x,y,z,wood);
+// Straight, aligned stair flight with matching treads, twin stringers, handrails and a clear upper landing.
+const stairStart=new THREE.Vector3(-8,.2,-3),stairEnd=new THREE.Vector3(-8,mezzY,-17);
+const stairDX=stairEnd.x-stairStart.x,stairDZ=stairEnd.z-stairStart.z,stairRun=Math.hypot(stairDX,stairDZ);
+const stairDirX=stairDX/stairRun,stairDirZ=stairDZ/stairRun;
+const stairPerpX=stairDirZ,stairPerpZ=-stairDirX,stairAngle=Math.atan2(stairDirX,stairDirZ),steps=15;
+for(const side of [-1,1]){
+ const x1=stairStart.x+stairPerpX*side*2.05,z1=stairStart.z+stairPerpZ*side*2.05;
+ const x2=stairEnd.x+stairPerpX*side*2.05,z2=stairEnd.z+stairPerpZ*side*2.05;
+ beam([x1,.2,z1],[x2,mezzY,z2],.2,steel);
+ beam([x1,1.15,z1],[x2,mezzY+3,z2],.11,rail);
 }
-beam([-1,1,-3],[-8,mezzY+3,-17],.11,rail);
-beam([2,1,-3],[-5,mezzY+3,-17],.11,rail);
+for(let i=0;i<steps;i++){
+ const t=(i+.5)/steps,x=THREE.MathUtils.lerp(stairStart.x,stairEnd.x,t),y=THREE.MathUtils.lerp(.35,mezzY,t),z=THREE.MathUtils.lerp(stairStart.z,stairEnd.z,t);
+ const tread=box(4,.22,stairRun/steps+.08,x,y,z,wood);tread.rotation.y=stairAngle;
+}
+// Upper landing remains open through the deck, with guardrails terminating at the opening.
 // Exposed timber roof trusses and suspended HVAC ducts from the property photographs.
 for(let z=-D/2+5;z<D/2-2;z+=11.5){
   beam([-W/2+2,H-1,z],[0,H-1.2,z],.32,wood);
@@ -332,6 +349,7 @@ function readGamepad(){
  gamepadTogglePlan=plan;gamepadToggleGrid=gridPress;
  return axes;
 }
+let mezzanineLevel=false,stairTraversal=false;
 const clock=new THREE.Clock();
 function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04),gp=readGamepad();sampleGamepad(dt);
  if(mode==='walk'){
@@ -345,10 +363,23 @@ function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.
   pitch=THREE.MathUtils.clamp(pitch-lookDead(lookY)*1.15*dt,-1.15,1.15);
   camera.rotation.set(pitch,yaw,0,'YXZ');
   camera.position.x=THREE.MathUtils.clamp(camera.position.x,-W/2+1.5,W/2-1.5);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-D/2+1.5,D/2-1.5);
-  const stairT=THREE.MathUtils.clamp((-camera.position.z-3)/14,0,1),stairX=THREE.MathUtils.lerp(-1,-8,stairT);
-  const onStairs=camera.position.z<=-3&&camera.position.z>=-17&&Math.abs(camera.position.x-stairX)<3.5;
-  const onMezz=camera.position.x>=mezzX-mezzW/2&&camera.position.x<=mezzX+mezzW/2&&camera.position.z>=mezzZ-mezzD/2&&camera.position.z<=mezzZ+mezzD/2;
-  camera.position.y=onStairs?5.5+stairT*mezzY:(onMezz?mezzY+5.5:5.5);
+  const relX=camera.position.x-stairStart.x,relZ=camera.position.z-stairStart.z;
+  const stairT=(relX*stairDX+relZ*stairDZ)/(stairRun*stairRun);
+  const stairCross=relX*stairDirZ-relZ*stairDirX;
+  const onStairs=stairT>=-.06&&stairT<=1.06&&Math.abs(stairCross)<2.25;
+  if(typeof mezzanineLevel==='undefined')mezzanineLevel=false;
+  if(typeof stairTraversal==='undefined')stairTraversal=false;
+  if(onStairs&&((!mezzanineLevel&&stairT<.22)||(mezzanineLevel&&stairT>.78)))stairTraversal=true;
+  if(stairTraversal){
+   const progress=THREE.MathUtils.clamp(stairT,0,1);
+   camera.position.y=5.5+progress*mezzY;
+   if(progress>=.985){mezzanineLevel=true;stairTraversal=false}
+   else if(progress<=.015){mezzanineLevel=false;stairTraversal=false}
+  }else camera.position.y=mezzanineLevel?mezzY+5.5:5.5;
+  if(mezzanineLevel){
+   camera.position.x=THREE.MathUtils.clamp(camera.position.x,mezzLeft+1,mezzRight-1);
+   camera.position.z=THREE.MathUtils.clamp(camera.position.z,mezzBack+1,mezzFront-1);
+  }
  }
  renderer.render(scene,camera)}
 tick();
