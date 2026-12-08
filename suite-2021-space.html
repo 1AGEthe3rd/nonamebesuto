@@ -10,13 +10,9 @@
 #actions{display:flex;gap:7px;pointer-events:auto}
 #actions button{border:1px solid #66816e;background:#14221fe8;color:#f2f5ee;border-radius:7px;padding:9px 11px;font-weight:700;letter-spacing:.08em}
 #hint{position:absolute;top:58px;left:16px;color:#d3e2d4;background:#101b1bbf;padding:7px 10px;border-radius:6px;letter-spacing:.04em;font-weight:500}
-#pads{position:absolute;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:end;padding:0 20px;pointer-events:none}
-.pad{width:78px;height:78px;border:1px solid #b7d0bb88;border-radius:50%;background:#10211d55;position:relative;pointer-events:auto;touch-action:none;box-shadow:inset 0 0 25px #9be0a31c}
-.pad:after{content:attr(data-label);position:absolute;left:0;right:0;bottom:-20px;text-align:center;color:#c9ddce;font-size:9px}
-.knob{position:absolute;width:36px;height:36px;left:21px;top:21px;border-radius:50%;background:#a5d9ad66;border:1px solid #d5f1d7;box-shadow:0 0 18px #a5d9ad33}
-#rightpad{margin-right:5px}
-@media(pointer:fine){#pads{opacity:.36}#pads:hover{opacity:1}}
-@media(max-width:520px){#brand{font-size:10px;padding:8px}#actions button{padding:8px;font-size:10px}#hint{top:54px;font-size:10px}.pad{width:72px;height:72px}.knob{width:32px;height:32px;left:20px;top:20px}}
+#gamepadCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none;touch-action:none}
+@media(pointer:fine){#gamepadCanvas{opacity:.88}}
+@media(max-width:520px){#brand{font-size:10px;padding:8px}#actions button{padding:8px;font-size:10px}#hint{top:54px;font-size:10px}}
 </style>
 </head>
 <body>
@@ -24,7 +20,7 @@
  <div id="topbar">
  <div id="actions"><button id="planBtn">PLAN</button><button id="gridBtn">GRID</button><button id="resetBtn">RESET</button></div></div>
  
- <div id="pads"><div class="pad" id="movePad" data-label="MOVE"><div class="knob"></div></div><div class="pad" id="lookPad" data-label="LOOK"><div class="knob"></div></div></div>
+ <canvas id="gamepadCanvas" aria-hidden="true"></canvas>
 </div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
@@ -199,6 +195,109 @@ const grid=new THREE.GridHelper(100,100,0x8cff32,0x52615a);grid.position.y=.012;
 let mode='walk',yaw=0,pitch=0,keys=new Set(),drag=false,lastX=0,lastY=0;
 const moveTouch={x:0,y:0},lookTouch={x:0,y:0};
 let gamepadTogglePlan=false,gamepadToggleGrid=false;
+// Port of the saved 1AGE World touch_controls.gd gamepad.
+// The original two-stick layout, action cluster, proportions and multi-touch roles are retained.
+const gamepadCanvas=document.getElementById('gamepadCanvas'),gamepadCtx=gamepadCanvas.getContext('2d');
+const touchRoles=new Map(),touchOffsets={move:{x:0,y:0},look:{x:0,y:0}};
+const touchTargets={move:{x:0,y:0},look:{x:0,y:0}};
+const touchDisplay={move:{x:0,y:0},look:{x:0,y:0}};
+const GREEN='#1BFD9C';
+let gamepadLayout={radius:64,left:{x:0,y:0},right:{x:0,y:0},buttons:{}};
+const buttonSpecs=[
+ ['jump','A',GREEN],['interact','X','#55B8FF'],['ship','✈','#FFBB55'],['boost','B','#FF8FCE']
+];
+function layoutGamepad(){
+ const w=innerWidth,h=innerHeight,r=Math.max(44,Math.min(76,Math.min(w,h)*.105));
+ const left={x:r+20,y:h-r-20},right={x:w-r-20,y:h-r-20};
+ const cluster={x:right.x-r*2.45,y:right.y-r*1.2},step=r*.99,buttons={};
+ for(const [key,label,color] of buttonSpecs){
+  const offset=key==='jump'?{x:0,y:step}:key==='interact'?{x:-step,y:0}:key==='ship'?{x:0,y:-step}:{x:step,y:0};
+  buttons[key]={x:cluster.x+offset.x,y:cluster.y+offset.y,label,color};
+ }
+ buttons.up={x:right.x-r*.55,y:right.y-r*2.65,label:'',color:GREEN};
+ buttons.down={x:right.x+r*.50,y:right.y-r*2.65,label:'',color:GREEN};
+ buttons.home={x:w-45,y:40,label:'EXIT',color:GREEN};
+ gamepadLayout={radius:r,left,right,buttons};
+}
+function resizeGamepad(){
+ const dpr=Math.min(devicePixelRatio||1,2),w=innerWidth,h=innerHeight;
+ gamepadCanvas.width=Math.round(w*dpr);gamepadCanvas.height=Math.round(h*dpr);
+ gamepadCanvas.style.width=w+'px';gamepadCanvas.style.height=h+'px';
+ gamepadCtx.setTransform(dpr,0,0,dpr,0,0);layoutGamepad();drawGamepad();
+}
+function drawGamepad(){
+ const ctx=gamepadCtx,w=innerWidth,h=innerHeight,{radius:r,left,right,buttons}=gamepadLayout;
+ ctx.clearRect(0,0,w,h);ctx.lineWidth=2.5;
+ for(const role of ['move','look']){
+  const center=role==='move'?left:right,offset=touchDisplay[role];
+  ctx.fillStyle='rgba(5,10,9,.88)';ctx.beginPath();ctx.arc(center.x,center.y,r,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=GREEN;ctx.lineWidth=3;ctx.beginPath();ctx.arc(center.x,center.y,r,0,Math.PI*2);ctx.stroke();
+  const thumb={x:center.x+offset.x*r*.46,y:center.y+offset.y*r*.46};
+  ctx.fillStyle='rgba(5,20,15,.96)';ctx.beginPath();ctx.arc(thumb.x,thumb.y,r*.54,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=GREEN;ctx.lineWidth=2;ctx.beginPath();ctx.arc(thumb.x,thumb.y,r*.54,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle=GREEN;ctx.font='25px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(role==='move'?'L':'R',thumb.x,thumb.y+1);
+ }
+ for(const [key,b] of Object.entries(buttons)){
+  const pressed=Array.from(touchRoles.values()).includes(key),br=r*.46;
+  ctx.fillStyle=pressed?b.color:'rgba(4,8,10,.94)';ctx.beginPath();ctx.arc(b.x,b.y,br,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=b.color;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(b.x,b.y,br,0,Math.PI*2);ctx.stroke();
+  if(key==='up'||key==='down'){
+   ctx.fillStyle=pressed?'#000':GREEN;ctx.beginPath();
+   const dir=key==='up'?-1:1;
+   ctx.moveTo(b.x,b.y+dir*br*.65);ctx.lineTo(b.x-br*.55,b.y+dir*br*.05);ctx.lineTo(b.x-br*.18,b.y+dir*br*.05);
+   ctx.lineTo(b.x-br*.18,b.y-dir*br*.48);ctx.lineTo(b.x+br*.18,b.y-dir*br*.48);ctx.lineTo(b.x+br*.18,b.y+dir*br*.05);ctx.lineTo(b.x+br*.55,b.y+dir*br*.05);ctx.closePath();ctx.fill();
+  }else{
+   ctx.fillStyle=pressed?'#000':b.color;ctx.font=(b.label.length>1?'15px':'24px')+' Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(b.label,b.x,b.y+1);
+  }
+ }
+}
+function hitGamepad(x,y){
+ const {radius:r,left,right,buttons}=gamepadLayout;
+ if(Math.hypot(x-left.x,y-left.y)<=r*1.2)return 'move';
+ if(Math.hypot(x-right.x,y-right.y)<=r*1.2)return 'look';
+ for(const [key,b] of Object.entries(buttons))if(Math.hypot(x-b.x,y-b.y)<=r*.49)return key;
+ return null;
+}
+function beginGamepadPointer(e){
+ if(e.pointerType==='mouse'&&e.button!==0)return;
+ const role=hitGamepad(e.clientX,e.clientY);
+ if(!role||Array.from(touchRoles.values()).includes(role)&&['move','look'].includes(role))return;
+ e.preventDefault();touchRoles.set(e.pointerId,role);
+ if(role==='move'||role==='look')dragGamepadPointer(e);
+ drawGamepad();
+}
+function dragGamepadPointer(e){
+ const role=touchRoles.get(e.pointerId);if(role!=='move'&&role!=='look')return;
+ const center=role==='move'?gamepadLayout.left:gamepadLayout.right,r=gamepadLayout.radius;
+ let x=(e.clientX-center.x)/r,y=(e.clientY-center.y)/r,len=Math.hypot(x,y);
+ if(len>1){x/=len;y/=len;len=1}
+ touchOffsets[role]={x,y};
+ const strength=Math.hypot(x,y),v=strength>.08?(strength-.08)/.92:0;
+ touchTargets[role]=strength>.08?{x:x/strength*v,y:y/strength*v}:{x:0,y:0};
+}
+function endGamepadPointer(e){
+ if(!touchRoles.has(e.pointerId))return;
+ const role=touchRoles.get(e.pointerId);touchRoles.delete(e.pointerId);
+ if(role==='move'||role==='look'){touchOffsets[role]={x:0,y:0};touchTargets[role]={x:0,y:0};touchDisplay[role]={x:0,y:0};moveTouch.x=0;moveTouch.y=0;lookTouch.x=0;lookTouch.y=0}
+ drawGamepad();
+}
+function sampleGamepad(dt){
+ const weight=1-Math.exp(-55*dt);
+ for(const role of ['move','look']){
+  touchDisplay[role].x+=(touchOffsets[role].x-touchDisplay[role].x)*weight;
+  touchDisplay[role].y+=(touchOffsets[role].y-touchDisplay[role].y)*weight;
+  const axis=role==='move'?moveTouch:lookTouch;
+  axis.x+=(touchTargets[role].x-axis.x)*weight;axis.y+=(touchTargets[role].y-axis.y)*weight;
+  if(touchTargets[role].x===0&&touchTargets[role].y===0&&Math.hypot(axis.x,axis.y)<.001){axis.x=0;axis.y=0}
+ }
+ drawGamepad();
+}
+document.addEventListener('pointerdown',beginGamepadPointer,{capture:true});
+window.addEventListener('pointermove',e=>{if(touchRoles.has(e.pointerId)){e.preventDefault();dragGamepadPointer(e)}},{passive:false});
+window.addEventListener('pointerup',endGamepadPointer);
+window.addEventListener('pointercancel',endGamepadPointer);
+window.addEventListener('blur',()=>{for(const [id] of touchRoles)endGamepadPointer({pointerId:id});touchTargets.move={x:0,y:0};touchTargets.look={x:0,y:0}});
+
 function setMode(next){
  mode=next;
  if(mode==='plan'){
@@ -208,38 +307,7 @@ function setMode(next){
  }
 }
 function togglePlan(){setMode(mode==='walk'?'plan':'walk')}
-function attachPad(id,axis){
- const pad=document.getElementById(id),knob=pad.querySelector('.knob');
- let activePointer=null;
- const release=e=>{
-  if(e&&activePointer!==e.pointerId)return;
-  activePointer=null;axis.x=0;axis.y=0;
-  knob.style.transform='translate(0px,0px)';
- };
- function update(e){
-  if(activePointer!==e.pointerId)return;
-  const rect=pad.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
-  const max=Math.max(1,Math.min(rect.width,rect.height)*.30);
-  let dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy);
-  if(len>max){dx=dx/len*max;dy=dy/len*max}
-  axis.x=dx/max;axis.y=dy/max;
-  knob.style.transform='translate3d('+dx+'px,'+dy+'px,0)';
- }
- pad.addEventListener('pointerdown',e=>{
-  if(activePointer!==null)return;
-  e.preventDefault();activePointer=e.pointerId;
-  try{pad.setPointerCapture(e.pointerId)}catch{}
-  update(e);
- });
- window.addEventListener('pointermove',e=>{if(activePointer===e.pointerId){e.preventDefault();update(e)}},{passive:false});
- window.addEventListener('pointerup',release);
- window.addEventListener('pointercancel',release);
- window.addEventListener('blur',()=>release());
- document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
-}
-attachPad('movePad',moveTouch);
-// LOOK is read continuously in the animation loop, not from individual touch events.
-attachPad('lookPad',lookTouch);
+// Saved shared gamepad is now the only touchscreen control surface.
 document.getElementById('planBtn').addEventListener('click',togglePlan);
 document.getElementById('gridBtn').addEventListener('click',()=>grid.visible=!grid.visible);
 document.getElementById('resetBtn').addEventListener('click',()=>{grid.visible=false;setMode('walk')});
@@ -265,12 +333,12 @@ function readGamepad(){
  return axes;
 }
 const clock=new THREE.Clock();
-function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04),gp=readGamepad();
+function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04),gp=readGamepad();sampleGamepad(dt);
  if(mode==='walk'){
   const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),m=new THREE.Vector3();
   if(keys.has('KeyW'))m.add(f);if(keys.has('KeyS'))m.sub(f);if(keys.has('KeyD'))m.add(r);if(keys.has('KeyA'))m.sub(r);
   m.addScaledVector(f,-moveTouch.y-gp.y);m.addScaledVector(r,moveTouch.x+gp.x);
-  if(m.lengthSq()){m.normalize().multiplyScalar(14*dt);camera.position.add(m)}
+  if(m.lengthSq()){const boost=Array.from(touchRoles.values()).includes('boost')?1.45:1;m.normalize().multiplyScalar(14*boost*dt);camera.position.add(m)}
   const lookX=lookTouch.x+gp.lookX,lookY=lookTouch.y+gp.lookY;
   const lookDead=v=>Math.abs(v)<.12?0:Math.sign(v)*(Math.abs(v)-.12)/.88;
   yaw-=lookDead(lookX)*1.45*dt;
@@ -284,6 +352,7 @@ function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.
  }
  renderer.render(scene,camera)}
 tick();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);resizeGamepad()});
+resizeGamepad();
 </script>
 </body></html>
