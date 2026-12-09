@@ -3,274 +3,65 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101718"><title>NNB · Suite 2021 Space Builder</title>
-<style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101718}canvas{display:block;touch-action:none}
+<style>*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101718}canvas{display:block;touch-action:none}
 #hud{position:fixed;inset:0;z-index:5;pointer-events:none;font:600 11px/1.3 Arial,sans-serif;color:#e8f3e8;letter-spacing:.12em}
 #topbar{position:absolute;top:14px;right:14px;display:flex;justify-content:flex-end;align-items:center;gap:8px}
 #brand{padding:9px 12px;border:1px solid #6d8a77;background:#101b1bd9;border-radius:8px}
 #actions{display:flex;gap:7px;pointer-events:auto}
 #actions button{border:1px solid #66816e;background:#14221fe8;color:#f2f5ee;border-radius:7px;padding:9px 11px;font-weight:700;letter-spacing:.08em}
-#hint{position:absolute;top:58px;left:16px;color:#d3e2d4;background:#101b1bbf;padding:7px 10px;border-radius:6px;letter-spacing:.04em;font-weight:500}
+#context,#training,#paused{position:absolute;background:#101b1bec;border-radius:8px;padding:8px 12px}
+#context{left:50%;bottom:20%;transform:translateX(-50%);white-space:nowrap}
+#training{right:18px;bottom:18%;max-width:290px;pointer-events:auto}
+#training button,#paused button{margin:2px;padding:7px;border:1px solid #66816e;border-radius:5px;background:#14221f;color:#f2f5ee;touch-action:none}
+#paused{top:45%;left:50%;transform:translateX(-50%);pointer-events:auto}
+@media(pointer:coarse){#training{bottom:140px;right:12px}#context{bottom:137px}#topbar{right:60px}}
 #gamepadCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none;touch-action:none}
 @media(pointer:fine){#gamepadCanvas{opacity:0}body.touch-active #gamepadCanvas{opacity:1}}
-@media(max-width:520px){#brand{font-size:10px;padding:8px}#actions button{padding:8px;font-size:10px}#hint{top:54px;font-size:10px}}
+@media(max-width:520px){#brand{font-size:10px;padding:8px}#actions button{padding:8px;font-size:10px}}
+#gamepadCanvas{z-index:4}
 </style>
 </head>
 <body>
 <div id="hud">
- <div id="topbar">
+ <div id="topbar" hidden>
  <div id="actions"><button id="planBtn">PLAN</button><button id="gridBtn">GRID</button><button id="resetBtn">RESET</button></div></div>
- 
+
+ <div id="context" hidden>E · Train at heavy bag</div>
+ <div id="training" hidden aria-label="Boxing controls">
+  <button data-action="jab">Jab</button><button data-action="cross">Cross</button>
+  <button data-action="hook">Hook</button><button data-action="uppercut">Uppercut</button>
+  <button data-hold="guard">Guard</button><button data-hold="slip">Slip</button>
+  <button data-action="exit">Exit</button>
+ </div>
+ <div id="paused" hidden><button data-action="resume">Resume</button></div>
  <canvas id="gamepadCanvas" aria-hidden="true"></canvas>
 </div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
 
-// Suite 2021: 5,750 SF advertised first-floor area.
-// The 100 x 57.5 ft footprint is still a provisional area-matched rectangle.
-// Mezzanine position/size and 19 ft clear height are visual placeholders pending verified plans.
-const W=100,D=57.5,H=19;
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x111918);
-scene.fog=new THREE.Fog(0x111918,150,310);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,400);
+import { PlayerControls } from './shared/player-controls.mjs';
+import { ThirdPersonCamera } from './shared/third-person-camera.mjs';
+import { Boxing, gloveContact } from './suite-2021-boxing.mjs';
+import { createCharacter } from './suite-2021-character.mjs';
+import { createSuite2021Property } from './suite-2021-property.mjs';
+
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.09,400);
 camera.position.set(0,5.5,23);
 const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.25:1.5));
 renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.05;
 document.body.prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xe6f1e9,0x343b37,1.65));
-const daylight=new THREE.DirectionalLight(0xffe8ca,1.35);
-daylight.position.set(-30,40,35);scene.add(daylight);
-const warm=new THREE.PointLight(0xffd9a4,95,85,2);
-warm.position.set(5,13,-7);scene.add(warm);
-
-const material=(color,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness,side:THREE.DoubleSide});
-function surfaceTexture(base, grain=false){
- const c=document.createElement('canvas');c.width=512;c.height=512;
- const ctx=c.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,512,512);
- if(grain){
-  for(let i=0;i<95;i++){const y=Math.random()*512;ctx.strokeStyle=i%3===0?'rgba(31,20,12,.13)':'rgba(235,190,135,.10)';ctx.lineWidth=.5+Math.random()*2;ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(130,y-5,330,y+5,512,y+(Math.random()-.5)*8);ctx.stroke()}
-  for(let i=0;i<18;i++){ctx.fillStyle='rgba(35,23,15,.10)';ctx.beginPath();ctx.ellipse(Math.random()*512,Math.random()*512,5+Math.random()*20,1+Math.random()*3,0,0,Math.PI*2);ctx.fill()}
- }else{
-  for(let i=0;i<18000;i++){const v=Math.random()*.12;ctx.fillStyle=Math.random()>.5?'rgba(255,255,255,'+v+')':'rgba(0,0,0,'+v+')';const s=.5+Math.random()*2;ctx.fillRect(Math.random()*512,Math.random()*512,s,s)}
- }
- const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
-}
-const concrete=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#777b76'),roughness:.96});
-const wall=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#d0cec7'),roughness:.92});
-const blue=material(0x243d50,.65),dark=material(0x303a3b,.7),glass=new THREE.MeshStandardMaterial({color:0x8ba9ad,roughness:.18,metalness:.12,transparent:true,opacity:.3,side:THREE.DoubleSide});
-const wood=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#76563a',true),roughness:.86});
-function osbTexture(){
- const c=document.createElement('canvas');c.width=512;c.height=512;
- const ctx=c.getContext('2d');ctx.fillStyle='#b28a5c';ctx.fillRect(0,0,512,512);
- for(let i=0;i<12500;i++){
-  const x=Math.random()*512,y=Math.random()*512,w=2+Math.random()*16,h=.6+Math.random()*2.6;
-  const tones=['rgba(58,38,22,.28)','rgba(225,190,139,.38)','rgba(139,91,49,.30)','rgba(244,218,177,.24)'];
-  ctx.save();ctx.translate(x,y);ctx.rotate((Math.random()-.5)*1.1);ctx.fillStyle=tones[i%tones.length];ctx.fillRect(0,0,w,h);ctx.restore();
- }
- const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
-}
-const osb=new THREE.MeshStandardMaterial({color:0xffffff,map:osbTexture(),roughness:.92,side:THREE.DoubleSide});
-const steel=material(0x414b4a,.42,.55),rail=material(0x4a5552,.42,.55),white=material(0xe0ddd5);
-function box(w,h,d,x,y,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);scene.add(o);return o}
-function beam(a,b,r,m){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),delta=new THREE.Vector3().subVectors(B,A);const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,delta.length(),8),m);o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());scene.add(o);return o}
-function railBar(a,b,r=.12){beam(a,b,r,rail)}
-function pointLight(x,y,z,intensity=65){const l=new THREE.PointLight(0xffe0b8,intensity,38,2);l.position.set(x,y,z);scene.add(l)}
-function signLabel(label,x,y,z,width=2.4,height=.55,ink='#f4f0e8',background='rgba(18,31,39,.82)'){
- const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
- const ctx=canvas.getContext('2d');ctx.clearRect(0,0,512,128);ctx.fillStyle=background;ctx.fillRect(0,0,512,128);
- ctx.font='700 76px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=ink;ctx.fillText(label,256,66);
- const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
- const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,height),new THREE.MeshBasicMaterial({map:texture,transparent:true,side:THREE.DoubleSide}));
- mesh.position.set(x,y,z);scene.add(mesh);return mesh;
-}
-// Main first-floor shell.
-box(W,.5,D,0,-.25,0,concrete);
-box(W,H,.5,0,H/2,-D/2,wall);
-box(.5,H,D,-W/2,H/2,0,wall);
-box(.5,H,D,W/2,H/2,0,wall);
-// Street-facing wall: white masonry, navy fascia, glazed overhead door and storefront entry.
-box(18,H,.5,-41,H/2,D/2,wall);
-box(17,H,.5,41,H/2,D/2,wall);
-box(65,2.2,.65,0,H-1.1,D/2,wall);
-box(65,.8,.7,0,H-.4,D/2,blue);
-box(65,.55,.7,0,.275,D/2,blue);
-// Wide glass-panel overhead door on the left.
-box(30,.65,.45,-23,H-.33,D/2,steel);
-box(30,.65,.45,-23,.33,D/2,steel);
-box(.45,H-1,.45,-38,H/2,D/2,steel);
-box(.45,H-1,.45,-8,H/2,D/2,steel);
-box(29,H-1,.12,-23,H/2,D/2-.2,glass);
-for(let x=-36;x<=-10;x+=5){box(.16,H-1,.16,x,H/2,D/2-.1,steel)}
-for(let y=2;y<H-1;y+=3.5)box(29,.15,.16,-23,y,D/2-.1,steel);
-// Glazed entry and reception frontage on the right.
-box(23,H-1,.12,27,H/2,D/2-.2,glass);
-for(let x=16;x<=38;x+=5.5)box(.16,H-1,.16,x,H/2,D/2-.1,steel);
-box(1.5,H-1,.45,15,H/2,D/2,steel);
-box(1.5,H-1,.45,39,H/2,D/2,steel);
-box(1.1,7,.55,27,3.5,D/2-.25,steel);
-for(let x=18;x<=36;x+=6)box(.16,7,.18,x,3.5,D/2-.12,steel);
-signLabel('2021',27,5.35,D/2-.08,2.2,.5,'#ffffff','rgba(20,35,43,.78)');
-// Side/back windows and masonry piers.
-for(let z=-21;z<=19;z+=13){
-  box(.14,5.5,.18,-W/2+.28,10,z,steel);box(.12,5,.12,-W/2+.3,10,z,glass);
-  box(.14,5.5,.18,W/2-.28,10,z,steel);box(.12,5,.12,W/2-.3,10,z,glass);
-}
-// Existing reception / lobby core, kept architectural and unfurnished beyond fixed counter.
-box(22,10,.35,28,5.1,12,wall);
-box(.3,10,13,17,5.1,18,dark);
-box(13,3,2.2,31,1.5,18,wood);
-box(13,.35,2.4,31,3.15,18,dark);
-// Reception photo reference: add a return to make the wood counter read as an L-shaped desk.
-box(2.2,3,1.0,24.6,1.5,17.2,wood);
-box(2.35,.35,1.1,24.6,3.15,17.2,dark);
-// Three understated pendant fixtures over the reception counter.
-for(const x of [26,32,37]){
- beam([x,H-1.2,15],[x,8.4,15],.045,steel);
- const shade=new THREE.Mesh(new THREE.CylinderGeometry(.18,.48,.28,16),steel);
- shade.position.set(x,8.25,15);scene.add(shade);pointLight(x,8.0,15,28);
-}
-box(1.4,2.4,.25,25,1.2,16,white);
-box(1.4,2.4,.25,37,1.2,16,white);
-// Low raised concrete work/platform visible in the original interior photographs.
-box(21,.8,11,-30,.4,-5,concrete);
-// Mezzanine deck: included as the suite's upper level. Its footprint is provisional until plans are verified.
-const mezzY=9.5,mezzX=-25,mezzZ=-12,mezzW=43,mezzD=22;
-// Split the mezzanine deck around a real stair opening; the opening is deliberately visible from below.
-const mezzLeft=mezzX-mezzW/2,mezzRight=mezzX+mezzW/2,mezzBack=mezzZ-mezzD/2,mezzFront=mezzZ+mezzD/2;
-const stairOpening={left:-11,right:-5,back:-21,front:-12};
-function deckSection(x1,x2,z1,z2,material,yOffset=0){
- const w=x2-x1,d=z2-z1;
- if(w<=0||d<=0)return;
- const thickness=material === wood ? 0.12 : 0.65;
- box(w,thickness,d,(x1+x2)/2,mezzY+yOffset,(z1+z2)/2,material);
-}
-for(const mat of [steel,wood]){
- const off=mat === wood ? 0.39 : 0;
- deckSection(mezzLeft,stairOpening.left,stairOpening.back,stairOpening.front,mat,off);
- deckSection(stairOpening.right,mezzRight,stairOpening.back,stairOpening.front,mat,off);
- deckSection(mezzLeft,mezzRight,mezzBack,stairOpening.back,mat,off);
- deckSection(mezzLeft,mezzRight,stairOpening.front,mezzFront,mat,off);
-}
-// Open guardrail around the exposed mezzanine edges.
-for(let x=mezzX-mezzW/2;x<=mezzX+mezzW/2+.1;x+=2.5){
-  box(.16,3,.16,x,mezzY+1.85,mezzZ-mezzD/2,rail);
-  box(.16,3,.16,x,mezzY+1.85,mezzZ+mezzD/2,rail);
-}
-box(mezzW, .16,.16,mezzX,mezzY+3.25,mezzZ-mezzD/2,rail);
-box(mezzW, .16,.16,mezzX,mezzY+3.25,mezzZ+mezzD/2,rail);
-for(let z=mezzZ-mezzD/2;z<=mezzZ+mezzD/2+.1;z+=2.5){
-  box(.16,3,.16,mezzX-mezzW/2,mezzY+1.85,z,rail);
-  box(.16,3,.16,mezzX+mezzW/2,mezzY+1.85,z,rail);
-}
-box(.16, .16,mezzD,mezzX-mezzW/2,mezzY+3.25,mezzZ,rail);
-box(.16, .16,mezzD,mezzX+mezzW/2,mezzY+3.25,mezzZ,rail);
-// Mezzanine stairwell enclosure based on the listing's photo 6:
-// OSB-clad half-height walls frame the opening; the approach remains open at the landing end.
-const stairTopZ=-17,landingFront=stairOpening.front,landingDepth=landingFront-stairTopZ;
-box(stairOpening.right-stairOpening.left,.12,landingDepth,
- (stairOpening.left+stairOpening.right)/2,mezzY+.39,(stairTopZ+landingFront)/2,wood);
-const osbWallHeight=3.35,osbWallThickness=.28,osbWallY=mezzY+osbWallHeight/2;
-const openingCenterX=(stairOpening.left+stairOpening.right)/2;
-const openingCenterZ=(stairOpening.back+stairOpening.front)/2;
-// Two long OSB parapets and the short end wall create the photographed U-shaped enclosure.
-for(const x of [stairOpening.left+osbWallThickness/2,stairOpening.right-osbWallThickness/2]){
- const panel=box(osbWallThickness,osbWallHeight,stairOpening.front-stairOpening.back,
-  x,osbWallY,openingCenterZ,osb);
- box(osbWallThickness+.08,.18,stairOpening.front-stairOpening.back,
-  x,mezzY+osbWallHeight+.08,openingCenterZ,wood);
-}
-box(stairOpening.right-stairOpening.left,osbWallHeight,osbWallThickness,
- openingCenterX,osbWallY,stairOpening.back+osbWallThickness/2,osb);
-box(stairOpening.right-stairOpening.left+.08,.18,osbWallThickness+.08,
- openingCenterX,mezzY+osbWallHeight+.08,stairOpening.back+osbWallThickness/2,wood);
-// Straight stair flight with a flush upper landing, compact steel stringers and supported handrails.
-const stairStart=new THREE.Vector3(-8,.2,-3),stairEnd=new THREE.Vector3(-8,mezzY,stairTopZ);
-const stairDX=stairEnd.x-stairStart.x,stairDZ=stairEnd.z-stairStart.z,stairRun=Math.hypot(stairDX,stairDZ);
-const stairDirX=stairDX/stairRun,stairDirZ=stairDZ/stairRun;
-const stairPerpX=stairDirZ,stairPerpZ=-stairDirX,stairAngle=Math.atan2(stairDirX,stairDirZ),steps=15;
-// Full-height stair cheek walls: vertical in world space, with top and bottom edges
-// following the stair pitch. Do not rotate a box: that tilts the wall's vertical axis.
-const stairWallHeight=3.65,stairWallThickness=.30,stairWallOffset=2.18;
-function makeStairCheek(side){
- const wallX=stairStart.x+stairPerpX*side*stairWallOffset;
- const x0=wallX-stairWallThickness/2,x1=wallX+stairWallThickness/2;
- const y0=stairStart.y,y1=stairEnd.y,z0=stairStart.z,z1=stairEnd.z;
- const verts=[
-  x0,y0,z0,  x0,y1,z1,  x0,y1+stairWallHeight,z1,  x0,y0+stairWallHeight,z0,
-  x1,y0,z0,  x1,y1,z1,  x1,y1+stairWallHeight,z1,  x1,y0+stairWallHeight,z0
- ];
- const geo=new THREE.BufferGeometry();
- geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
- geo.setIndex([
-  0,1,2, 0,2,3, 4,6,5, 4,7,6,
-  0,4,5, 0,5,1, 3,2,6, 3,6,7,
-  0,3,7, 0,7,4, 1,5,6, 1,6,2
- ]);
- geo.computeVertexNormals();
- const cheek=new THREE.Mesh(geo,osb);
- scene.add(cheek);
- // Narrow cap follows the sloping top edge; its vertical thickness stays small.
- const capGeo=new THREE.BufferGeometry();
- const capX0=x0-.07,capX1=x1+.07,capY0=y0+stairWallHeight-.02,capY1=y1+stairWallHeight-.02;
- const capVerts=[capX0,capY0,z0,capX0,capY1,z1,capX1,capY0,z0,capX1,capY1,z1];
- capGeo.setAttribute('position',new THREE.Float32BufferAttribute(capVerts,3));
- capGeo.setIndex([0,1,3,0,3,2]);
- capGeo.computeVertexNormals();
- const cap=new THREE.Mesh(capGeo,wood);cap.material.side=THREE.DoubleSide;scene.add(cap);
-}
-makeStairCheek(-1);makeStairCheek(1);
-for(let i=0;i<steps;i++){
- const t=(i+.5)/steps,x=THREE.MathUtils.lerp(stairStart.x,stairEnd.x,t),y=THREE.MathUtils.lerp(.35,mezzY,t),z=THREE.MathUtils.lerp(stairStart.z,stairEnd.z,t);
- const tread=box(4,.22,stairRun/steps+.08,x,y,z,wood);tread.rotation.y=stairAngle;
-}
-// The landing surface meets the mezzanine deck at its front edge; the rear stairwell stays open.
-// Exposed timber roof trusses and suspended HVAC ducts from the property photographs.
-for(let z=-D/2+5;z<D/2-2;z+=11.5){
-  beam([-W/2+2,H-1,z],[0,H-1.2,z],.32,wood);
-  beam([0,H-1.2,z],[W/2-2,H-1,z],.32,wood);
-  beam([-W/2+2,H-1,z],[W/2-2,H-1,z],.22,wood);
-  beam([-W/2+2,H-1,z],[0,H-5,z],.16,wood);
-  beam([0,H-5,z],[W/2-2,H-1,z],.16,wood);
-  beam([-W/2+2,H-5,z],[W/2-2,H-5,z],.13,wood);
-}
-// Permit energy documentation identifies roof skylights. Their exact positions are
-// not available yet, so these four glazed roof panels are visual placeholders.
-const skylightMaterial=new THREE.MeshStandardMaterial({color:0x9bbec5,roughness:.2,metalness:.08,transparent:true,opacity:.34,side:THREE.DoubleSide});
-for(const [x,z] of [[-27,-17],[-2,-17],[22,17],[0,17]]){
- const pane=new THREE.Mesh(new THREE.PlaneGeometry(12,5),skylightMaterial);
- pane.rotation.x=-Math.PI/2;pane.position.set(x,H-.45,z);scene.add(pane);
-}
-// Long rectangular HVAC trunk and branches.
-box(3,1.8,43,5,H-3,-2,dark);
-box(1.2,1.2,30,-8,H-3.6,-3,steel);
-for(let z=-19;z<=17;z+=12){box(5,.18,.22,5,H-4,z,steel);pointLight(5,H-5,z,55)}
-// Subtle concrete control joints add scale to the otherwise open floor.
-const jointMat=new THREE.MeshStandardMaterial({color:0x555a55,roughness:1});
-for(let x=-40;x<=40;x+=20)box(.035,.012,D-1,x,.012,0,jointMat);
-for(let z=-23;z<=23;z+=11.5)box(W-1,.012,.035,0,.013,z,jointMat);
-// Simple industrial high-bay fixtures: dark housings with softly glowing diffusers.
-const fixtureMetal=material(0x303a39,.48,.38);
-const diffuser=new THREE.MeshStandardMaterial({color:0xffedcf,emissive:0xffd9a0,emissiveIntensity:1.15,roughness:.35});
-for(const x of [-34,-12,12,34]){
- for(const z of [-21,-7,7,21]){
-  box(7,.22,.72,x,H-2.1,z,fixtureMetal);
-  box(6.25,.045,.48,x,H-1.96,z,diffuser);
-  const lamp=new THREE.PointLight(0xffdfb2,22,25,2);
-  lamp.position.set(x,H-2.5,z);scene.add(lamp);
- }
-}
-// Roof structure remains open to view; no solid false ceiling.
+const {scene,cameraObstacles,walkableFloor,deckY}=createSuite2021Property(THREE,{
+ maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),
+});
 const grid=new THREE.GridHelper(100,100,0x8cff32,0x52615a);grid.position.y=.012;grid.scale.set(1,1,.575);grid.visible=false;scene.add(grid);
-let mode='walk',yaw=0,pitch=0,keys=new Set(),drag=false,lastX=0,lastY=0;
+let mode='explore',nearBag=false;
 const moveTouch={x:0,y:0},lookTouch={x:0,y:0};
-let gamepadTogglePlan=false,gamepadToggleGrid=false;
-// Port of the saved 1AGE World touch_controls.gd gamepad.
-// The original two-stick layout, action cluster, proportions and multi-touch roles are retained.
+// Preserve the two-stick layout and pointer roles of the saved 1AGE World touch controls.
 const gamepadCanvas=document.getElementById('gamepadCanvas'),gamepadCtx=gamepadCanvas.getContext('2d');
 const touchRoles=new Map(),touchOffsets={move:{x:0,y:0},look:{x:0,y:0}};
 const touchTargets={move:{x:0,y:0},look:{x:0,y:0}};
@@ -278,19 +69,17 @@ const touchDisplay={move:{x:0,y:0},look:{x:0,y:0}};
 const GREEN='#1BFD9C';
 let gamepadLayout={radius:64,left:{x:0,y:0},right:{x:0,y:0},buttons:{}};
 const buttonSpecs=[
- ['jump','A',GREEN],['interact','X','#55B8FF'],['ship','✈','#FFBB55'],['boost','B','#FF8FCE']
+ ['interact','X','#55B8FF'],['boost','B','#FF8FCE']
 ];
 function layoutGamepad(){
  const w=innerWidth,h=innerHeight,r=Math.max(44,Math.min(76,Math.min(w,h)*.105));
  const left={x:r+20,y:h-r-20},right={x:w-r-20,y:h-r-20};
- const cluster={x:right.x-r*2.45,y:right.y-r*1.2},step=r*.99,buttons={};
+ const cluster={x:right.x-r*1.55,y:right.y-r*.86},step=r*.94,buttons={};
  for(const [key,label,color] of buttonSpecs){
-  const offset=key==='jump'?{x:0,y:step}:key==='interact'?{x:-step,y:0}:key==='ship'?{x:0,y:-step}:{x:step,y:0};
+  const offset=key==='interact'?{x:-step*.54,y:-step*.66}:{x:0,y:step*.46};
   buttons[key]={x:cluster.x+offset.x,y:cluster.y+offset.y,label,color};
  }
- buttons.up={x:right.x-r*.55,y:right.y-r*2.65,label:'',color:GREEN};
- buttons.down={x:right.x+r*.50,y:right.y-r*2.65,label:'',color:GREEN};
- buttons.home={x:w-45,y:40,label:'EXIT',color:GREEN};
+ buttons.home={x:w-31,y:36,label:'Ⅱ',color:GREEN};
  gamepadLayout={radius:r,left,right,buttons};
 }
 function resizeGamepad(){
@@ -299,9 +88,11 @@ function resizeGamepad(){
  gamepadCanvas.style.width=w+'px';gamepadCanvas.style.height=h+'px';
  gamepadCtx.setTransform(dpr,0,0,dpr,0,0);layoutGamepad();drawGamepad();
 }
+function showTouchButton(key){return key==='home'||(mode==='explore'&&(key==='boost'||nearBag));}
 function drawGamepad(){
  const ctx=gamepadCtx,w=innerWidth,h=innerHeight,{radius:r,left,right,buttons}=gamepadLayout;
  ctx.clearRect(0,0,w,h);ctx.lineWidth=2.5;
+ if(mode==='paused'||mode==='plan')return;
  for(const role of ['move','look']){
   const center=role==='move'?left:right,offset=touchDisplay[role];
   ctx.fillStyle='rgba(5,10,9,.88)';ctx.beginPath();ctx.arc(center.x,center.y,r,0,Math.PI*2);ctx.fill();
@@ -312,32 +103,31 @@ function drawGamepad(){
   ctx.fillStyle=GREEN;ctx.font='25px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(role==='move'?'L':'R',thumb.x,thumb.y+1);
  }
  for(const [key,b] of Object.entries(buttons)){
+  if(!showTouchButton(key))continue;
   const pressed=Array.from(touchRoles.values()).includes(key),br=r*.46;
   ctx.fillStyle=pressed?b.color:'rgba(4,8,10,.94)';ctx.beginPath();ctx.arc(b.x,b.y,br,0,Math.PI*2);ctx.fill();
   ctx.strokeStyle=b.color;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(b.x,b.y,br,0,Math.PI*2);ctx.stroke();
-  if(key==='up'||key==='down'){
-   ctx.fillStyle=pressed?'#000':GREEN;ctx.beginPath();
-   const dir=key==='up'?-1:1;
-   ctx.moveTo(b.x,b.y+dir*br*.65);ctx.lineTo(b.x-br*.55,b.y+dir*br*.05);ctx.lineTo(b.x-br*.18,b.y+dir*br*.05);
-   ctx.lineTo(b.x-br*.18,b.y-dir*br*.48);ctx.lineTo(b.x+br*.18,b.y-dir*br*.48);ctx.lineTo(b.x+br*.18,b.y+dir*br*.05);ctx.lineTo(b.x+br*.55,b.y+dir*br*.05);ctx.closePath();ctx.fill();
-  }else{
-   ctx.fillStyle=pressed?'#000':b.color;ctx.font=(b.label.length>1?'15px':'24px')+' Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(b.label,b.x,b.y+1);
-  }
+  ctx.fillStyle=pressed?'#000':b.color;ctx.font='20px Arial';
+  ctx.fillText(b.label,b.x,b.y+1);
  }
 }
 function hitGamepad(x,y){
  const {radius:r,left,right,buttons}=gamepadLayout;
  if(Math.hypot(x-left.x,y-left.y)<=r*1.2)return 'move';
  if(Math.hypot(x-right.x,y-right.y)<=r*1.2)return 'look';
- for(const [key,b] of Object.entries(buttons))if(Math.hypot(x-b.x,y-b.y)<=r*.49)return key;
+ for(const [key,b] of Object.entries(buttons))if(showTouchButton(key)&&Math.hypot(x-b.x,y-b.y)<=r*.49)return key;
  return null;
 }
 function beginGamepadPointer(e){
- if(e.pointerType==='mouse'&&e.button!==0)return;
+ if(e.pointerType==='mouse'||e.target.closest('button'))return;
+ document.body.classList.add('touch-active');
  const role=hitGamepad(e.clientX,e.clientY);
+ if((mode==='paused'||mode==='plan')&&role!=='home')return;
  if(!role||Array.from(touchRoles.values()).includes(role)&&['move','look'].includes(role))return;
  e.preventDefault();e.stopPropagation();if(e.pointerType==='touch')document.body.classList.add('touch-active');touchRoles.set(e.pointerId,role);
  if(role==='move'||role==='look')dragGamepadPointer(e);
+ if(role==='interact')interact();
+ if(role==='home')togglePause();
  drawGamepad();
 }
 function dragGamepadPointer(e){
@@ -372,79 +162,236 @@ window.addEventListener('pointerup',endGamepadPointer);
 window.addEventListener('pointercancel',endGamepadPointer);
 window.addEventListener('blur',()=>{for(const [id] of touchRoles)endGamepadPointer({pointerId:id});touchTargets.move={x:0,y:0};touchTargets.look={x:0,y:0}});
 
-function setMode(next){
- mode=next;
- if(mode==='plan'){
-  camera.position.set(0,125,.01);camera.up.set(0,0,-1);camera.lookAt(0,0,0);camera.fov=48;camera.updateProjectionMatrix();
- }else{
-  camera.up.set(0,1,0);camera.position.set(0,5.5,23);yaw=0;pitch=0;camera.rotation.set(0,0,0);camera.fov=72;camera.updateProjectionMatrix();
- }
+
+const controls=new PlayerControls();
+const fighter=createCharacter(THREE);
+const player=fighter.root;
+const velocity=new THREE.Vector3();
+const boxing=new Boxing();
+scene.add(player);
+const bagRadius=.87, bagHalfHeight=1.85;
+const bagHardware=new THREE.MeshStandardMaterial({color:0x414b4a,roughness:.42,metalness:.55});
+const bagPivot=new THREE.Group();
+bagPivot.position.set(0,15.4,4);
+const bag=new THREE.Mesh(new THREE.CylinderGeometry(bagRadius,bagRadius*.97,bagHalfHeight*2,24),
+ new THREE.MeshStandardMaterial({color:0x27282c,roughness:.53}));
+bag.position.y=-11.5;
+bagPivot.add(bag);
+const seam=new THREE.Mesh(new THREE.TorusGeometry(bagRadius,.038,8,24),bagHardware);
+seam.rotation.x=Math.PI/2;
+seam.position.y=bag.position.y+bagHalfHeight-.12;
+bagPivot.add(seam);
+const tether=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,9.65,8),bagHardware);
+tether.position.y=-4.825;
+bagPivot.add(tether);
+scene.add(bagPivot);
+const bracket=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,4,8),bagHardware);
+bracket.position.copy(bagPivot.position);
+bracket.rotation.z=Math.PI/2;
+scene.add(bracket);
+bracket.updateMatrixWorld();
+const bagCenter=new THREE.Vector3(), bagMotion=new THREE.Vector2();
+const glove=new THREE.Vector3(), previousGlove=new THREE.Vector3();
+const movement=new THREE.Vector3();
+let audio,contactCount=0, previousStrike=null;
+let yaw=0,pitch=.25,support='ground',resumeMode='explore';
+const heldActions=new Set();
+const context=document.querySelector('#context');
+const training=document.querySelector('#training');
+const paused=document.querySelector('#paused');
+
+function unlockSound(){
+ if(!audio&&window.AudioContext)audio=new AudioContext();
+ if(audio?.state==='suspended')audio.resume().catch(()=>{});
 }
-function togglePlan(){setMode(mode==='walk'?'plan':'walk')}
-// Saved shared gamepad is now the only touchscreen control surface.
-document.getElementById('planBtn').addEventListener('click',togglePlan);
-document.getElementById('gridBtn').addEventListener('click',()=>grid.visible=!grid.visible);
-document.getElementById('resetBtn').addEventListener('click',()=>{grid.visible=false;setMode('walk')});
-renderer.domElement.addEventListener('click',e=>{if(mode==='walk'&&matchMedia('(pointer:fine)').matches&&e.pointerType!=='touch')renderer.domElement.requestPointerLock?.()});
-addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement&&mode==='walk'){yaw-=e.movementX*.0025;pitch=Math.max(-1.15,Math.min(1.15,pitch-e.movementY*.0025));camera.rotation.set(pitch,yaw,0,'YXZ')}});
-addEventListener('keydown',e=>{
- if(e.code==='KeyV')togglePlan();
- else if(e.code==='KeyG')grid.visible=!grid.visible;
- else if(e.code==='KeyR'){grid.visible=false;setMode('walk')}
- else keys.add(e.code);
+function impactSound(strength){
+ if(audio?.state!=='running')return;
+ const tone=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime;
+ tone.type='triangle';tone.frequency.setValueAtTime(109,t);
+ tone.frequency.exponentialRampToValueAtTime(42,t+.12);
+ gain.gain.setValueAtTime(strength*.011,t);
+ gain.gain.exponentialRampToValueAtTime(.0001,t+.14);
+ tone.connect(gain).connect(audio.destination);tone.start(t);tone.stop(t+.15);
+}
+function reset(){
+ player.position.set(0,0,23);player.rotation.y=Math.PI;
+ support='ground';yaw=0;pitch=.25;followCamera.distance=8.6;mode='explore';nearBag=false;
+ velocity.set(0,0,0);boxing.reset();heldActions.clear();
+}
+function interact(){
+ if(mode==='boxing'){mode='explore';boxing.reset();heldActions.clear();nearBag=true;return;}
+ if(mode!=='explore'||!nearBag)return;
+ unlockSound();velocity.set(0,0,0);mode='boxing';
+}
+function togglePause(){
+ if(mode==='paused'){mode=resumeMode;return;}
+ if(mode==='plan'){mode='explore';return;}
+ resumeMode=mode;mode='paused';velocity.set(0,0,0);heldActions.clear();
+}
+function togglePlan(){
+ if(mode==='plan'){mode='explore';followCamera.distance=0;return;}
+ if(mode==='explore'){mode='plan';velocity.set(0,0,0);}
+}
+document.getElementById('planBtn').onclick=togglePlan;
+document.getElementById('gridBtn').onclick=()=>grid.visible=!grid.visible;
+document.getElementById('resetBtn').onclick=()=>{grid.visible=false;reset();};
+for(const button of training.querySelectorAll('button')){
+ const {action,hold}=button.dataset;
+ if(action)button.addEventListener('click',()=>{
+  if(action==='exit')interact();
+  else if(mode==='boxing')boxing.punch(action);
+ });
+ if(!hold)continue;
+ button.addEventListener('pointerdown',event=>{
+  button.setPointerCapture(event.pointerId);heldActions.add(hold);
+ });
+ button.addEventListener('lostpointercapture',()=>heldActions.delete(hold));
+}
+paused.querySelector('button').onclick=togglePause;
+let dragPointer=null;
+renderer.domElement.addEventListener('pointerdown',event=>{
+ if(event.pointerType!=='mouse'||event.button!==0)return;
+ renderer.domElement.setPointerCapture(event.pointerId);
+ dragPointer=event.pointerId;
 });
-addEventListener('keyup',e=>keys.delete(e.code));
-function readGamepad(){
- const pads=navigator.getGamepads?.()||[];
- const gp=Array.from(pads).find(p=>p&&p.connected);
- if(!gp){gamepadTogglePlan=false;gamepadToggleGrid=false;return {x:0,y:0,lookX:0,lookY:0}}
- const dead=v=>Math.abs(v)<.16?0:v;
- const axes={x:dead(gp.axes[0]||0),y:dead(gp.axes[1]||0),lookX:dead(gp.axes[2]||0),lookY:dead(gp.axes[3]||0)};
- const plan=!!gp.buttons[9]?.pressed,gridPress=!!gp.buttons[8]?.pressed;
- if(plan&&!gamepadTogglePlan)togglePlan();
- if(gridPress&&!gamepadToggleGrid)grid.visible=!grid.visible;
- gamepadTogglePlan=plan;gamepadToggleGrid=gridPress;
- return axes;
+renderer.domElement.addEventListener('lostpointercapture',()=>dragPointer=null);
+renderer.domElement.addEventListener('pointermove',event=>{
+ if(event.pointerId!==dragPointer||mode==='paused'||mode==='plan')return;
+ yaw-=event.movementX*.003;
+ pitch=THREE.MathUtils.clamp(pitch+event.movementY*.003,-.37,.85);
+});
+window.addEventListener('blur',()=>{
+ heldActions.clear();
+ if(mode==='boxing')togglePause();
+});
+
+const radius=.64, height=5.25;
+function moveAxis(x,z){
+ const floor=walkableFloor(x,z,support,radius,height);
+ if(!floor)return;
+ if(floor.y<1&&Math.hypot(x-bagCenter.x,z-bagCenter.z)<bagRadius+radius)return;
+ player.position.set(x,floor.y,z);
+ support=floor.kind;
 }
-let mezzanineLevel=false,stairTraversal=false;
-const clock=new THREE.Clock();
-function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04),gp=readGamepad();sampleGamepad(dt);
- if(mode==='walk'){
-  const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),m=new THREE.Vector3();
-  if(keys.has('KeyW'))m.add(f);if(keys.has('KeyS'))m.sub(f);if(keys.has('KeyD'))m.add(r);if(keys.has('KeyA'))m.sub(r);
-  m.addScaledVector(f,-moveTouch.y-gp.y);m.addScaledVector(r,moveTouch.x+gp.x);
-  if(m.lengthSq()){const boost=Array.from(touchRoles.values()).includes('boost')?1.45:1;m.normalize().multiplyScalar(14*boost*dt);camera.position.add(m)}
-  const lookX=lookTouch.x+gp.lookX,lookY=lookTouch.y+gp.lookY;
-  const lookDead=v=>Math.abs(v)<.12?0:Math.sign(v)*(Math.abs(v)-.12)/.88;
-  yaw-=lookDead(lookX)*1.45*dt;
-  pitch=THREE.MathUtils.clamp(pitch-lookDead(lookY)*1.15*dt,-1.15,1.15);
-  camera.rotation.set(pitch,yaw,0,'YXZ');
-  camera.position.x=THREE.MathUtils.clamp(camera.position.x,-W/2+1.5,W/2-1.5);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-D/2+1.5,D/2-1.5);
-  const relX=camera.position.x-stairStart.x,relZ=camera.position.z-stairStart.z;
-  let stairT=(relX*stairDX+relZ*stairDZ)/(stairRun*stairRun);
-  let stairCross=relX*stairDirZ-relZ*stairDirX;
-  const onStairs=stairT>=-.10&&stairT<=1.10&&Math.abs(stairCross)<2.9;
-  if(onStairs&&((!mezzanineLevel&&stairT<.24)||(mezzanineLevel&&stairT>.76)))stairTraversal=true;
-  if(stairTraversal){
-   // Project the player back onto the stair centreline so camera yaw/look cannot pull
-   // the body through a cheek wall or let it drift off the steps.
-   stairT=THREE.MathUtils.clamp(stairT,0,1);
-   const centerX=stairStart.x+stairDX*stairT,centerZ=stairStart.z+stairDZ*stairT;
-   const lateral=THREE.MathUtils.clamp(stairCross,-1.35,1.35);
-   camera.position.x=centerX+stairPerpX*lateral;
-   camera.position.z=centerZ+stairPerpZ*lateral;
-   camera.position.y=5.5+stairT*mezzY;
-   if(stairT>=.995){mezzanineLevel=true;stairTraversal=false;camera.position.y=mezzY+5.5}
-   else if(stairT<=.005){mezzanineLevel=false;stairTraversal=false;camera.position.y=5.5}
-  }else camera.position.y=mezzanineLevel?mezzY+5.5:5.5;
-  if(mezzanineLevel){
-   camera.position.x=THREE.MathUtils.clamp(camera.position.x,mezzLeft+1,mezzRight-1);
-   camera.position.z=THREE.MathUtils.clamp(camera.position.z,mezzBack+1,mezzFront-1);
-  }
+
+const followCamera=new ThirdPersonCamera(THREE,camera,[...cameraObstacles,bracket],8.6,4.48);
+reset();
+function positionCamera(dt){
+ if(mode==='plan'){
+  camera.position.set(0,125,.01);camera.up.set(0,0,-1);camera.lookAt(0,0,0);return;
  }
- renderer.render(scene,camera)}
-tick();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);resizeGamepad()});
+ const boxing=mode==='boxing'||(mode==='paused'&&resumeMode==='boxing');
+ followCamera.follow(player.position,yaw,pitch,dt,boxing?7:8.6,boxing?4.04:4.48);
+}
+function updateBag(dt, strike){
+ if(strike&&strike!==previousStrike){
+  fighter.arms[strike.side].glove.getWorldPosition(previousGlove);
+  previousStrike=strike;
+ }
+ if(strike){
+  fighter.arms[strike.side].glove.getWorldPosition(glove);
+  const isActive=Math.abs(strike.time-strike.peak)<.073;
+  if(!strike.checked&&isActive&&
+     gloveContact(previousGlove,glove,bagCenter,bagRadius+.18,bagHalfHeight)){
+   strike.checked=true;contactCount++;
+   const dx=bagCenter.x-player.position.x,dz=bagCenter.z-player.position.z;
+   const force=strike.strength/Math.max(.1,Math.hypot(dx,dz));
+   bagMotion.x-=dz*force*.047;bagMotion.y+=dx*force*.047;
+   impactSound(strike.strength);
+  }
+  previousGlove.copy(glove);
+ }else previousStrike=null;
+ bagMotion.x+=(-bagPivot.rotation.x*19-bagMotion.x*3.1)*dt;
+ bagMotion.y+=(-bagPivot.rotation.z*19-bagMotion.y*3.1)*dt;
+ bagPivot.rotation.x=THREE.MathUtils.clamp(bagPivot.rotation.x+bagMotion.x*dt,-.19,.19);
+ bagPivot.rotation.z=THREE.MathUtils.clamp(bagPivot.rotation.z+bagMotion.y*dt,-.19,.19);
+}
+const punchInputs=[['KeyJ',0,'jab'],['KeyK',1,'cross'],['KeyU',2,'hook'],['KeyI',3,'uppercut']];
+const clock=new THREE.Clock();
+function update(dt){
+ sampleGamepad(dt);
+ const input=controls.sample({move:moveTouch,look:lookTouch},navigator.getGamepads?.());
+ const {pressed,edges,buttons,move,look}=input;
+ if(pressed.has('Escape')||edges.includes(9))togglePause();
+ if(pressed.has('KeyV'))togglePlan();
+ if(pressed.has('KeyG')||edges.includes(8))grid.visible=!grid.visible;
+ if(pressed.has('KeyR'))reset();
+ if(pressed.has('KeyE')||edges.includes(5))interact();
+ if(mode==='explore'||mode==='boxing'){
+  yaw-=look.x*1.95*dt;
+  pitch=THREE.MathUtils.clamp(pitch+look.y*1.35*dt,-.37,.85);
+  const isBoxing=mode==='boxing';
+  bag.getWorldPosition(bagCenter);
+  const lx=move.x,lz=move.y;
+  movement.set(lx*Math.cos(yaw)+lz*Math.sin(yaw),0,lz*Math.cos(yaw)-lx*Math.sin(yaw));
+  const sprint=controls.keys.has('ShiftLeft')||buttons[10]||[...touchRoles.values()].includes('boost');
+  const guard=isBoxing&&(controls.keys.has('Space')||buttons[4]||heldActions.has('guard'));
+  const slip=isBoxing&&(controls.keys.has('KeyC')||buttons[6]||heldActions.has('slip'));
+  const walking=controls.keys.has('KeyZ')||Math.hypot(lx,lz)<=.75;
+  const speed=isBoxing?(guard?2.5:4.1):support==='stair'?4.1:sprint?15:walking?5:8;
+  movement.multiplyScalar(speed);
+  velocity.lerp(movement,1-Math.exp(-(movement.lengthSq()?12:17)*dt));
+  const oldX=player.position.x,oldZ=player.position.z;
+  moveAxis(oldX+velocity.x*dt,oldZ);
+  moveAxis(player.position.x,oldZ+velocity.z*dt);
+  const moving=Math.hypot(player.position.x-oldX,player.position.z-oldZ)/Math.max(dt,.001);
+  const distance=Math.hypot(player.position.x-bagCenter.x,player.position.z-bagCenter.z);
+  nearBag=support==='ground'&&distance<5.7;
+  if(isBoxing&&distance>10)interact();
+  const trainingActive=mode==='boxing';
+  if(trainingActive||moving>.08){
+   const target=trainingActive?Math.atan2(bagCenter.x-player.position.x,bagCenter.z-player.position.z):
+    Math.atan2(player.position.x-oldX,player.position.z-oldZ);
+   const delta=target-player.rotation.y;
+   player.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-14*dt));
+  }
+  if(trainingActive){
+   if(pressed.has('KeyT')&&!boxing.strike)boxing.stance=boxing.stance==='orthodox'?'southpaw':'orthodox';
+   if(!guard)for(const [key,pad,name] of punchInputs){
+    if(pressed.has(key)||edges.includes(pad)){unlockSound();boxing.punch(name);}
+   }
+   boxing.advance(dt);
+  }
+  fighter.animate(dt,moving,trainingActive,boxing.strike,guard,slip?(lx<0?-1:1):0,
+   boxing.stance,support==='stair',trainingActive&&lz>0);
+  updateBag(dt,boxing.strike);
+ }
+ context.hidden=mode!=='explore'||!nearBag||document.body.classList.contains('touch-active')||
+  matchMedia('(pointer:coarse)').matches;
+
+ training.hidden=mode!=='boxing';paused.hidden=mode!=='paused';
+ positionCamera(dt);
+}
+function tick(){
+ requestAnimationFrame(tick);
+ update(Math.min(clock.getDelta(),.05));
+ renderer.render(scene,camera);
+}
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);resizeGamepad();
+});
+const previewFlags=new URLSearchParams(location.search);
+if(previewFlags.get('tools')==='1')document.querySelector('#topbar').hidden=false;
+const testMode=previewFlags.get('test')==='1';
+const manual=testMode&&previewFlags.get('manual')==='1';
+if(testMode){
+ window.suiteReview={
+  state:()=>({mode,support,nearBag,contactCount,cameraLength:followCamera.distance,position:player.position.toArray(),
+   camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
+  step(frames=1){
+   if(!manual)return;
+   for(let frame=0;frame<Math.min(120,frames);frame++)update(1/60);
+   renderer.render(scene,camera);
+  },
+  place(x,z,level='ground',heading=0,tilt=.25){
+   reset();support=level;player.position.set(x,level==='deck'?deckY:0,z);
+   yaw=heading;pitch=tilt;player.rotation.y=Math.PI+heading;
+  }
+ };
+}
 resizeGamepad();
+if(manual)window.suiteReview.step();
+else tick();
 </script>
 </body></html>
