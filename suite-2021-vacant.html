@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Suite 2021 · Vacant property</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #111918; color: #f0f3f2; font: 14px system-ui, sans-serif; }
+  canvas { display: block; }
+  nav { position: fixed; bottom: 0; width: 100%; padding: 12px; display: flex;
+    justify-content: center; flex-wrap: wrap; gap: 6px; }
+  button { color: inherit; background: #122321ed; border: 1px solid #6d8a77;
+    padding: .6em .8em; border-radius: 6px; }
+  button[aria-pressed="true"] { background: #d7eee4; color: #122321; }
+</style>
+</head>
+<body>
+<nav aria-label="Property viewpoints">
+  <button data-view="frontage">Frontage</button>
+  <button data-view="garage">Warehouse toward garage</button>
+  <button data-view="rear">Warehouse toward mezzanine</button>
+  <button data-view="deck">Mezzanine</button>
+  <button data-view="reception">Reception</button>
+</nav>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
+import { createSuite2021Property } from './suite-2021-property.mjs';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.prepend(renderer.domElement);
+const { scene } = createSuite2021Property(THREE, {
+  maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
+});
+const camera = new THREE.PerspectiveCamera(62, 1, .09, 400);
+const views = {
+  frontage: [[13, 7, 63], [0, 8, 27]],
+  garage: [[-5, 5.4, 1], [-4, 6.8, 27]],
+  rear: [[-4, 5.6, 22], [-23, 8.3, -14]],
+  deck: [[-26, 15.1, -19], [-8.5, 13.1, -14]],
+  reception: [[20.5, 5.2, 25], [30, 5, 15]],
+};
+
+function render() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.render(scene, camera);
+}
+
+function selectView(name) {
+  const [position, target] = views[name];
+  camera.position.set(...position);
+  camera.lookAt(...target);
+  for (const button of document.querySelectorAll('[data-view]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.view === name));
+  }
+  render();
+}
+
+for (const button of document.querySelectorAll('[data-view]')) {
+  button.addEventListener('click', () => selectView(button.dataset.view));
+}
+window.addEventListener('resize', render);
+selectView('frontage');
+</script>
+</body>
+</html>
