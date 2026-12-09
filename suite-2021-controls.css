@@ -1,0 +1,45 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #101718; }
+canvas { display: block; touch-action: none; }
+#hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; color: #f4f3ee;
+  font: 600 13px/1.3 system-ui, sans-serif; }
+#hud button { color: inherit; background: #171c21b8; border: 1px solid #f0eee143;
+  border-radius: 12px; padding: 9px 12px; font: inherit; touch-action: none; cursor: pointer; }
+#hud button:focus-visible { outline: 2px solid #f0ddbc; outline-offset: 3px; }
+#topbar { position: absolute; top: 12px; left: 12px; pointer-events: auto; }
+#context, #training, #paused { position: absolute; background: #151a20e8; border-radius: 12px; padding: 9px 12px; }
+#context { left: 50%; bottom: 15%; transform: translateX(-50%); white-space: nowrap; }
+#training { right: 18px; bottom: 14%; max-width: 300px; pointer-events: auto; }
+#training button { margin: 2px; }
+#paused { top: 43%; left: 50%; transform: translateX(-50%); pointer-events: auto; }
+#touchControls { display: none; position: absolute; inset: 0; --stick: clamp(70px, 20vmin, 96px);
+  --left: max(17px, env(safe-area-inset-left)); --right: max(17px, env(safe-area-inset-right));
+  --bottom: max(19px, env(safe-area-inset-bottom)); --top: max(13px, env(safe-area-inset-top)); }
+@media (pointer: coarse) { #touchControls { display: block; } #training, #context { display: none; } }
+body.touch-active #touchControls { display: block; }
+body.touch-active #training, body.touch-active #context { display: none; }
+#touchControls button { position: absolute; pointer-events: auto; -webkit-user-select: none; user-select: none; }
+#touchControls .stick { width: var(--stick); height: var(--stick); bottom: var(--bottom);
+  padding: 0; border-radius: 50%; background: #171c2147; border-color: #f2efdf65; opacity: .63;
+  transition: opacity 150ms; display: grid; place-items: center; }
+#touchControls .stick[data-active], #touchControls button[data-active], #touchControls button:active { opacity: 1; }
+.stick span { width: 37%; aspect-ratio: 1; border-radius: 50%; background: #e2e2d68f;
+  outline: 1px solid #ffffff42; pointer-events: none; }
+[data-stick="move"] { left: var(--left); }
+[data-stick="look"], [data-stick="strike"] { right: var(--right); }
+#touchControls [data-stick="strike"] { border-style: dashed; border-color: #f0ddbbe0; }
+#touchControls [data-stick="strike"] span { background: #e5c698bc; }
+#touchControls .touch-action { min-width: 44px; min-height: 44px; font-size: 12px; opacity: .86; }
+#touchRun, #touchGuard { left: var(--left); bottom: calc(var(--bottom) + var(--stick) + 12px); }
+#touchInteract, #touchSlip { right: var(--right); bottom: calc(var(--bottom) + var(--stick) + 12px); }
+#touchPause { right: var(--right); top: var(--top); }
+#touchExit { left: var(--left); top: var(--top); }
+#strikeHint { position: absolute; right: calc(var(--right) + var(--stick) + 8px);
+  bottom: calc(var(--bottom) + 12px); max-width: 108px; text-align: right; font-size: 11px;
+  text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+@media (orientation: landscape) and (max-height: 500px) {
+  #touchControls { --stick: 72px; --bottom: max(10px, env(safe-area-inset-bottom)); }
+}
+.pause-glyph { display: block; width: 10px; height: 11px; margin: auto;
+  border: solid currentColor; border-width: 0 2px; }

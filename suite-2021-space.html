@@ -2,24 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101718"><title>NNB · Suite 2021 Space Builder</title>
-<style>*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101718}canvas{display:block;touch-action:none}
-#hud{position:fixed;inset:0;z-index:5;pointer-events:none;font:600 11px/1.3 Arial,sans-serif;color:#e8f3e8;letter-spacing:.12em}
-#topbar{position:absolute;top:14px;right:14px;display:flex;justify-content:flex-end;align-items:center;gap:8px}
-#brand{padding:9px 12px;border:1px solid #6d8a77;background:#101b1bd9;border-radius:8px}
-#actions{display:flex;gap:7px;pointer-events:auto}
-#actions button{border:1px solid #66816e;background:#14221fe8;color:#f2f5ee;border-radius:7px;padding:9px 11px;font-weight:700;letter-spacing:.08em}
-#context,#training,#paused{position:absolute;background:#101b1bec;border-radius:8px;padding:8px 12px}
-#context{left:50%;bottom:20%;transform:translateX(-50%);white-space:nowrap}
-#training{right:18px;bottom:18%;max-width:290px;pointer-events:auto}
-#training button,#paused button{margin:2px;padding:7px;border:1px solid #66816e;border-radius:5px;background:#14221f;color:#f2f5ee;touch-action:none}
-#paused{top:45%;left:50%;transform:translateX(-50%);pointer-events:auto}
-@media(pointer:coarse){#training{bottom:140px;right:12px}#context{bottom:137px}#topbar{right:60px}}
-#gamepadCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none;touch-action:none}
-@media(pointer:fine){#gamepadCanvas{opacity:0}body.touch-active #gamepadCanvas{opacity:1}}
-@media(max-width:520px){#brand{font-size:10px;padding:8px}#actions button{padding:8px;font-size:10px}}
-#gamepadCanvas{z-index:4}
-</style>
+<meta name="theme-color" content="#101718"><title>NNB · Suite 2021</title>
+<link rel="icon" href="./favicon-brand.svg">
+<link rel="stylesheet" href="./suite-2021-controls.css">
 </head>
 <body>
 <div id="hud">
@@ -34,12 +19,25 @@
   <button data-action="exit">Exit</button>
  </div>
  <div id="paused" hidden><button data-action="resume">Resume</button></div>
- <canvas id="gamepadCanvas" aria-hidden="true"></canvas>
+ <div id="touchControls" aria-label="Touch controls">
+  <button type="button" class="stick" data-stick="move" aria-label="Move"><span></span></button>
+  <button type="button" class="stick" data-stick="look" aria-label="Camera"><span></span></button>
+  <button type="button" class="stick" data-stick="strike" aria-label="Directional punch" hidden><span></span></button>
+  <button type="button" class="touch-action" id="touchRun" data-touch-hold="sprint">Run</button>
+  <button type="button" class="touch-action" id="touchInteract" hidden>Train</button>
+  <button type="button" class="touch-action" id="touchPause" aria-label="Pause"><span class="pause-glyph" aria-hidden="true"></span></button>
+  <button type="button" class="touch-action" id="touchGuard" data-touch-hold="guard" hidden>Guard</button>
+  <button type="button" class="touch-action" id="touchSlip" data-touch-hold="slip" hidden>Slip</button>
+  <button type="button" class="touch-action" id="touchExit" hidden>Leave bag</button>
+  <span id="strikeHint" hidden>Flick to punch</span>
+ </div>
 </div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
 
 import { PlayerControls } from './shared/player-controls.mjs';
+import { TouchControls, directionPunch } from './shared/touch-controls.mjs';
+import { steer, turnToward } from './shared/player-locomotion.mjs';
 import { ThirdPersonCamera } from './shared/third-person-camera.mjs';
 import { Boxing, gloveContact } from './suite-2021-boxing.mjs';
 import { createCharacter } from './suite-2021-character.mjs';
@@ -60,108 +58,23 @@ const {scene,cameraObstacles,walkableFloor,deckY}=createSuite2021Property(THREE,
 });
 const grid=new THREE.GridHelper(100,100,0x8cff32,0x52615a);grid.position.y=.012;grid.scale.set(1,1,.575);grid.visible=false;scene.add(grid);
 let mode='explore',nearBag=false;
-const moveTouch={x:0,y:0},lookTouch={x:0,y:0};
-// Preserve the two-stick layout and pointer roles of the saved 1AGE World touch controls.
-const gamepadCanvas=document.getElementById('gamepadCanvas'),gamepadCtx=gamepadCanvas.getContext('2d');
-const touchRoles=new Map(),touchOffsets={move:{x:0,y:0},look:{x:0,y:0}};
-const touchTargets={move:{x:0,y:0},look:{x:0,y:0}};
-const touchDisplay={move:{x:0,y:0},look:{x:0,y:0}};
-const GREEN='#1BFD9C';
-let gamepadLayout={radius:64,left:{x:0,y:0},right:{x:0,y:0},buttons:{}};
-const buttonSpecs=[
- ['interact','X','#55B8FF'],['boost','B','#FF8FCE']
-];
-function layoutGamepad(){
- const w=innerWidth,h=innerHeight,r=Math.max(44,Math.min(76,Math.min(w,h)*.105));
- const left={x:r+20,y:h-r-20},right={x:w-r-20,y:h-r-20};
- const cluster={x:right.x-r*1.55,y:right.y-r*.86},step=r*.94,buttons={};
- for(const [key,label,color] of buttonSpecs){
-  const offset=key==='interact'?{x:-step*.54,y:-step*.66}:{x:0,y:step*.46};
-  buttons[key]={x:cluster.x+offset.x,y:cluster.y+offset.y,label,color};
- }
- buttons.home={x:w-31,y:36,label:'Ⅱ',color:GREEN};
- gamepadLayout={radius:r,left,right,buttons};
-}
-function resizeGamepad(){
- const dpr=Math.min(devicePixelRatio||1,2),w=innerWidth,h=innerHeight;
- gamepadCanvas.width=Math.round(w*dpr);gamepadCanvas.height=Math.round(h*dpr);
- gamepadCanvas.style.width=w+'px';gamepadCanvas.style.height=h+'px';
- gamepadCtx.setTransform(dpr,0,0,dpr,0,0);layoutGamepad();drawGamepad();
-}
-function showTouchButton(key){return key==='home'||(mode==='explore'&&(key==='boost'||nearBag));}
-function drawGamepad(){
- const ctx=gamepadCtx,w=innerWidth,h=innerHeight,{radius:r,left,right,buttons}=gamepadLayout;
- ctx.clearRect(0,0,w,h);ctx.lineWidth=2.5;
- if(mode==='paused'||mode==='plan')return;
- for(const role of ['move','look']){
-  const center=role==='move'?left:right,offset=touchDisplay[role];
-  ctx.fillStyle='rgba(5,10,9,.88)';ctx.beginPath();ctx.arc(center.x,center.y,r,0,Math.PI*2);ctx.fill();
-  ctx.strokeStyle=GREEN;ctx.lineWidth=3;ctx.beginPath();ctx.arc(center.x,center.y,r,0,Math.PI*2);ctx.stroke();
-  const thumb={x:center.x+offset.x*r*.46,y:center.y+offset.y*r*.46};
-  ctx.fillStyle='rgba(5,20,15,.96)';ctx.beginPath();ctx.arc(thumb.x,thumb.y,r*.54,0,Math.PI*2);ctx.fill();
-  ctx.strokeStyle=GREEN;ctx.lineWidth=2;ctx.beginPath();ctx.arc(thumb.x,thumb.y,r*.54,0,Math.PI*2);ctx.stroke();
-  ctx.fillStyle=GREEN;ctx.font='25px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(role==='move'?'L':'R',thumb.x,thumb.y+1);
- }
- for(const [key,b] of Object.entries(buttons)){
-  if(!showTouchButton(key))continue;
-  const pressed=Array.from(touchRoles.values()).includes(key),br=r*.46;
-  ctx.fillStyle=pressed?b.color:'rgba(4,8,10,.94)';ctx.beginPath();ctx.arc(b.x,b.y,br,0,Math.PI*2);ctx.fill();
-  ctx.strokeStyle=b.color;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(b.x,b.y,br,0,Math.PI*2);ctx.stroke();
-  ctx.fillStyle=pressed?'#000':b.color;ctx.font='20px Arial';
-  ctx.fillText(b.label,b.x,b.y+1);
- }
-}
-function hitGamepad(x,y){
- const {radius:r,left,right,buttons}=gamepadLayout;
- if(Math.hypot(x-left.x,y-left.y)<=r*1.2)return 'move';
- if(Math.hypot(x-right.x,y-right.y)<=r*1.2)return 'look';
- for(const [key,b] of Object.entries(buttons))if(showTouchButton(key)&&Math.hypot(x-b.x,y-b.y)<=r*.49)return key;
- return null;
-}
-function beginGamepadPointer(e){
- if(e.pointerType==='mouse'||e.target.closest('button'))return;
- document.body.classList.add('touch-active');
- const role=hitGamepad(e.clientX,e.clientY);
- if((mode==='paused'||mode==='plan')&&role!=='home')return;
- if(!role||Array.from(touchRoles.values()).includes(role)&&['move','look'].includes(role))return;
- e.preventDefault();e.stopPropagation();if(e.pointerType==='touch')document.body.classList.add('touch-active');touchRoles.set(e.pointerId,role);
- if(role==='move'||role==='look')dragGamepadPointer(e);
- if(role==='interact')interact();
- if(role==='home')togglePause();
- drawGamepad();
-}
-function dragGamepadPointer(e){
- const role=touchRoles.get(e.pointerId);if(role!=='move'&&role!=='look')return;
- const center=role==='move'?gamepadLayout.left:gamepadLayout.right,r=gamepadLayout.radius;
- let x=(e.clientX-center.x)/r,y=(e.clientY-center.y)/r,len=Math.hypot(x,y);
- if(len>1){x/=len;y/=len;len=1}
- touchOffsets[role]={x,y};
- const strength=Math.hypot(x,y),v=strength>.08?(strength-.08)/.92:0;
- touchTargets[role]=strength>.08?{x:x/strength*v,y:y/strength*v}:{x:0,y:0};
-}
-function endGamepadPointer(e){
- if(!touchRoles.has(e.pointerId))return;
- const role=touchRoles.get(e.pointerId);touchRoles.delete(e.pointerId);
- if(role==='move'||role==='look'){touchOffsets[role]={x:0,y:0};touchTargets[role]={x:0,y:0};touchDisplay[role]={x:0,y:0};moveTouch.x=0;moveTouch.y=0;lookTouch.x=0;lookTouch.y=0}
- drawGamepad();
-}
-function sampleGamepad(dt){
- const weight=1-Math.exp(-55*dt);
- for(const role of ['move','look']){
-  touchDisplay[role].x+=(touchOffsets[role].x-touchDisplay[role].x)*weight;
-  touchDisplay[role].y+=(touchOffsets[role].y-touchDisplay[role].y)*weight;
-  const axis=role==='move'?moveTouch:lookTouch;
-  axis.x+=(touchTargets[role].x-axis.x)*weight;axis.y+=(touchTargets[role].y-axis.y)*weight;
-  if(touchTargets[role].x===0&&touchTargets[role].y===0&&Math.hypot(axis.x,axis.y)<.001){axis.x=0;axis.y=0}
- }
- drawGamepad();
-}
-document.addEventListener('pointerdown',beginGamepadPointer,{capture:true});
-window.addEventListener('pointermove',e=>{if(touchRoles.has(e.pointerId)){e.preventDefault();dragGamepadPointer(e)}},{passive:false});
-window.addEventListener('pointerup',endGamepadPointer);
-window.addEventListener('pointercancel',endGamepadPointer);
-window.addEventListener('blur',()=>{for(const [id] of touchRoles)endGamepadPointer({pointerId:id});touchTargets.move={x:0,y:0};touchTargets.look={x:0,y:0}});
-
+const touchRoot=document.querySelector('#touchControls');
+const touch=new TouchControls(touchRoot);
+const touchRun=document.querySelector('#touchRun');
+const touchInteract=document.querySelector('#touchInteract');
+const touchPause=document.querySelector('#touchPause');
+const touchExit=document.querySelector('#touchExit');
+const touchLook=touchRoot.querySelector('[data-stick="look"]');
+const boxingTouch=[touchRoot.querySelector('[data-stick="strike"]'),
+ document.querySelector('#touchGuard'),document.querySelector('#touchSlip'),
+ touchExit,document.querySelector('#strikeHint')];
+document.addEventListener('pointerdown', event=>{
+ if(event.pointerType==='touch')document.body.classList.add('touch-active');
+},{capture:true});
+touchInteract.onclick=interact;
+touchExit.onclick=interact;
+touchPause.onclick=togglePause;
+let hudMode;
 
 const controls=new PlayerControls();
 const fighter=createCharacter(THREE);
@@ -169,6 +82,17 @@ const player=fighter.root;
 const velocity=new THREE.Vector3();
 const boxing=new Boxing();
 scene.add(player);
+const shadowSurface=document.createElement('canvas');
+shadowSurface.width=shadowSurface.height=64;
+const brush=shadowSurface.getContext('2d');
+const falloff=brush.createRadialGradient(32,32,3,32,32,32);
+falloff.addColorStop(0,'rgba(12,15,17,.42)');
+falloff.addColorStop(1,'rgba(12,15,17,0)');
+brush.fillStyle=falloff;brush.fillRect(0,0,64,64);
+const contactShadow=new THREE.Mesh(new THREE.PlaneGeometry(2.7,2.35),
+ new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowSurface),transparent:true,depthWrite:false}));
+contactShadow.rotation.x=-Math.PI/2;
+scene.add(contactShadow);
 const bagRadius=.87, bagHalfHeight=1.85;
 const bagHardware=new THREE.MeshStandardMaterial({color:0x414b4a,roughness:.42,metalness:.55});
 const bagPivot=new THREE.Group();
@@ -192,9 +116,12 @@ scene.add(bracket);
 bracket.updateMatrixWorld();
 const bagCenter=new THREE.Vector3(), bagMotion=new THREE.Vector2();
 const glove=new THREE.Vector3(), previousGlove=new THREE.Vector3();
-const movement=new THREE.Vector3();
+
 let audio,contactCount=0, previousStrike=null;
-let yaw=0,pitch=.25,support='ground',resumeMode='explore';
+let yaw=0,pitch=.22,support='ground',resumeMode='explore';
+let padStrikeArmed=false;
+const requestedSensitivity=Number(new URLSearchParams(location.search).get('lookSensitivity')??1);
+const sensitivity=Number.isFinite(requestedSensitivity)?THREE.MathUtils.clamp(requestedSensitivity,.5,2):1;
 const heldActions=new Set();
 const context=document.querySelector('#context');
 const training=document.querySelector('#training');
@@ -214,8 +141,8 @@ function impactSound(strength){
  tone.connect(gain).connect(audio.destination);tone.start(t);tone.stop(t+.15);
 }
 function reset(){
- player.position.set(0,0,23);player.rotation.y=Math.PI;
- support='ground';yaw=0;pitch=.25;followCamera.distance=8.6;mode='explore';nearBag=false;
+ player.position.set(0,0,18);player.rotation.y=Math.PI;
+ support='ground';yaw=0;pitch=.22;followCamera.reset(9.5);mode='explore';nearBag=false;
  velocity.set(0,0,0);boxing.reset();heldActions.clear();
 }
 function interact(){
@@ -248,17 +175,23 @@ for(const button of training.querySelectorAll('button')){
  button.addEventListener('lostpointercapture',()=>heldActions.delete(hold));
 }
 paused.querySelector('button').onclick=togglePause;
-let dragPointer=null;
+let dragPointer=null,lastDragX=0,lastDragY=0;
 renderer.domElement.addEventListener('pointerdown',event=>{
- if(event.pointerType!=='mouse'||event.button!==0)return;
+ if(dragPointer!==null||(event.pointerType==='mouse'&&event.button!==0))return;
  renderer.domElement.setPointerCapture(event.pointerId);
- dragPointer=event.pointerId;
+ dragPointer=event.pointerId;lastDragX=event.clientX;lastDragY=event.clientY;
 });
-renderer.domElement.addEventListener('lostpointercapture',()=>dragPointer=null);
+for(const eventName of ['pointerup','pointercancel','lostpointercapture']){
+ renderer.domElement.addEventListener(eventName,event=>{
+  if(event.pointerId===dragPointer)dragPointer=null;
+ });
+}
 renderer.domElement.addEventListener('pointermove',event=>{
  if(event.pointerId!==dragPointer||mode==='paused'||mode==='plan')return;
- yaw-=event.movementX*.003;
- pitch=THREE.MathUtils.clamp(pitch+event.movementY*.003,-.37,.85);
+ const factor=(event.pointerType==='touch'?.0054:.0035)*sensitivity;
+ yaw-=(event.clientX-lastDragX)*factor;
+ pitch=THREE.MathUtils.clamp(pitch+(event.clientY-lastDragY)*factor,-.38,.78);
+ lastDragX=event.clientX;lastDragY=event.clientY;
 });
 window.addEventListener('blur',()=>{
  heldActions.clear();
@@ -274,14 +207,17 @@ function moveAxis(x,z){
  support=floor.kind;
 }
 
-const followCamera=new ThirdPersonCamera(THREE,camera,[...cameraObstacles,bracket],8.6,4.48);
+const followCamera=new ThirdPersonCamera(THREE,camera,[...cameraObstacles,bracket],9.5,4.15);
 reset();
 function positionCamera(dt){
  if(mode==='plan'){
-  camera.position.set(0,125,.01);camera.up.set(0,0,-1);camera.lookAt(0,0,0);return;
+  player.visible=contactShadow.visible=true;camera.position.set(0,125,.01);camera.up.set(0,0,-1);camera.lookAt(0,0,0);return;
  }
  const boxing=mode==='boxing'||(mode==='paused'&&resumeMode==='boxing');
- followCamera.follow(player.position,yaw,pitch,dt,boxing?7:8.6,boxing?4.04:4.48);
+ const portrait=innerHeight>innerWidth;
+ const distance=boxing?(portrait?9.15:8.5):(portrait?10.45:9.5);
+ followCamera.follow(player.position,yaw,pitch,dt,distance,boxing?3.82:4.15,boxing?.68:.35);
+ player.visible=contactShadow.visible=followCamera.distance>2.45;
 }
 function updateBag(dt, strike){
  if(strike&&strike!==previousStrike){
@@ -309,8 +245,7 @@ function updateBag(dt, strike){
 const punchInputs=[['KeyJ',0,'jab'],['KeyK',1,'cross'],['KeyU',2,'hook'],['KeyI',3,'uppercut']];
 const clock=new THREE.Clock();
 function update(dt){
- sampleGamepad(dt);
- const input=controls.sample({move:moveTouch,look:lookTouch},navigator.getGamepads?.());
+ const input=controls.sample(touch,navigator.getGamepads?.(),mode==='boxing');
  const {pressed,edges,buttons,move,look}=input;
  if(pressed.has('Escape')||edges.includes(9))togglePause();
  if(pressed.has('KeyV'))togglePlan();
@@ -318,19 +253,18 @@ function update(dt){
  if(pressed.has('KeyR'))reset();
  if(pressed.has('KeyE')||edges.includes(5))interact();
  if(mode==='explore'||mode==='boxing'){
-  yaw-=look.x*1.95*dt;
-  pitch=THREE.MathUtils.clamp(pitch+look.y*1.35*dt,-.37,.85);
+  const response=(axis)=>Math.sign(axis)*Math.abs(axis)**1.35;
+  yaw-=response(look.x)*2.65*sensitivity*dt;
+  pitch=THREE.MathUtils.clamp(pitch+response(look.y)*1.85*sensitivity*dt,-.38,.78);
   const isBoxing=mode==='boxing';
   bag.getWorldPosition(bagCenter);
   const lx=move.x,lz=move.y;
-  movement.set(lx*Math.cos(yaw)+lz*Math.sin(yaw),0,lz*Math.cos(yaw)-lx*Math.sin(yaw));
-  const sprint=controls.keys.has('ShiftLeft')||buttons[10]||[...touchRoles.values()].includes('boost');
-  const guard=isBoxing&&(controls.keys.has('Space')||buttons[4]||heldActions.has('guard'));
-  const slip=isBoxing&&(controls.keys.has('KeyC')||buttons[6]||heldActions.has('slip'));
-  const walking=controls.keys.has('KeyZ')||Math.hypot(lx,lz)<=.75;
-  const speed=isBoxing?(guard?2.5:4.1):support==='stair'?4.1:sprint?15:walking?5:8;
-  movement.multiplyScalar(speed);
-  velocity.lerp(movement,1-Math.exp(-(movement.lengthSq()?12:17)*dt));
+  const sprint=controls.keys.has('ShiftLeft')||controls.keys.has('ShiftRight')||buttons[10]||touch.held.has('sprint');
+  const guard=isBoxing&&(controls.keys.has('Space')||buttons[4]||heldActions.has('guard')||touch.held.has('guard'));
+  const slip=isBoxing&&(controls.keys.has('KeyC')||buttons[6]||heldActions.has('slip')||touch.held.has('slip'));
+  steer(velocity,move,yaw+(support==='stair'?0:followCamera.orbitOffset),dt,{
+   sprint,guard,boxing:isBoxing,stairs:support==='stair',walk:controls.keys.has('KeyZ'),
+  });
   const oldX=player.position.x,oldZ=player.position.z;
   moveAxis(oldX+velocity.x*dt,oldZ);
   moveAxis(player.position.x,oldZ+velocity.z*dt);
@@ -342,13 +276,24 @@ function update(dt){
   if(trainingActive||moving>.08){
    const target=trainingActive?Math.atan2(bagCenter.x-player.position.x,bagCenter.z-player.position.z):
     Math.atan2(player.position.x-oldX,player.position.z-oldZ);
-   const delta=target-player.rotation.y;
-   player.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-14*dt));
+   player.rotation.y=turnToward(player.rotation.y,target,dt,trainingActive?17:15);
   }
   if(trainingActive){
    if(pressed.has('KeyT')&&!boxing.strike)boxing.stance=boxing.stance==='orthodox'?'southpaw':'orthodox';
-   if(!guard)for(const [key,pad,name] of punchInputs){
-    if(pressed.has(key)||edges.includes(pad)){unlockSound();boxing.punch(name);}
+   const attack=touch.takePunches();
+   const padAim=input.strike;
+   const length=Math.hypot(padAim.x,padAim.y);
+   if(length<.28)padStrikeArmed=true;
+   if(padStrikeArmed&&length>.66){
+    attack.push(directionPunch(padAim.x,padAim.y));
+    padStrikeArmed=false;
+   }
+   for(const [key,pad,name] of punchInputs){
+    if(pressed.has(key)||edges.includes(pad))attack.push(name);
+   }
+   if(!guard&&attack.length){
+    unlockSound();
+    for(const name of attack)boxing.punch(name);
    }
    boxing.advance(dt);
   }
@@ -356,41 +301,62 @@ function update(dt){
    boxing.stance,support==='stair',trainingActive&&lz>0);
   updateBag(dt,boxing.strike);
  }
- context.hidden=mode!=='explore'||!nearBag||document.body.classList.contains('touch-active')||
-  matchMedia('(pointer:coarse)').matches;
-
- training.hidden=mode!=='boxing';paused.hidden=mode!=='paused';
- positionCamera(dt);
 }
-function tick(){
- requestAnimationFrame(tick);
- update(Math.min(clock.getDelta(),.05));
+function render(dt){
+ if(hudMode!==mode){
+  if(hudMode)touch.clear();
+  hudMode=mode;
+  touchRoot.hidden=mode==='paused'||mode==='plan';
+  touchRun.hidden=touchLook.hidden=mode!=='explore';
+  for(const node of boxingTouch)node.hidden=mode!=='boxing';
+  training.hidden=mode!=='boxing';
+  paused.hidden=mode!=='paused';
+ }
+ context.hidden=touchInteract.hidden=mode!=='explore'||!nearBag;
+ contactShadow.position.copy(player.position);contactShadow.position.y+=.026;
+ positionCamera(dt);
  renderer.render(scene,camera);
 }
-addEventListener('resize',()=>{
- camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
- renderer.setSize(innerWidth,innerHeight);resizeGamepad();
-});
+let timeDebt=0;
+function tick(){
+ requestAnimationFrame(tick);
+ const elapsed=Math.min(clock.getDelta(),.10);
+ timeDebt+=elapsed;
+ while(timeDebt>=1/60){
+  update(1/60);
+  timeDebt-=1/60;
+ }
+ render(elapsed);
+}
+function resize(){
+ camera.aspect=innerWidth/innerHeight;
+ camera.fov=camera.aspect<1?71:63;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+}
+addEventListener('resize',resize);
+resize();
 const previewFlags=new URLSearchParams(location.search);
 if(previewFlags.get('tools')==='1')document.querySelector('#topbar').hidden=false;
 const testMode=previewFlags.get('test')==='1';
 const manual=testMode&&previewFlags.get('manual')==='1';
 if(testMode){
  window.suiteReview={
-  state:()=>({mode,support,nearBag,contactCount,cameraLength:followCamera.distance,position:player.position.toArray(),
+  state:()=>({mode,support,nearBag,contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+   speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
    camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
   step(frames=1){
    if(!manual)return;
    for(let frame=0;frame<Math.min(120,frames);frame++)update(1/60);
-   renderer.render(scene,camera);
+   render(Math.min(120,frames)/60);
   },
   place(x,z,level='ground',heading=0,tilt=.25){
    reset();support=level;player.position.set(x,level==='deck'?deckY:0,z);
    yaw=heading;pitch=tilt;player.rotation.y=Math.PI+heading;
+   followCamera.reset(9.5);
   }
  };
 }
-resizeGamepad();
 if(manual)window.suiteReview.step();
 else tick();
 </script>

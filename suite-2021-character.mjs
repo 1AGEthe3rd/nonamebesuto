@@ -65,10 +65,15 @@ export function createCharacter(THREE) {
 
   let gait = 0;
   let blend = 0;
+  let gaitSpeed = 0;
+  let slipBlend = 0;
   function animate(dt, speed, boxing, strike, guard, slip, stance, stairs, retreat) {
-    const intensity = Math.min(speed / 6, 1);
+    gaitSpeed += (speed - gaitSpeed) * (1 - Math.exp(-15 * dt));
+    slipBlend += (slip - slipBlend) * (1 - Math.exp(-20 * dt));
+    const intensity = Math.min(gaitSpeed / 7.25, 1);
+    const run = boxing ? 0 : Math.min(1, Math.max(0, (gaitSpeed - 8) / 6));
     blend += ((boxing ? 1 : 0) - blend) * (1 - Math.exp(-13 * dt));
-    gait += dt * (1 + 1.16 * speed);
+    gait += dt * gaitSpeed * (1.30 - .32 * run);
     const wave = Math.sin(gait) * (retreat ? -1 : 1);
     const extension = strike ? Math.sin(Math.PI / 2 * Math.min(1,
       strike.time <= strike.peak ? strike.time / strike.peak :
@@ -78,8 +83,8 @@ export function createCharacter(THREE) {
     pelvis.position.y = 2.98 + Math.abs(wave) * intensity * .07 - blend * .16;
     pelvis.rotation.y = blend * lead * .13 + turn * .34;
     chest.rotation.y = blend * lead * .16 + turn * .66;
-    chest.rotation.z = slip * .23;
-    chest.rotation.x = intensity * .08 + blend * .08;
+    chest.rotation.z = slipBlend * .23 + (1 - blend) * wave * intensity * .024;
+    chest.rotation.x = intensity * .08 + blend * .08 + run * .12;
     head.rotation.y = -chest.rotation.y * .55;
     for (let index = 0; index < 2; index++) {
       const side = index ? 1 : -1;
@@ -88,11 +93,11 @@ export function createCharacter(THREE) {
       const reach = strike?.side === index ? extension : 0;
       const windup = strike?.side === index ? Math.sin(Math.PI * reach) : 0;
       const { hip, knee } = legs[index];
-      hip.rotation.x = wave * side * intensity * (.52 - blend * .24) +
+      hip.rotation.x = wave * side * intensity * (.52 - blend * .24 + run * .22) +
         blend * (isLead ? -.16 : .13);
       hip.rotation.z = side * blend * .10;
-      knee.rotation.x = Math.max(0, -wave * side) * intensity * (stairs ? .89 : .58) + blend * .13;
-      shoulder.rotation.x = (1 - blend) * -wave * side * intensity * .50 -
+      knee.rotation.x = Math.max(0, -wave * side) * intensity * (stairs ? .89 : .58 + run * .48) + blend * .13;
+      shoulder.rotation.x = (1 - blend) * -wave * side * intensity * (.42 + run * .23) -
         blend * (guard ? .84 : isLead ? .72 : .50) -
         reach * (strike?.rise ? .60 : .77) + windup * (strike?.rise ? .55 : 0);
       shoulder.rotation.z = side * (.14 + blend * .035 +

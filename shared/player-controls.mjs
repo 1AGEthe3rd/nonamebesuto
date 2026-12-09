@@ -19,9 +19,11 @@ export class PlayerControls {
     });
   }
 
-  sample(touch, pads) {
+  sample(touch, pads, boxing = false) {
     const gamepad = this.pad.sample(pads);
-    const input = mergeInput(touch, gamepad);
+    const punching = boxing && !gamepad.buttons[7];
+    const input = mergeInput(touch, punching ? { ...gamepad, look: null } : gamepad);
+    input.strike = punching ? gamepad.look : { x: 0, y: 0 };
     const held = code => Number(this.keys.has(code));
     input.move.x += held('KeyD') - held('KeyA');
     input.move.y += held('KeyS') - held('KeyW');
