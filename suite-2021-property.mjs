@@ -23,38 +23,75 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
   warm.position.set(5,13,-7);scene.add(warm);
 
   const material=(color,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness,side:THREE.DoubleSide});
-  function surfaceTexture(base, grain=false){
+  let textureSeed=2021;
+  function random(){
+   textureSeed=(Math.imul(1664525,textureSeed)+1013904223)>>>0;
+   return textureSeed/4294967296;
+  }
+  function surfaceTexture(base, grain=false, worn=false){
    const c=document.createElement('canvas');c.width=512;c.height=512;
    const ctx=c.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,512,512);
    if(grain){
-    for(let i=0;i<95;i++){const y=Math.random()*512;ctx.strokeStyle=i%3===0?'rgba(31,20,12,.13)':'rgba(235,190,135,.10)';ctx.lineWidth=.5+Math.random()*2;ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(130,y-5,330,y+5,512,y+(Math.random()-.5)*8);ctx.stroke()}
-    for(let i=0;i<18;i++){ctx.fillStyle='rgba(35,23,15,.10)';ctx.beginPath();ctx.ellipse(Math.random()*512,Math.random()*512,5+Math.random()*20,1+Math.random()*3,0,0,Math.PI*2);ctx.fill()}
+    for(let i=0;i<95;i++){const y=random()*512;ctx.strokeStyle=i%3===0?'rgba(31,20,12,.13)':'rgba(235,190,135,.10)';ctx.lineWidth=.5+random()*2;ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(130,y-5,330,y+5,512,y+(random()-.5)*8);ctx.stroke()}
+    for(let i=0;i<18;i++){ctx.fillStyle='rgba(35,23,15,.10)';ctx.beginPath();ctx.ellipse(random()*512,random()*512,5+random()*20,1+random()*3,0,0,Math.PI*2);ctx.fill()}
    }else{
-    for(let i=0;i<18000;i++){const v=Math.random()*.12;ctx.fillStyle=Math.random()>.5?'rgba(255,255,255,'+v+')':'rgba(0,0,0,'+v+')';const s=.5+Math.random()*2;ctx.fillRect(Math.random()*512,Math.random()*512,s,s)}
+    for(let i=0;i<18000;i++){const v=random()*.12;ctx.fillStyle=random()>.5?'rgba(255,255,255,'+v+')':'rgba(0,0,0,'+v+')';const s=.5+random()*2;ctx.fillRect(random()*512,random()*512,s,s)}
+   }
+   if(worn){
+    for(let i=0;i<145;i++){
+     const x=random()*512,y=random()*512,r=2+random()*39;
+     const fade=ctx.createRadialGradient(x,y,0,x,y,r);
+     fade.addColorStop(0,i%3===0?'rgba(68,48,33,.26)':'rgba(228,217,190,.34)');
+     fade.addColorStop(1,'rgba(150,130,112,0)');
+     ctx.fillStyle=fade;ctx.fillRect(x-r,y-r,2*r,2*r);
+    }
+    for(let i=0;i<260;i++){
+     const x=random()*512,y=random()*512;
+     ctx.fillStyle=i%2?'rgba(230,220,202,.2)':'rgba(71,58,46,.15)';
+     ctx.fillRect(x,y,2+random()*10,.4+random()*1.6);
+    }
    }
    const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=maxAnisotropy;return t;
   }
-  const concrete=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#8c8271'),roughness:.96});
+  const concrete=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#9c8a72',false,true),roughness:.96});
   const wall=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#d0cec7'),roughness:.92});
   const blue=material(0x243d50,.65),dark=material(0x303a3b,.7),glass=new THREE.MeshStandardMaterial({color:0x8ba9ad,roughness:.18,metalness:.12,transparent:true,opacity:.3,side:THREE.DoubleSide});
   const wood=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#76563a',true),roughness:.86});
+  const oakTexture=surfaceTexture('#ac7540',true);
+  const plankCanvas=oakTexture.image;
+  const plankContext=plankCanvas.getContext('2d');
+  for(let row=0;row<22;row++){
+   const y=row*plankCanvas.height/22;
+   plankContext.fillStyle=row%3===0?'rgba(67,33,15,.20)':'rgba(241,180,103,.10)';
+   plankContext.fillRect(0,y,512,23);
+   plankContext.fillStyle='rgba(49,25,12,.42)';
+   plankContext.fillRect(0,y,512,1);
+   plankContext.fillRect((row*157)%510,y,1.5,23);
+  }
+  const hardwood=new THREE.MeshStandardMaterial({map:oakTexture,roughness:.67});
+  const paintedTimber=new THREE.MeshStandardMaterial({map:surfaceTexture('#ceccc3',true),roughness:.91});
+  const blueGray=material(0x627c91);
+  const blackTrim=material(0x242423);
+  const galvanized=material(0x88959b,.32,.57);
+  const diffuser=new THREE.MeshStandardMaterial({color:0xffefdd,emissive:0xffe9c9,emissiveIntensity:1.1,roughness:.55});
   function osbTexture(){
    const c=document.createElement('canvas');c.width=512;c.height=512;
    const ctx=c.getContext('2d');ctx.fillStyle='#b28a5c';ctx.fillRect(0,0,512,512);
    for(let i=0;i<12500;i++){
-    const x=Math.random()*512,y=Math.random()*512,w=2+Math.random()*16,h=.6+Math.random()*2.6;
+    const x=random()*512,y=random()*512,w=2+random()*16,h=.6+random()*2.6;
     const tones=['rgba(58,38,22,.28)','rgba(225,190,139,.38)','rgba(139,91,49,.30)','rgba(244,218,177,.24)'];
-    ctx.save();ctx.translate(x,y);ctx.rotate((Math.random()-.5)*1.1);ctx.fillStyle=tones[i%tones.length];ctx.fillRect(0,0,w,h);ctx.restore();
+    ctx.save();ctx.translate(x,y);ctx.rotate((random()-.5)*1.1);ctx.fillStyle=tones[i%tones.length];ctx.fillRect(0,0,w,h);ctx.restore();
    }
    const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=maxAnisotropy;return t;
   }
   const osb=new THREE.MeshStandardMaterial({color:0xffffff,map:osbTexture(),roughness:.92,side:THREE.DoubleSide});
-  const steel=material(0x414b4a,.42,.55),rail=material(0x4a5552,.42,.55),white=material(0xe0ddd5);
+  const steel=material(0x414b4a,.42,.55),white=material(0xe0ddd5);
   const solidMeshes=[];
   const boxGeometry=new THREE.BoxGeometry(1,1,1);
+  const beamGeometry=new THREE.CylinderGeometry(1,1,1,10);
   function solid(mesh){solidMeshes.push(mesh);return mesh;}
   function box(w,h,d,x,y,z,m){const o=new THREE.Mesh(boxGeometry,m);o.position.set(x,y,z);o.scale.set(w,h,d);scene.add(o);return o}
-  function beam(a,b,r,m){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),delta=new THREE.Vector3().subVectors(B,A);const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,delta.length(),8),m);o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());scene.add(o);return o}
+  function beam(a,b,r,m){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),delta=new THREE.Vector3().subVectors(B,A);const o=new THREE.Mesh(beamGeometry,m);o.scale.set(r,delta.length(),r);o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());scene.add(o);return o}
   function pointLight(x,y,z,intensity=65){const l=new THREE.PointLight(0xffe0b8,intensity,38,2);l.position.set(x,y,z);scene.add(l)}
   function signLabel(label,x,y,z,width=2.4,height=.55,ink='#f4f0e8',background='rgba(18,31,39,.82)'){
    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
@@ -94,32 +131,64 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
   box(4,.18,.24,19,door.height,facade,steel);
   box(3.65,.15,.10,19,.076,facade,steel);
   signLabel('2021',19,8.45,facade+.26,2.2,.5,'#ffffff','rgba(20,35,43,.78)');
-  // Side/back windows and masonry piers.
-  for(let z=-21;z<=19;z+=13){
-    box(.14,5.5,.18,-W/2+.28,10,z,steel);box(.12,5,.12,-W/2+.3,10,z,glass);
-    box(.14,5.5,.18,W/2-.28,10,z,steel);box(.12,5,.12,W/2-.3,10,z,glass);
+  // Wall panel seams and paint follow the warehouse photos. Extents remain estimated.
+  for(let z=-23;z<26;z+=5.5)box(.025,11,.045,-W/2+.26,5.5,z,white);
+  box(47,4.4,.035,-25,6.9,-D/2+.265,blueGray);
+  box(47,.24,.055,-25,.12,-D/2+.31,blackTrim);
+  // Reception glazing and doorway are observed. Their exact offsets are provisional.
+  const lobbySide=17;
+  function sidePanel(back,front,bottom,top,finish=blueGray){
+   return solid(box(.32,top-bottom,front-back,lobbySide,(bottom+top)/2,(back+front)/2,finish));
   }
-  // Existing reception / lobby core, kept architectural and unfurnished beyond fixed counter.
-  solid(box(22,10,.35,28,5.1,12,wall));
-  solid(box(.3,10,13,17,5.1,18,blue));
-  solid(box(13,3.35,2.2,31,1.675,18,wood));
-  box(13,.35,2.4,31,3.15,18,dark);
-  // Reception photo reference: add a return to make the wood counter read as an L-shaped desk.
-  box(2.2,3,1.0,24.6,1.5,17.2,wood);
-  box(2.35,.35,1.1,24.6,3.15,17.2,dark);
-  // Three understated pendant fixtures over the reception counter.
-  for(const x of [26,32,37]){
-   beam([x,H-1.2,15],[x,8.4,15],.045,steel);
-   const shade=new THREE.Mesh(new THREE.CylinderGeometry(.18,.48,.28,16),steel);
-   shade.position.set(x,8.25,15);scene.add(shade);if(x===32)pointLight(x,8.0,15,40);
+  sidePanel(11.5,13,0,9.3);
+  sidePanel(13,16.3,7.15,9.3);
+  sidePanel(16.3,18,0,9.3);
+  sidePanel(18,22.5,0,3.5);
+  sidePanel(18,22.5,6.3,9.3);
+  sidePanel(18,22.5,3.5,6.3,glass);
+  sidePanel(22.5,26,0,9.3);
+  for(const z of [18,22.5])box(.37,3,.12,lobbySide,4.9,z,blackTrim);
+  for(const y of [3.5,6.3])box(.37,.12,4.5,lobbySide,y,20.25,blackTrim);
+  for(const [back,front] of [[11.5,13],[16.3,26]])
+   box(.38,.25,front-back,lobbySide,.125,(back+front)/2,blackTrim);
+  solid(box(22,9.3,.34,28,4.65,11.6,blueGray));
+  box(22,.25,.4,28,.125,11.6,blackTrim);
+  solid(box(22,.29,14.4,28,9.3,18.8,white));
+  solid(box(13,3.16,2.2,31,1.58,18,hardwood));
+  box(13.35,.27,2.52,31,3.22,18,blackTrim);
+  for(const x of [24.48,37.52])box(.19,3.17,2.36,x,1.585,18,blackTrim);
+  for(const x of [28,34]){
+   beam([x,9.17,18],[x,7.7,18],.032,blackTrim);
+   const shade=new THREE.Mesh(new THREE.CylinderGeometry(.17,.42,.26,16),galvanized);
+   shade.position.set(x,7.58,18);scene.add(shade);
+   box(.37,.023,.37,x,7.44,18,diffuser);
   }
-  box(1.4,2.4,.25,25,1.2,16,white);
-  box(1.4,2.4,.25,37,1.2,16,white);
-  // Low raised concrete work/platform visible in the original interior photographs.
-  const platform={left:-40.5,right:-19.5,back:-10.5,front:.5,height:.55};
-  box(21,platform.height,11,-30,platform.height/2,-5,concrete);
-  // Mezzanine deck: included as the suite's upper level. Its footprint is provisional until plans are verified.
-  const mezzY=9.5,mezzX=-25,mezzZ=-12,mezzW=43,mezzD=22;
+  pointLight(31,7.35,18,42);
+  for(const [x,z] of [[20,16],[20,21],[26,23],[34,23]]){
+   box(.45,.035,.45,x,9.12,z,diffuser);
+  }
+  box(1.6,.052,1,25,9.11,20,galvanized);
+  for(let i=0;i<7;i++)box(1.46,.025,.025,25,9.075,19.62+i*.125,blackTrim);
+  box(1.35,1,.04,22,1.05,11.8,white);
+  for(let i=0;i<6;i++)box(1.15,.035,.04,22,.69+i*.14,11.83,galvanized);
+  // Permanent framed partition shown from both warehouse angles.
+  solid(box(.31,3.05,7.5,14.5,1.525,21,osb));
+  for(const z of [17.25,24.75])solid(box(.46,3.8,.28,14.5,1.9,z,wood));
+  box(.42,.2,7.65,14.5,3.1,21,wood);
+  box(.33,.35,7.5,14.5,.175,21,blueGray);
+
+  // The photographed platform abuts the side wall and contains a shallow rectangular recess.
+  const platform={left:-49.72,right:-37.6,back:-8,front:14,height:.38};
+  const recess={left:-48.5,right:-44.7,back:10.5,front:13.15,height:.10};
+  function slab(left,right,back,front,top,finish=concrete){
+   box(right-left,top,front-back,(left+right)/2,top/2,(back+front)/2,finish);
+  }
+  slab(platform.left,platform.right,platform.back,recess.back,platform.height);
+  slab(platform.left,platform.right,recess.front,platform.front,platform.height);
+  slab(platform.left,recess.left,recess.back,recess.front,platform.height);
+  slab(recess.right,platform.right,recess.back,recess.front,platform.height);
+  slab(recess.left,recess.right,recess.back,recess.front,recess.height,dark);
+  const mezzY=9.5,mezzX=-26,mezzZ=-9.5,mezzW=46,mezzD=34;
   // Split the mezzanine deck around a real stair opening; the opening is deliberately visible from below.
   const mezzLeft=mezzX-mezzW/2,mezzRight=mezzX+mezzW/2,mezzBack=mezzZ-mezzD/2,mezzFront=mezzZ+mezzD/2;
   const stairOpening={left:-11,right:-5,back:-17,front:-6};
@@ -132,10 +201,14 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
    [stairOpening.left,stairOpening.right,mezzBack,stairOpening.back],
    [stairOpening.left,stairOpening.right,stairOpening.front,mezzFront],
   ];
+  const flooringTransition=-6;
   for(const [left,right,back,front] of deckAreas){
    const x=(left+right)/2,z=(back+front)/2;
    box(right-left,.65,front-back,x,mezzY,z,steel);
-   box(right-left,.12,front-back,x,deckY-.06,z,carpet);
+   const carpetEdge=Math.min(front,flooringTransition);
+   const oakEdge=Math.max(back,flooringTransition);
+   if(carpetEdge>back)box(right-left,.12,carpetEdge-back,x,deckY-.06,(back+carpetEdge)/2,carpet);
+   if(front>oakEdge)box(right-left,.12,front-oakEdge,x,deckY-.06,(front+oakEdge)/2,hardwood);
   }
   function barrier(x1,z1,x2,z2,material,thickness=.24){
    const length=Math.hypot(x2-x1,z2-z1);
@@ -146,15 +219,35 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
   barrier(stairOpening.left,stairOpening.back,stairOpening.left,stairOpening.front,osb);
   barrier(stairOpening.right,stairOpening.back,stairOpening.right,stairOpening.front,osb);
   barrier(stairOpening.left,stairOpening.front,stairOpening.right,stairOpening.front,osb);
+  // Timber studs, lower sheathing and diagonal framing are visible along the overlook.
   for(const x of [mezzLeft,mezzRight]){
-   for(let z=mezzBack;z<=mezzFront;z+=3)box(.16,3.2,.16,x,deckY+1.6,z,rail);
-   for(const y of [1.65,3.2]) box(.16,.16,mezzD,x,deckY+y,mezzZ,rail);
+   solid(box(.28,2.1,mezzD,x,deckY+1.05,mezzZ,osb));
+   box(.34,.27,mezzD,x,deckY+3.05,mezzZ,wood);
+   for(let z=mezzBack;z<=mezzFront;z+=2.5)
+    box(.37,x===mezzRight?8.65:3.2,.23,x,deckY+(x===mezzRight?4.325:1.6),z,wood);
   }
   for(const z of [mezzBack,mezzFront]){
-   for(let x=mezzLeft;x<=mezzRight;x+=3)box(.16,3.2,.16,x,deckY+1.6,z,rail);
-   for(const y of [1.65,3.2]) box(mezzW,.16,.16,mezzX,deckY+y,z,rail);
+   solid(box(mezzW,2.1,.25,mezzX,deckY+1.05,z,osb));
+   box(mezzW,.28,.34,mezzX,deckY+3.05,z,wood);
+   for(let x=mezzLeft;x<=mezzRight;x+=2.5)box(.21,3.2,.33,x,deckY+1.6,z,wood);
   }
-  for(const x of [-44,-28,-13])solid(box(.68,mezzY,.68,x,mezzY/2,mezzFront-.65,wood));
+  for(let z=mezzBack;z+8<mezzFront;z+=8){
+   beam([mezzRight,deckY+3.1,z],[mezzRight,H-.4,z+4],.22,wood);
+   beam([mezzRight,H-.4,z+4],[mezzRight,deckY+3.1,z+8],.22,wood);
+   box(.42,.53,.72,mezzRight,deckY+3.12,z,galvanized);
+  }
+  box(mezzW,.75,.7,mezzX,mezzY-.28,mezzFront-.58,wood);
+  box(mezzW,.86,.07,mezzX,mezzY-.48,mezzFront+.0,blueGray);
+  for(const x of [-44,-28,-13]){
+   const z=mezzFront-.65;
+   solid(box(.68,mezzY,.68,x,mezzY/2,z,wood));
+   box(.72,3.8,.72,x,1.9,z,white);
+   box(.76,.23,.76,x,.115,z,blackTrim);
+  }
+  for(const [left,right] of [[mezzLeft,-38],[-34,-29]])
+   solid(box(right-left,H-deckY-.25,.24,(left+right)/2,(H+deckY-.25)/2,flooringTransition,osb));
+  solid(box(4,1.65,.24,-36,H-1.075,flooringTransition,osb));
+  beam([-46,deckY,-2],[-46,H-.4,-2],.46,galvanized);
   const stairTopZ=stairOpening.back;
   // Straight stair flight with a flush upper landing, compact steel stringers and supported handrails.
   const stairStart=new THREE.Vector3(-8,0,-2),stairEnd=new THREE.Vector3(-8,deckY,stairTopZ);
@@ -208,13 +301,21 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
   }
   // Closely spaced exposed boards and joists in the mezzanine and under-deck photographs.
   for(let z=mezzBack+.5;z<mezzFront;z+=1.8){
-   box(mezzW,.38,.18,mezzX,H-.22,z,wood);
+   box(mezzW,.38,.18,mezzX,H-.22,z,z<flooringTransition?wood:paintedTimber);
    if(z<=stairOpening.back||z>=stairOpening.front){
     box(mezzW,.32,.16,mezzX,mezzY-.46,z,wood);
    }else{
     box(stairOpening.left-mezzLeft,.32,.16,(stairOpening.left+mezzLeft)/2,mezzY-.46,z,wood);
    }
   }
+  box(mezzW,.08,mezzFront-flooringTransition,mezzX,H-.06,
+   (mezzFront+flooringTransition)/2,paintedTimber);
+  for(const z of [-18,-8,2]){
+   box(4.1,.12,.81,-28,mezzY-.53,z,diffuser);
+   box(3.35,.09,.48,-23,H-.55,z,diffuser);
+  }
+  pointLight(-28,mezzY-.8,-10,37);
+  pointLight(-21,H-.92,-11,28);
   // Permit energy documentation identifies roof skylights. Their exact positions are
   // not available yet, so these four glazed roof panels are visual placeholders.
   const skylightMaterial=new THREE.MeshStandardMaterial({color:0x9bbec5,roughness:.2,metalness:.08,transparent:true,opacity:.34,side:THREE.DoubleSide});
@@ -223,9 +324,21 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
    pane.rotation.x=-Math.PI/2;pane.position.set(x,H-.45,z);scene.add(pane);
   }
   // Exposed round HVAC trunks from the interior gallery.
-  beam([5,H-3,-24],[5,H-3,22],.78,steel);
-  beam([-37,H-2,-12],[5,H-2,-12],.64,steel);
-  beam([-25,mezzY-1.3,-21],[-25,mezzY-1.3,-2],.58,steel);
+  function duct(start,end,radius){
+   beam(start,end,radius,galvanized);
+   const length=Math.hypot(...end.map((value,index)=>value-start[index]));
+   for(let offset=.8;offset<length-.1;offset+=1.7){
+    const slice=end.map((value,index)=>THREE.MathUtils.lerp(start[index],value,offset/length));
+    const next=end.map((value,index)=>THREE.MathUtils.lerp(start[index],value,(offset+.045)/length));
+    beam(slice,next,radius+.024,galvanized);
+   }
+  }
+  duct([5,H-3,-24],[5,H-3,22],.78);
+  duct([-37,H-1.7,-12],[5,H-1.7,-12],.64);
+  duct([-25,mezzY-1.3,-21],[-25,mezzY-1.3,5],.58);
+  beam([-25,H-1,-24],[-25,H-1,7],.055,steel);
+  beam([4,H-4,-23],[4,H-4,23],.05,steel);
+  for(const z of [-20,-8,4,16])beam([4,H-4,z],[4,H,z],.026,steel);
   for(let z=-19;z<=17;z+=12){box(5,.18,.22,5,H-4,z,steel)}
   // Subtle concrete control joints add scale to the otherwise open floor.
   const jointMat=new THREE.MeshStandardMaterial({color:0x555a55,roughness:1});
@@ -233,12 +346,11 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
   for(let z=-23;z<=23;z+=11.5)box(W-1,.012,.035,0,.013,z,jointMat);
   // Simple industrial high-bay fixtures: dark housings with softly glowing diffusers.
   const fixtureMetal=material(0x303a39,.48,.38);
-  const diffuser=new THREE.MeshStandardMaterial({color:0xffedcf,emissive:0xffd9a0,emissiveIntensity:1.15,roughness:.35});
   for(const x of [-34,-12,12,34]){
    for(const z of [-21,-7,7,21]){
     box(7,.22,.72,x,H-2.1,z,fixtureMetal);
-    box(6.25,.045,.48,x,H-1.96,z,diffuser);
-    if((x===-12||x===12)&&(z===-7||z===7))pointLight(x,H-2.5,z,47);
+    box(6.25,.045,.48,x,H-2.24,z,diffuser);
+    if(x===12&&(z===-7||z===7))pointLight(x,H-2.5,z,47);
    }
   }
   // Roof structure remains open to view; no solid false ceiling.
@@ -264,7 +376,8 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
     return {kind:'stair',y:deckY*(stairStart.z-z)/stairRun};
    if(z<stairStart.z-.35&&z>stairEnd.z&&across<2.42)return null;
    const onPlatform=x>platform.left&&x<platform.right&&z>platform.back&&z<platform.front;
-   return {kind:'ground',y:onPlatform?platform.height:0};
+   const inRecess=x>recess.left&&x<recess.right&&z>recess.back&&z<recess.front;
+   return {kind:'ground',y:inRecess?recess.height:onPlatform?platform.height:0};
   }
 
   function walkableFloor(x,z,support,radius,height){
@@ -279,18 +392,20 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
 
   const cameraMeshes=scene.children.filter(object=>object.isMesh&&
    object.geometry.type!=='PlaneGeometry');
-  // Batch opaque architecture while retaining its individual meshes for obstruction checks.
-  const boxBatches=new Map();
-  for(const mesh of cameraMeshes){
-   if(mesh.geometry!==boxGeometry||mesh.material.transparent)continue;
-   if(!boxBatches.has(mesh.material))boxBatches.set(mesh.material,[]);
-   boxBatches.get(mesh.material).push(mesh);
-  }
-  for(const [material,meshes] of boxBatches){
-   if(meshes.length<2)continue;
-   const batch=new THREE.InstancedMesh(boxGeometry,material,meshes.length);
-   meshes.forEach((mesh,index)=>{batch.setMatrixAt(index,mesh.matrixWorld);mesh.visible=false;});
-   scene.add(batch);
+  // Keep the original obstruction meshes while batching reusable opaque geometry.
+  for(const geometry of [boxGeometry,beamGeometry]){
+   const batches=new Map();
+   for(const mesh of cameraMeshes){
+    if(mesh.geometry!==geometry||mesh.material.transparent)continue;
+    if(!batches.has(mesh.material))batches.set(mesh.material,[]);
+    batches.get(mesh.material).push(mesh);
+   }
+   for(const [material,meshes] of batches){
+    if(meshes.length<2)continue;
+    const batch=new THREE.InstancedMesh(geometry,material,meshes.length);
+    meshes.forEach((mesh,index)=>{batch.setMatrixAt(index,mesh.matrixWorld);mesh.visible=false;});
+    scene.add(batch);
+   }
   }
 
   return {scene,cameraObstacles:cameraMeshes,walkableFloor,deckY};

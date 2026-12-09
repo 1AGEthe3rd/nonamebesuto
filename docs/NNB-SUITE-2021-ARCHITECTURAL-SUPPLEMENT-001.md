@@ -1,5 +1,7 @@
 # Suite 2021 · Architectural Supplement 001
 
+This file records the layer split. The founder photographs were received for the [photo reconstruction checkpoint](NNB-SUITE-2021-PHOTO-RECONSTRUCTION.md). Its evidence and discrepancy notes supersede the earlier photo status below.
+
 The vacant preview at `/suite-2021-vacant.html` and NNB at `/suite-2021-space.html` call the same property factory in `suite-2021-property.mjs`. Start the existing Python preview server with `PORT=3000 python server.py`. The vacant preview has fixed review viewpoints and loads the architectural scene only. The NNB route owns the character, controls, boxing, heavy bag and its provisional mounting hardware. Other 1AGE repositories are outside this checkpoint.
 
 ## Property interface
