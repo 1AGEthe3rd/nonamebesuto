@@ -304,7 +304,7 @@ def add_rainwear():
             nose = .021*center*max(0,1-abs(height-1.55)/.073)*max(0,cos(theta))
             folds = .006*sin(height*112)*max(0,1-abs(height-1.41)/.12)*max(0,cos(theta))
             vertices.append(((mask_rx+.007)*u*radial,
-                             -(mask_ry+.012)*cos(theta)-nose-folds,height))
+                             -(mask_ry+.024)*cos(theta)-nose-folds,height))
     faces = []
     for row in range(rows):
         for i in range(segments):
@@ -313,6 +313,12 @@ def add_rainwear():
             faces.append((a+i,a+segments+i,a+segments+j,a+j))
     faces.append(tuple(reversed(range(rows*segments,len(vertices)))))
     mesh("Green full face mask with eye opening",vertices,faces,mask,fixed("Head"))
+    # A matching underlayer keeps the chin covered when the fitted fabric crosses
+    # the tightly curved lower shell at grazing angles.
+    base_head.data.materials.append(mask)
+    for polygon in base_head.data.polygons:
+        if polygon.center.z < 1.551:
+            polygon.material_index = 1
     line("Bound eye opening",vertices[:segments]+[vertices[0]],.006,mask_edge,"Head")
 
     # The hood wraps behind the head, leaving a single open face frame.
@@ -371,7 +377,7 @@ else:
         t = -pi/2+pi*i/28
         r = max(.009, cos(t))
         rings.append((mask_center+mask_rz*sin(t),0,0,mask_rx*r,mask_ry*r))
-    loft("Smooth brown face", rings, brown, fixed("Head"), steps=56)
+    base_head = loft("Smooth brown face", rings, brown, fixed("Head"), steps=56)
 if RAINWEAR:
     add_rainwear()
 volume("Rib collar",0,0,1.283,.108,.10,.056,web,"Chest")
