@@ -26,6 +26,31 @@ export function createArtTest(THREE, scene, renderer, actor) {
   rim.target.position.copy(stage);
   scene.add(rim, rim.target);
 
+  const drops = new Float32Array(340 * 6);
+  const seeds = Array.from({ length: 340 }, (_, i) => [
+    Math.sin(i * 46.21) * 17, (i * 1.731) % 13, Math.cos(i * 33.57) * 16,
+  ]);
+  const rainGeometry = new THREE.BufferGeometry();
+  rainGeometry.setAttribute('position', new THREE.BufferAttribute(drops, 3));
+  const rain = new THREE.LineSegments(rainGeometry, new THREE.LineBasicMaterial({
+    color: 0xb8d9eb, transparent: true, opacity: .41, depthWrite: false,
+  }));
+  rain.frustumCulled = false;
+  rain.visible = false;
+  scene.add(rain);
+  let rainTime = 0;
+  function updateRain(dt) {
+    if (!rain.visible) return;
+    rainTime = (rainTime + dt * 12) % 13;
+    for (let i = 0; i < seeds.length; i++) {
+      const [x, seed, z] = seeds[i];
+      const y = (seed + 13 - rainTime) % 13;
+      const start = i * 6;
+      drops.set([stage.x+x+y*.13,y,stage.z+z,stage.x+x+(y+.7)*.13,y+.7,stage.z+z], start);
+    }
+    rainGeometry.attributes.position.needsUpdate = true;
+  }
+
   let model;
   let angle = null;
   let generation = 0;
@@ -60,18 +85,25 @@ export function createArtTest(THREE, scene, renderer, actor) {
   const outfits = {
     standard: ['besuto.glb', 'Authored Besuto is active for exploration.'],
     balaclava: ['besuto-balaclava.glb', 'Army-green balaclava is active for exploration.'],
+    rainwear: ['besuto-rainwear.glb', 'Military rain gear is active for exploration.'],
   };
   function selectHeadwear() {
     const [asset, label] = outfits[headwear.value];
+    rain.visible = headwear.value === 'rainwear';
+    stage.z = rain.visible ? 44 : 13;
+    key.position.z = stage.z + 6;
+    rim.position.z = stage.z - 9;
+    key.target.position.copy(stage);
+    rim.target.position.copy(stage);
+    if (angle !== null) actor.position.copy(stage);
     void importModel(async () => {
       const response = await fetch(new URL(`./assets/besuto/${asset}`, import.meta.url));
       if (!response.ok) throw new Error('The bundled Besuto GLB could not be loaded.');
       return response.blob();
     }, `${label} Boxing uses the existing training rig.`);
   }
-  if (new URLSearchParams(location.search).get('headwear') === 'balaclava') {
-    headwear.value = 'balaclava';
-  }
+  const requested = new URLSearchParams(location.search).get('headwear');
+  if (Object.hasOwn(outfits, requested)) headwear.value = requested;
   headwear.addEventListener('change', selectHeadwear);
   selectHeadwear();
   for (const button of views) button.addEventListener('click', () => {
@@ -88,7 +120,8 @@ export function createArtTest(THREE, scene, renderer, actor) {
     exitInspection,
     get inspecting() { return angle !== null; },
     step(dt, speed) { model?.animate(dt, speed); },
-    present(gameCamera, allowImport) {
+    present(gameCamera, allowImport, dt) {
+      updateRain(dt);
       if (model) {
         model.root.position.copy(actor.position);
         model.root.rotation.y = actor.rotation.y;

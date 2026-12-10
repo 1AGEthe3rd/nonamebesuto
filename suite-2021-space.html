@@ -33,9 +33,10 @@
  </div>
 </div>
 <section id="artTest" hidden aria-label="Private character review">
- <label>Headwear <select id="besutoHeadwear">
+ <label>Outfit <select id="besutoHeadwear">
   <option value="standard">Brown face</option>
   <option value="balaclava">Army-green balaclava</option>
+  <option value="rainwear">Military rain gear</option>
  </select></label>
  <label>Local Besuto GLB <input type="file" accept=".glb"></label>
  <output aria-live="polite">Phase 001 rig is active. Load an authored GLB to review it.</output>
@@ -352,7 +353,7 @@ function render(dt){
  contactShadow.position.copy(player.position);contactShadow.position.y+=.026;
  positionCamera(dt);
  if(artTest?.inspecting)player.visible=true;
- const reviewCamera=artTest?.present(camera,mode==='explore');
+ const reviewCamera=artTest?.present(camera,mode==='explore',dt);
  renderer.render(scene,reviewCamera??camera);
 }
 let timeDebt=0;

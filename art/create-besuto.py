@@ -5,8 +5,11 @@ import bpy
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-BALACLAVA = "--balaclava" in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else False
-OUTPUT = ROOT / "assets/besuto" / ("besuto-balaclava.glb" if BALACLAVA else "besuto.glb")
+ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+BALACLAVA = "--balaclava" in ARGS
+RAINWEAR = "--rainwear" in ARGS
+OUTPUT = ROOT / "assets/besuto" / ("besuto-rainwear.glb" if RAINWEAR else
+    "besuto-balaclava.glb" if BALACLAVA else "besuto.glb")
 
 
 def material(name, rgb, roughness, metal=0, emissive=0):
@@ -254,6 +257,105 @@ def balaclava():
     volume("Drawcord lock",0,-.193,1.223,.016,.013,.023,binding,"Chest",.7)
 
 
+def add_rainwear():
+    shell = material("Military olive laminated rain shell", (.085,.113,.055), .43)
+    binding = material("Rain shell tape and reinforcement", (.042,.059,.031), .68)
+    mask = material("Forest green woven face covering", (.095,.215,.051), .8)
+    mask_edge = material("Forest green bound seams", (.047,.115,.029), .74)
+    eye_white = material("Warm ivory eye white", (.83,.78,.67), .47)
+    iris = material("Deep brown iris", (.126,.056,.024), .34)
+    pupil = material("Eye pupil and eyebrows", (.012,.008,.006), .54)
+
+    def face_depth(x,z):
+        return -mask_ry*sqrt(max(.04,1-(x/mask_rx)**2-((z-mask_center)/mask_rz)**2))
+
+    for side in [-1,1]:
+        x=.103*side
+        z=1.612
+        y=face_depth(x,z)
+        volume("Visible eye",x,y-.005,z,.062,.029,.034,eye_white,"Head",.87)
+        volume("Brown iris",x-.004*side,y-.030,z,.023,.009,.025,iris,"Head")
+        volume("Pupil",x-.004*side,y-.038,z,.011,.004,.015,pupil,"Head")
+        volume("Eye catchlight",x-.013,y-.041,z+.008,.007,.003,.007,white,"Head")
+        line("Upper eyelid",[(x+d,face_depth(x+d,z)-.008,z+h)
+                             for d,h in [(-.060,.002),(-.037,.021),(0,.030),(.040,.020),(.061,.001)]],
+             .004,pupil,"Head")
+        line("Expressive eyebrow",[(x+d,face_depth(x+d,z+h)-.011,z+h)
+                                   for d,h in [(-.056,.056),(-.027,.072),(.010,.075),(.051,.060)]],
+             .009,pupil,"Head")
+    vertices=[]
+    columns=40
+    for row in range(19):
+        v=row/18
+        for col in range(columns+1):
+            u=2*col/columns-1
+            x=u*(.230+.027*sin(pi*v))
+            top=1.569-.034*abs(u)**1.7
+            bottom=1.284+.110*abs(u)**1.7
+            z=bottom+(top-bottom)*v
+            pleats=.005*sin(v*8*pi)*sin(pi*v)*(1-u*u)
+            y=face_depth(x,z)-.019-.024*max(0,1-abs(u)*3)*v**3-pleats
+            vertices.append((x,y,z))
+    faces=[]
+    for row in range(18):
+        for col in range(columns):
+            a=row*(columns+1)+col
+            faces.append((a,a+1,a+columns+2,a+columns+1))
+    mesh("Green nose and mouth mask",vertices,faces,mask,fixed("Head"))
+    for row in [0,18]:
+        line("Mask bound edge",vertices[row*(columns+1):(row+1)*(columns+1)],.006,mask_edge,"Head")
+    for row in [5,9,13]:
+        line("Mask pleat stitching",[(x,y-.003,z) for x,y,z in vertices[row*(columns+1)+4:(row+1)*(columns+1)-4]],
+             .0018,mask_edge,"Head")
+
+    # The hood wraps behind the head, leaving a single open face frame.
+    hood_vertices=[]
+    for row in range(25):
+        for i in range(72):
+            t=2*pi*i/72
+            edge_angle=.95+.13*max(0,-sin(t))
+            theta=edge_angle+((pi-.015)-edge_angle)*row/24
+            wrinkle=.008*sin(8*t+row*.9)*sin(pi*row/24)
+            hood_vertices.append(((.336+wrinkle)*sin(theta)*cos(t),
+                                  .022-.319*cos(theta),
+                                  1.566+(.335+wrinkle)*sin(theta)*sin(t)))
+    hood_faces=[]
+    for row in range(24):
+        for i in range(72):
+            j=(i+1)%72
+            hood_faces.append((row*72+i,(row+1)*72+i,(row+1)*72+j,row*72+j))
+    hood_faces.append(tuple(reversed(range(len(hood_vertices)-72,len(hood_vertices)))))
+    mesh("Raised olive rain hood",hood_vertices,hood_faces,shell,fixed("Head"))
+    line("Bound hood opening",hood_vertices[:72]+[hood_vertices[0]],.013,binding,"Head")
+    line("Taped crown seam",[hood_vertices[row*72+18] for row in range(25)],.006,binding,"Head")
+    for side in [-1,1]:
+        line("Hood cinch cord",[(side*.129,-.20,1.35),(side*.11,-.202,1.28),
+                                (side*.142,-.19,1.22),(side*.134,-.204,1.16)],.005,web,"Chest")
+        volume("Hood cord lock",side*.136,-.207,1.228,.015,.016,.023,binding,"Chest")
+
+    loft("Layered military rain jacket",[
+        (.70,0,0,.229,.175),(.73,0,0,.249,.189),(.79,0,0,.240,.183),
+        (.88,0,0,.251,.193),(1.01,0,0,.253,.193),(1.15,0,0,.275,.177),
+        (1.226,0,0,.265,.161),(1.285,0,0,.151,.112),(1.315,0,0,.12,.098),
+    ],shell,joint_blend("Chest","Hips",.89,.22),.85)
+    line("Storm flap",[(0,-.181,.733),(0,-.198,.88),(0,-.198,1.035),(0,-.174,1.178),
+                       (0,-.134,1.27)],.012,binding,"Chest")
+    volume("Storm zipper pull",.013,-.156,1.234,.012,.010,.022,metal,"Chest")
+    for side,suffix in [(-1,"L"),(1,"R")]:
+        arm,fore="UpperArm."+suffix,"Forearm."+suffix
+        loft("Full rain shell sleeve "+suffix,[
+            (.804,.386*side,-.033,.089,.087),(.833,.384*side,-.031,.103,.096),
+            (.925,.360*side,-.025,.101,.104),(.981,.348*side,-.023,.113,.101),
+            (1.037,.325*side,-.016,.105,.100),(1.114,.299*side,-.007,.126,.121),
+            (1.186,.27*side,-.004,.129,.128),(1.237,.234*side,0,.071,.093)
+        ],shell,joint_blend(arm,fore,1.026,.17))
+        volume("Adjustable shell cuff "+suffix,.387*side,-.034,.832,.099,.098,.035,binding,fore)
+        line("Zipped hand pocket "+suffix,[(.114*side,-.184,.825),(.165*side,-.173,.947)],
+             .008,binding,"Chest")
+        line("Taped upper chest seam "+suffix,[(.074*side,-.183,1.139),(.15*side,-.165,1.161),
+                                              (.224*side,-.126,1.2)],.004,binding,"Chest")
+
+
 if BALACLAVA:
     balaclava()
 else:
@@ -263,6 +365,8 @@ else:
         r = max(.009, cos(t))
         rings.append((mask_center+mask_rz*sin(t),0,0,mask_rx*r,mask_ry*r))
     loft("Smooth brown face", rings, brown, fixed("Head"), steps=56)
+if RAINWEAR:
+    add_rainwear()
 volume("Rib collar",0,0,1.283,.108,.10,.056,web,"Chest")
 loft("Olive jersey torso", [
     (.74,0,0,.166,.105),(.79,0,0,.199,.137),(.86,0,0,.214,.145),
@@ -270,14 +374,15 @@ loft("Olive jersey torso", [
     (1.276,0,0,.16,.096),(1.294,0,0,.099,.078),
 ],olive,joint_blend("Chest","Hips",.91,.22),.88)
 volume("Cargo seat",0,.01,.765,.213,.141,.12,pants,"Hips")
-volume("Utility carrier padded front",0,-.116,1.012,.199,.073,.211,vest,"Chest")
-volume("Single square zip pocket",0,-.174,.998,.151,.038,.137,vest,"Chest",.44)
-line("Front pocket bound seams",[(-.131,-.202,.886),(-.149,-.202,.909),
-    (-.149,-.202,1.098),(-.130,-.202,1.119),(.13,-.202,1.119),
-    (.149,-.202,1.10),(.149,-.202,.907),(.13,-.202,.886),(-.131,-.202,.886)],.006,edge,"Chest")
-line("Front waterproof zip",[(-.113,-.217,.897),(-.113,-.217,1.107)],.007,web,"Chest")
-volume("Zipper pull",-.113,-.223,1.08,.012,.009,.022,metal,"Chest")
-volume("Back carrier panel",0,.121,.999,.185,.060,.203,web,"Chest",.54)
+if not RAINWEAR:
+    volume("Utility carrier padded front",0,-.116,1.012,.199,.073,.211,vest,"Chest")
+    volume("Single square zip pocket",0,-.174,.998,.151,.038,.137,vest,"Chest",.44)
+    line("Front pocket bound seams",[(-.131,-.202,.886),(-.149,-.202,.909),
+        (-.149,-.202,1.098),(-.130,-.202,1.119),(.13,-.202,1.119),
+        (.149,-.202,1.10),(.149,-.202,.907),(.13,-.202,.886),(-.131,-.202,.886)],.006,edge,"Chest")
+    line("Front waterproof zip",[(-.113,-.217,.897),(-.113,-.217,1.107)],.007,web,"Chest")
+    volume("Zipper pull",-.113,-.223,1.08,.012,.009,.022,metal,"Chest")
+    volume("Back carrier panel",0,.121,.999,.185,.060,.203,web,"Chest",.54)
 
 for side,suffix in [(-1,"L"),(1,"R")]:
     arm, fore, hand = ("UpperArm."+suffix,"Forearm."+suffix,"Hand."+suffix)
@@ -323,23 +428,25 @@ for side,suffix in [(-1,"L"),(1,"R")]:
     for z,y in [(.156,-.145),(.182,-.105),(.208,-.090)]:
         line("Boot strap seam "+suffix,[(.108*x,y+.018,z),(.182*x,y,z+.009),
              (.249*x,y+.013,z)],.008,edge,shoe)
-    strap=volume("Shoulder webbing "+suffix,.143*x,-.083,1.222,.044,.105,.089,web,"Chest",.60)
-    strap.rotation_euler.y=side*.10
-    volume("Shoulder hardware "+suffix,.146*x,-.175,1.193,.052,.023,.036,metal,"Chest",.55)
-    for z in [.939,1.013]:
-        volume("Side adjustment strap "+suffix,.19*x,-.102,z,.045,.082,.028,web,"Chest",.61)
-        volume("Side buckle "+suffix,.214*x,-.162,z,.037,.028,.029,metal,"Chest",.52)
+    if not RAINWEAR:
+        strap=volume("Shoulder webbing "+suffix,.143*x,-.083,1.222,.044,.105,.089,web,"Chest",.60)
+        strap.rotation_euler.y=side*.10
+        volume("Shoulder hardware "+suffix,.146*x,-.175,1.193,.052,.023,.036,metal,"Chest",.55)
+        for z in [.939,1.013]:
+            volume("Side adjustment strap "+suffix,.19*x,-.102,z,.045,.082,.028,web,"Chest",.61)
+            volume("Side buckle "+suffix,.214*x,-.162,z,.037,.028,.029,metal,"Chest",.52)
 
 # Exact lettering is generated as geometry from the supplied ベスト artwork.
-for i, path in enumerate([
-    [(-.091,1.06),(-.063,1.092),(-.010,1.049)],
-    [(-.051,1.106),(-.046,1.098)], [(-.037,1.109),(-.033,1.101)],
-    [(.001,1.091),(.043,1.091),(.026,1.066),(.002,1.048)],
-    [(.026,1.066),(.052,1.047)],
-    [(.071,1.099),(.071,1.043)], [(.071,1.077),(.101,1.064)],
-]):
-    line("Back ベスト stroke "+str(i), [(-x,.184,z) for x,z in path], .0034,white,"Chest")
-volume("Original green mark",-.106,.184,1.106,.007,.005,.007,green,"Chest")
+if not RAINWEAR:
+    for i, path in enumerate([
+        [(-.091,1.06),(-.063,1.092),(-.010,1.049)],
+        [(-.051,1.106),(-.046,1.098)], [(-.037,1.109),(-.033,1.101)],
+        [(.001,1.091),(.043,1.091),(.026,1.066),(.002,1.048)],
+        [(.026,1.066),(.052,1.047)],
+        [(.071,1.099),(.071,1.043)], [(.071,1.077),(.101,1.064)],
+    ]):
+        line("Back ベスト stroke "+str(i), [(-x,.184,z) for x,z in path], .0034,white,"Chest")
+    volume("Original green mark",-.106,.184,1.106,.007,.005,.007,green,"Chest")
 
 rig.animation_data_create()
 bpy.context.scene.render.fps = 24
