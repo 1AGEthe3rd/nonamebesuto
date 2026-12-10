@@ -42,6 +42,7 @@ import { ThirdPersonCamera } from './shared/third-person-camera.mjs';
 import { Boxing, gloveContact } from './suite-2021-boxing.mjs';
 import { createCharacter } from './suite-2021-character.mjs';
 import { createSuite2021Property } from './suite-2021-property.mjs';
+import { addTrainingPresentation } from './suite-2021-presentation.mjs';
 
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.09,400);
 camera.position.set(0,5.5,23);
@@ -98,7 +99,7 @@ const bagHardware=new THREE.MeshStandardMaterial({color:0x414b4a,roughness:.42,m
 const bagPivot=new THREE.Group();
 bagPivot.position.set(0,15.4,4);
 const bag=new THREE.Mesh(new THREE.CylinderGeometry(bagRadius,bagRadius*.97,bagHalfHeight*2,24),
- new THREE.MeshStandardMaterial({color:0x27282c,roughness:.53}));
+ new THREE.MeshStandardMaterial({color:0x28312c,roughness:.43}));
 bag.position.y=-11.5;
 bagPivot.add(bag);
 const seam=new THREE.Mesh(new THREE.TorusGeometry(bagRadius,.038,8,24),bagHardware);
@@ -109,6 +110,7 @@ const tether=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,9.65,8),bagHard
 tether.position.y=-4.825;
 bagPivot.add(tether);
 scene.add(bagPivot);
+addTrainingPresentation(THREE,scene,bag);
 const bracket=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,4,8),bagHardware);
 bracket.position.copy(bagPivot.position);
 bracket.rotation.z=Math.PI/2;
@@ -216,7 +218,9 @@ function positionCamera(dt){
  const boxing=mode==='boxing'||(mode==='paused'&&resumeMode==='boxing');
  const portrait=innerHeight>innerWidth;
  const distance=boxing?(portrait?9.15:8.5):(portrait?10.45:9.5);
- followCamera.follow(player.position,yaw,pitch,dt,distance,boxing?3.82:4.15,boxing?.68:.35);
+ const reviewCloseup=previewFlags.get('gear')==='1'&&!boxing;
+ followCamera.follow(player.position,yaw,pitch,dt,reviewCloseup?6.5:distance,
+  boxing?3.82:reviewCloseup?3.15:4.03, boxing?.86:.48);
  player.visible=contactShadow.visible=followCamera.distance>2.45;
 }
 function updateBag(dt, strike){

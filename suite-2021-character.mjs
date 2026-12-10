@@ -36,6 +36,7 @@ export function createCharacter(THREE) {
   mount('waist', pelvis, wardrobe.waist);
   mount('shirt', chest, wardrobe.shirt);
   mount('vest', chest, wardrobe.vest);
+  mount('sling', chest, wardrobe.sling);
   mount('collar', chest, wardrobe.neck);
   mount('headwear', head, wardrobe.headwear);
   const arms = [];
@@ -64,6 +65,24 @@ export function createCharacter(THREE) {
   let blend = 0;
   let gaitSpeed = 0;
   let slipBlend = 0;
+  let time = 0;
+  let lastSpeed = 0;
+  let lastFacing = 0;
+  const swing = { x: 0, z: 0, vx: 0, vz: 0 };
+
+  function animateGear(dt, speed, wave, intensity) {
+    const turn = Math.atan2(Math.sin(root.rotation.y - lastFacing), Math.cos(root.rotation.y - lastFacing));
+    const forward = THREE.MathUtils.clamp((speed - lastSpeed) * .035, -.13, .13);
+    const lateral = THREE.MathUtils.clamp(-turn * 1.4, -.19, .19);
+    swing.vx += (120 * (forward + wave * intensity * .036 - swing.x) - 15 * swing.vx) * dt;
+    swing.vz += (110 * (lateral + wave * intensity * .054 - swing.z) - 14 * swing.vz) * dt;
+    swing.x = THREE.MathUtils.clamp(swing.x + swing.vx * dt, -.22, .22);
+    swing.z = THREE.MathUtils.clamp(swing.z + swing.vz * dt, -.25, .25);
+    wardrobe.pouch.rotation.set(swing.x, 0, swing.z);
+    wardrobe.strapTail.rotation.set(swing.x * .65, 0, -swing.z * 1.35);
+    lastSpeed = speed;
+    lastFacing = root.rotation.y;
+  }
   function animate(dt, speed, boxing, strike, guard, slip, stance, stairs, retreat) {
     gaitSpeed += (speed - gaitSpeed) * (1 - Math.exp(-15 * dt));
     slipBlend += (slip - slipBlend) * (1 - Math.exp(-20 * dt));
@@ -72,17 +91,21 @@ export function createCharacter(THREE) {
     blend += ((boxing ? 1 : 0) - blend) * (1 - Math.exp(-13 * dt));
     gait += dt * gaitSpeed * (1.30 - .32 * run);
     const wave = Math.sin(gait) * (retreat ? -1 : 1);
+    time += dt;
+    animateGear(dt, speed, wave, intensity);
+    const rest = (1 - intensity) * (1 - blend);
+    const breath = Math.sin(time * 2.8) * rest;
     const extension = strike ? Math.sin(Math.PI / 2 * Math.min(1,
       strike.time <= strike.peak ? strike.time / strike.peak :
         Math.max(0, (strike.duration - strike.time) / (strike.duration - strike.peak)))) : 0;
     const turn = strike ? strike.turn * extension * (strike.side ? -1 : 1) : 0;
     const lead = stance === 'orthodox' ? -1 : 1;
-    pelvis.position.y = 2.98 + Math.abs(wave) * intensity * .07 - blend * .16;
+    pelvis.position.y = 2.98 + Math.abs(wave) * intensity * .07 - blend * .16 + breath * .023;
     pelvis.rotation.y = blend * lead * .13 + turn * .34;
     chest.rotation.y = blend * lead * .16 + turn * .66;
-    chest.rotation.z = slipBlend * .23 + (1 - blend) * wave * intensity * .024;
+    chest.rotation.z = slipBlend * .23 + (1 - blend) * wave * intensity * .024 + rest * .026;
     chest.rotation.x = intensity * .08 + blend * .08 + run * .12;
-    head.rotation.y = -chest.rotation.y * .55;
+    head.rotation.y = -chest.rotation.y * .55 + Math.sin(time * .85) * rest * .06;
     for (let index = 0; index < 2; index++) {
       const side = index ? 1 : -1;
       const { shoulder, elbow } = arms[index];
