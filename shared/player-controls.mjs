@@ -19,6 +19,12 @@ export class PlayerControls {
     });
   }
 
+  clear() {
+    this.keys.clear();
+    this.pressed.clear();
+    this.pad.reset();
+  }
+
   sample(touch, pads, boxing = false) {
     const gamepad = this.pad.sample(pads);
     const punching = boxing && !gamepad.buttons[7];
