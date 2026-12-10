@@ -1,65 +1,62 @@
+import { createBesutoWearables } from './besuto-wearables.mjs';
+
 export function createCharacter(THREE) {
   const root = new THREE.Group();
-  const sphere = new THREE.SphereGeometry(1, 16, 12);
-  const fabric = new THREE.MeshStandardMaterial({ color: 0x233f45, roughness: .9 });
-  const trousers = new THREE.MeshStandardMaterial({ color: 0x20232b, roughness: .92 });
-  const shoe = new THREE.MeshStandardMaterial({ color: 0xd3d0bd, roughness: .85 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xa46a48, roughness: .83 });
-  const hair = new THREE.MeshStandardMaterial({ color: 0x222021, roughness: 1 });
-  const clothTrim = new THREE.MeshStandardMaterial({ color: 0x56767b, roughness: .9 });
-  const leather = new THREE.MeshStandardMaterial({ color: 0xaa382f, roughness: .56 });
+  root.name = 'Besuto';
+  const sockets = new Map();
+  const equipped = new Map();
+  const wardrobe = createBesutoWearables(THREE);
 
-  function sculpt(parent, material, x, y, z, width, height, depth) {
-    const mesh = new THREE.Mesh(sphere, material);
-    mesh.position.set(x, y, z);
-    mesh.scale.set(width, height, depth);
-    parent.add(mesh);
-    return mesh;
-  }
-
-  function joint(parent, x, y, z) {
+  function joint(parent, name, x, y, z) {
     const group = new THREE.Group();
+    group.name = name;
     group.position.set(x, y, z);
     parent.add(group);
     return group;
   }
 
-  const pelvis = joint(root, 0, 2.98, 0);
-  sculpt(pelvis, trousers, 0, -.14, 0, .64, .40, .385);
-  const chest = joint(pelvis, 0, .03, 0);
-  const shirtProfile = [
-    [.04, -.22], [.62, -.20], [.70, -.12], [.69, .26], [.73, .55],
-    [.87, .94], [.91, 1.17], [.80, 1.31], [.41, 1.46], [.26, 1.47],
-  ].map(([width, height]) => new THREE.Vector2(width, height));
-  const shirt = new THREE.Mesh(new THREE.LatheGeometry(shirtProfile, 24), fabric);
-  shirt.scale.z = .47;
-  chest.add(shirt);
-  sculpt(chest, skin, 0, 1.49, 0, .25, .31, .23);
-  sculpt(chest, clothTrim, 0, 1.46, 0, .28, .052, .24);
-  const head = joint(chest, 0, 1.81, .01);
-  sculpt(head, skin, 0, .15, 0, .38, .51, .37);
-  sculpt(head, skin, 0, .02, .10, .31, .31, .30);
-  sculpt(head, skin, 0, .11, .35, .09, .09, .09);
-  sculpt(head, hair, 0, .42, -.04, .384, .27, .38);
+  function mount(slot, parent, asset) {
+    sockets.set(slot, parent);
+    equip(slot, asset);
+  }
+
+  function equip(slot, asset) {
+    const socket = sockets.get(slot);
+    if (!socket) throw new RangeError(`Unknown Besuto socket: ${slot}`);
+    equipped.get(slot)?.removeFromParent();
+    if (asset) {
+      socket.add(asset);
+      equipped.set(slot, asset);
+    } else equipped.delete(slot);
+  }
+
+  const pelvis = joint(root, 'pelvis', 0, 2.98, 0);
+  const chest = joint(pelvis, 'chest', 0, .03, 0);
+  const head = joint(chest, 'head', 0, 1.81, .01);
+  mount('waist', pelvis, wardrobe.waist);
+  mount('shirt', chest, wardrobe.shirt);
+  mount('vest', chest, wardrobe.vest);
+  mount('collar', chest, wardrobe.neck);
+  mount('headwear', head, wardrobe.headwear);
   const arms = [];
   const legs = [];
-  for (const side of [-1, 1]) {
-    sculpt(head, skin, side * .37, .12, -.015, .072, .14, .080);
-    sculpt(head, hair, side * .14, .22, .34, .056, .026, .022);
-    const shoulder = joint(chest, side * .79, 1.10, 0);
-    sculpt(shoulder, fabric, 0, -.17, 0, .30, .40, .30);
-    sculpt(shoulder, skin, 0, -.60, 0, .205, .50, .20);
-    const elbow = joint(shoulder, 0, -.91, 0);
-    sculpt(elbow, skin, 0, -.33, 0, .173, .49, .17);
-    const hand = joint(elbow, 0, -.79, 0);
-    sculpt(hand, skin, 0, -.08, 0, .15, .24, .13);
-    const glove = sculpt(hand, leather, 0, -.14, .045, .255, .325, .24);
+  for (const [name, side] of [['left', -1], ['right', 1]]) {
+    const shoulder = joint(chest, `${name}.shoulder`, side * .79, 1.10, 0);
+    const elbow = joint(shoulder, `${name}.elbow`, 0, -.91, 0);
+    const hand = joint(elbow, `${name}.hand`, 0, -.79, 0);
+    const { upper, fore } = wardrobe.sleeves();
+    mount(`${name}.sleeve`, shoulder, upper);
+    mount(`${name}.forearm`, elbow, fore);
+    mount(`${name}.glove`, hand, wardrobe.gloves(side));
+    const glove = joint(hand, `${name}.gloveContact`, 0, -.14, .045);
     arms.push({ shoulder, elbow, glove, hand });
-    const hip = joint(pelvis, side * .35, -.15, 0);
-    sculpt(hip, trousers, 0, -.64, 0, .34, .83, .33);
-    const knee = joint(hip, 0, -1.37, 0);
-    sculpt(knee, trousers, 0, -.55, 0, .248, .76, .257);
-    sculpt(knee, shoe, 0, -1.28, .14, .253, .16, .41);
+
+    const hip = joint(pelvis, `${name}.hip`, side * .35, -.15, 0);
+    const knee = joint(hip, `${name}.knee`, 0, -1.37, 0);
+    const { upper: thigh, lower: shin } = wardrobe.pants(side);
+    mount(`${name}.thigh`, hip, thigh);
+    mount(`${name}.shin`, knee, shin);
+    mount(`${name}.boot`, knee, wardrobe.boots());
     legs.push({ hip, knee });
   }
 
@@ -88,7 +85,7 @@ export function createCharacter(THREE) {
     head.rotation.y = -chest.rotation.y * .55;
     for (let index = 0; index < 2; index++) {
       const side = index ? 1 : -1;
-      const { shoulder, elbow, glove } = arms[index];
+      const { shoulder, elbow } = arms[index];
       const isLead = side === lead;
       const reach = strike?.side === index ? extension : 0;
       const windup = strike?.side === index ? Math.sin(Math.PI * reach) : 0;
@@ -104,9 +101,8 @@ export function createCharacter(THREE) {
         windup * (strike?.arc ? .82 : .02) - reach * (strike?.tuck ?? 0));
       shoulder.rotation.y = -side * (blend * .14 + reach * (strike?.aim ?? (strike?.arc ? .78 : .22)));
       elbow.rotation.x = -.13 - blend * (guard ? 1.37 : 1.18) + reach * (strike?.arc ? .40 : 1.17);
-      glove.visible = boxing || blend > .50;
     }
   }
 
-  return { root, arms, animate };
+  return { root, arms, equip, animate };
 }
