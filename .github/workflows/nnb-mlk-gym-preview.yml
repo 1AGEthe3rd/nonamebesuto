@@ -120,12 +120,29 @@ jobs:
               try{
                 await page.goto('http://127.0.0.1:4173/suite-2021-space.html?tools=1&test=1',{waitUntil:'domcontentloaded',timeout:30000});
                 await page.waitForFunction(()=>window.suiteReview?.state().authored);
+                const outfit=await page.evaluate(()=>suiteReview.state().headwear);
+                if(outfit!=='rainwear')throw new Error('Default outfit must be hooded rainwear: '+outfit);
+                await page.waitForFunction(()=>suiteReview.state().authoredVisible);
+                await page.screenshot({path:'review/nnb-rainwear-gameplay-'+name+'.png',timeout:15000});
+                await page.keyboard.press('Escape');
+                await page.waitForFunction(()=>suiteReview.state().mode==='paused'&&suiteReview.state().authoredVisible);
+                await page.keyboard.press('Escape');
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore'&&suiteReview.state().authoredVisible);
                 await page.locator('#planBtn').click();
                 await page.waitForFunction(()=>suiteReview.state().mode==='plan');
                 await page.locator('#planBtn').click();
                 await page.waitForFunction(()=>suiteReview.state().mode==='explore');
                 await page.screenshot({path:'review/nnb-suite-shell-'+name+'.png',timeout:15000});
-                console.log('suite-shell',name,{errors});
+                await page.goto('http://127.0.0.1:4173/suite-2021-space.html?artTest=1',{waitUntil:'domcontentloaded',timeout:30000});
+                await page.waitForFunction(()=>document.querySelector('#artTest output').textContent.includes('Military rain gear is active'));
+                if(await page.locator('#besutoHeadwear').inputValue()!=='rainwear')throw new Error('Review outfit differs from gameplay');
+                await page.locator('#artTest [data-angle="0"]').click();
+                await page.waitForTimeout(500);
+                await page.screenshot({path:'review/nnb-rainwear-front-'+name+'.png',timeout:15000});
+                await page.locator('#artTest [data-angle="1.57079632679"]').click();
+                await page.waitForTimeout(500);
+                await page.screenshot({path:'review/nnb-rainwear-side-'+name+'.png',timeout:15000});
+                console.log('suite-shell',name,{outfit,errors});
                 if(errors.length)failed=true;
               }catch(e){failed=true;console.error('suite-shell',name,e);}
               await context.close();
