@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Suite 2021 · Vacant property</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #111918; color: #f0f3f2; font: 14px system-ui, sans-serif; }
+  canvas { display: block; }
+  nav { position: fixed; bottom: 0; width: 100%; padding: 12px; display: flex;
+    justify-content: center; flex-wrap: wrap; gap: 6px; }
+  button { color: inherit; background: #122321ed; border: 1px solid #6d8a77;
+    padding: .6em .8em; border-radius: 6px; }
+  button[aria-pressed="true"] { background: #d7eee4; color: #122321; }
+</style>
+</head>
+<body>
+<nav aria-label="Property viewpoints">
+  <button data-view="frontage">Frontage</button>
+  <button data-view="garage">Warehouse toward garage</button>
+  <button data-view="rear">Warehouse toward mezzanine</button>
+  <button data-view="stairs">Ground stairs</button>
+  <button data-view="landing">Upper landing</button>
+  <button data-view="deck">Carpeted mezzanine</button>
+  <button data-view="hardwood">Hardwood mezzanine</button>
+  <button data-view="overlook">Overlook</button>
+  <button data-view="reception">Reception</button>
+</nav>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
+import { createSuite2021Property } from './suite-2021-property.mjs';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.prepend(renderer.domElement);
+const { scene } = createSuite2021Property(THREE, {
+  maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
+});
+const camera = new THREE.PerspectiveCamera(62, 1, .09, 400);
+const views = {
+  frontage: [[13, 7, 63], [0, 8, 27]],
+  garage: [[-34, 5.4, -8], [-16, 6.8, 27]],
+  rear: [[-30, 5.6, 24], [-12, 8.3, -11]],
+  stairs: [[-9, 5.4, 7], [-8, 7, -10]],
+  landing: [[-8, 15.2, -21.7], [-8, 10.2, -12.7]],
+  deck: [[-15, 15.1, -20], [-28, 14, -7]],
+  hardwood: [[-46, 15.1, 4], [-35, 13.8, -7]],
+  overlook: [[-11, 15.4, -13], [7, 8.2, 10]],
+  reception: [[25, 5.1, 24], [31, 3.9, 17]],
+};
+
+function render() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.render(scene, camera);
+}
+
+function selectView(name) {
+  const [position, target] = views[name];
+  camera.position.set(...position);
+  camera.lookAt(...target);
+  for (const button of document.querySelectorAll('[data-view]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.view === name));
+  }
+  render();
+}
+
+for (const button of document.querySelectorAll('[data-view]')) {
+  button.addEventListener('click', () => selectView(button.dataset.view));
+}
+window.addEventListener('resize', render);
+selectView('frontage');
+</script>
+</body>
+</html>

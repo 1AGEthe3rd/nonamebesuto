@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101718"><title>NNB · Suite 2021</title>
+<link rel="icon" href="./favicon-brand.svg">
+<link rel="stylesheet" href="./suite-2021-controls.css">
+</head>
+<body>
+<div id="hud">
+ <div id="topbar" hidden>
+ <div id="actions"><button id="planBtn">PLAN</button><button id="gridBtn">GRID</button><button id="resetBtn">RESET</button></div></div>
+
+ <div id="context" hidden>E · Train at heavy bag</div>
+ <div id="training" hidden aria-label="Boxing controls">
+  <button data-action="jab">Jab</button><button data-action="cross">Cross</button>
+  <button data-action="hook">Hook</button><button data-action="uppercut">Uppercut</button>
+  <button data-hold="guard">Guard</button><button data-hold="slip">Slip</button>
+  <button data-action="exit">Exit</button>
+ </div>
+ <div id="paused" hidden><button data-action="resume">Resume</button></div>
+ <div id="touchControls" aria-label="Touch controls">
+  <button type="button" class="stick" data-stick="move" aria-label="Move"><span></span></button>
+  <button type="button" class="stick" data-stick="look" aria-label="Camera"><span></span></button>
+  <button type="button" class="stick" data-stick="strike" aria-label="Directional punch" hidden><span></span></button>
+  <button type="button" class="touch-action" id="touchRun" data-touch-hold="sprint">Run</button>
+  <button type="button" class="touch-action" id="touchInteract" hidden>Train</button>
+  <button type="button" class="touch-action" id="touchPause" aria-label="Pause"><span class="pause-glyph" aria-hidden="true"></span></button>
+  <button type="button" class="touch-action" id="touchGuard" data-touch-hold="guard" hidden>Guard</button>
+  <button type="button" class="touch-action" id="touchSlip" data-touch-hold="slip" hidden>Slip</button>
+  <button type="button" class="touch-action" id="touchExit" hidden>Leave bag</button>
+  <span id="strikeHint" hidden>Flick to punch</span>
+ </div>
+</div>
+<div id="travelFade" hidden role="status">Entering HQ1…</div>
+<section id="artTest" hidden aria-label="Private character review">
+ <label>Outfit <select id="besutoHeadwear">
+  <option value="standard">Brown face</option>
+  <option value="balaclava">Army-green balaclava</option>
+  <option value="rainwear">Military rain gear</option>
+ </select></label>
+ <label>Local Besuto GLB <input type="file" accept=".glb"></label>
+ <output aria-live="polite">Phase 001 rig is active. Load an authored GLB to review it.</output>
+ <nav aria-label="Inspection angles">
+  <button type="button" data-angle="0">Front</button>
+  <button type="button" data-angle="1.57079632679">Side</button>
+  <button type="button" data-angle="3.14159265359">Rear</button>
+  <button type="button" data-angle=".78539816339">Three-quarter</button>
+  <button type="button" id="returnToPlay">Play</button>
+ </nav>
+</section>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js"}}</script>
+<style>
+#travelFade { position:fixed; inset:0; z-index:20; display:grid; place-items:center; color:white;
+ background:#111916; font:600 16px system-ui; animation:travelFade .15s ease; }
+@keyframes travelFade { from { opacity:0; } to { opacity:1; } }
+@media(prefers-reduced-motion:reduce) { #travelFade { animation:none; } }
+#artTest { position:fixed; inset: max(12px,env(safe-area-inset-top)) auto auto max(12px,env(safe-area-inset-left)); z-index:15;
+ width:min(31rem,70vw); padding:10px; border-radius:10px; background:#17211ef2; color:#eef3ea;
+ font:12px/1.4 system-ui,sans-serif; }
+#artTest output { display:block; margin:5px 0; }
+#artTest nav { display:flex; flex-wrap:wrap; gap:4px; }
+#artTest button { padding:5px 7px; border-radius:5px; border:1px solid #94aa98; color:#eef3ea; background:#243831; }
+#artTest button[aria-pressed="true"] { background:#d7eee2; color:#17211e; }
+</style>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
+
+import { PlayerControls } from './shared/player-controls.mjs';
+import { TouchControls, directionPunch } from './shared/touch-controls.mjs';
+import { steer, turnToward } from './shared/player-locomotion.mjs';
+import { ThirdPersonCamera } from './shared/third-person-camera.mjs';
+import { Boxing, gloveContact } from './suite-2021-boxing.mjs';
+import { createCharacter } from './suite-2021-character.mjs';
+import { createSuite2021Property } from './suite-2021-property.mjs';
+import { BESUTO_OUTFITS, besutoTravelState, hq1FromBesuto } from './shared/besuto-travel.mjs';
+import { addTrainingPresentation } from './suite-2021-presentation.mjs';
+
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.09,400);
+camera.position.set(0,5.5,23);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.25:1.5));
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.05;
+document.body.prepend(renderer.domElement);
+
+const {scene,cameraObstacles,walkableFloor,deckY}=createSuite2021Property(THREE,{
+ maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),
+});
+const grid=new THREE.GridHelper(100,100,0x8cff32,0x52615a);grid.position.y=.012;grid.scale.set(1,1,.575);grid.visible=false;scene.add(grid);
+let mode='explore',nearBag=false;
+let artTest, authored, travelling=false, travelReady=false;
+const travelState=besutoTravelState(location.search);
+const routeParams=new URLSearchParams(location.search);
+const arrivedFromHQ1=routeParams.get('from')==='hq1'&&routeParams.get('venue')==='hq1-nnb-gym';
+const storefront={x:19,z:28.75};
+function nearExit(){
+ return travelReady&&support==='ground'&&mode==='explore'&&
+  Math.hypot(player.position.x-storefront.x,player.position.z-storefront.z)<3.6;
+}
+addEventListener('pageshow',()=>{travelling=false;document.querySelector('#travelFade').hidden=true;});
+
+const touchRoot=document.querySelector('#touchControls');
+const touch=new TouchControls(touchRoot);
+const touchRun=document.querySelector('#touchRun');
+const touchInteract=document.querySelector('#touchInteract');
+const touchPause=document.querySelector('#touchPause');
+const touchExit=document.querySelector('#touchExit');
+const touchLook=touchRoot.querySelector('[data-stick="look"]');
+const boxingTouch=[touchRoot.querySelector('[data-stick="strike"]'),
+ document.querySelector('#touchGuard'),document.querySelector('#touchSlip'),
+ touchExit,document.querySelector('#strikeHint')];
+document.addEventListener('pointerdown', event=>{
+ if(event.pointerType==='touch')document.body.classList.add('touch-active');
+},{capture:true});
+touchInteract.onclick=interact;
+touchExit.onclick=interact;
+touchPause.onclick=togglePause;
+let hudMode;
+
+const controls=new PlayerControls();
+const fighter=createCharacter(THREE);
+const player=fighter.root;
+const velocity=new THREE.Vector3();
+const boxing=new Boxing();
+scene.add(player);
+const shadowSurface=document.createElement('canvas');
+shadowSurface.width=shadowSurface.height=64;
+const brush=shadowSurface.getContext('2d');
+const falloff=brush.createRadialGradient(32,32,3,32,32,32);
+falloff.addColorStop(0,'rgba(12,15,17,.42)');
+falloff.addColorStop(1,'rgba(12,15,17,0)');
+brush.fillStyle=falloff;brush.fillRect(0,0,64,64);
+const contactShadow=new THREE.Mesh(new THREE.PlaneGeometry(2.7,2.35),
+ new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowSurface),transparent:true,depthWrite:false}));
+contactShadow.rotation.x=-Math.PI/2;
+scene.add(contactShadow);
+const bagRadius=.87, bagHalfHeight=1.85;
+const bagHardware=new THREE.MeshStandardMaterial({color:0x414b4a,roughness:.42,metalness:.55});
+const bagPivot=new THREE.Group();
+bagPivot.position.set(0,15.4,4);
+const bag=new THREE.Mesh(new THREE.CylinderGeometry(bagRadius,bagRadius*.97,bagHalfHeight*2,24),
+ new THREE.MeshStandardMaterial({color:0x28312c,roughness:.43}));
+bag.position.y=-11.5;
+bagPivot.add(bag);
+const seam=new THREE.Mesh(new THREE.TorusGeometry(bagRadius,.038,8,24),bagHardware);
+seam.rotation.x=Math.PI/2;
+seam.position.y=bag.position.y+bagHalfHeight-.12;
+bagPivot.add(seam);
+const tether=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,9.65,8),bagHardware);
+tether.position.y=-4.825;
+bagPivot.add(tether);
+scene.add(bagPivot);
+addTrainingPresentation(THREE,scene,bag);
+const bracket=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,4,8),bagHardware);
+bracket.position.copy(bagPivot.position);
+bracket.rotation.z=Math.PI/2;
+scene.add(bracket);
+bracket.updateMatrixWorld();
+const bagCenter=new THREE.Vector3(), bagMotion=new THREE.Vector2();
+const glove=new THREE.Vector3(), previousGlove=new THREE.Vector3();
+
+let audio,contactCount=0, previousStrike=null;
+let yaw=0,pitch=.22,support='ground',resumeMode='explore';
+let padStrikeArmed=false;
+const sensitivity=travelState.lookSensitivity;
+const heldActions=new Set();
+const context=document.querySelector('#context');
+const training=document.querySelector('#training');
+const paused=document.querySelector('#paused');
+
+function unlockSound(){
+ if(!audio&&window.AudioContext)audio=new AudioContext();
+ if(audio?.state==='suspended')audio.resume().catch(()=>{});
+}
+function impactSound(strength){
+ if(audio?.state!=='running')return;
+ const tone=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime;
+ tone.type='triangle';tone.frequency.setValueAtTime(109,t);
+ tone.frequency.exponentialRampToValueAtTime(42,t+.12);
+ gain.gain.setValueAtTime(strength*.011,t);
+ gain.gain.exponentialRampToValueAtTime(.0001,t+.14);
+ tone.connect(gain).connect(audio.destination);tone.start(t);tone.stop(t+.15);
+}
+function reset(){
+ player.position.set(artTest?artTest.stage.x:0,0,artTest?artTest.stage.z:18);player.rotation.y=Math.PI;
+ support='ground';yaw=0;pitch=.22;followCamera.reset(9.5);mode='explore';nearBag=false;
+ if(!artTest&&arrivedFromHQ1)player.position.set(storefront.x,0,storefront.z-2.15);
+ velocity.set(0,0,0);boxing.reset();heldActions.clear();
+}
+function interact(){
+ if(mode==='boxing'){mode='explore';boxing.reset();heldActions.clear();nearBag=true;return;}
+ if(nearExit()&&!travelling){
+  travelling=true;velocity.set(0,0,0);touch.clear();
+  document.querySelector('#travelFade').hidden=false;
+  const outfit=artTest?.headwear??travelState.headwear;
+  const destination=hq1FromBesuto(location,{...travelState,headwear:outfit});
+  setTimeout(()=>location.assign(destination),matchMedia('(prefers-reduced-motion: reduce)').matches?0:150);
+  return;
+ }
+ if(mode!=='explore'||!nearBag)return;
+ unlockSound();velocity.set(0,0,0);mode='boxing';
+}
+function togglePause(){
+ if(mode==='paused'){mode=resumeMode;return;}
+ if(mode==='plan'){mode='explore';return;}
+ resumeMode=mode;mode='paused';velocity.set(0,0,0);heldActions.clear();
+}
+function togglePlan(){
+ if(mode==='plan'){mode='explore';followCamera.distance=0;return;}
+ if(mode==='explore'){mode='plan';velocity.set(0,0,0);}
+}
+document.getElementById('planBtn').onclick=togglePlan;
+document.getElementById('gridBtn').onclick=()=>grid.visible=!grid.visible;
+document.getElementById('resetBtn').onclick=()=>{grid.visible=false;reset();};
+for(const button of training.querySelectorAll('button')){
+ const {action,hold}=button.dataset;
+ if(action)button.addEventListener('click',()=>{
+  if(action==='exit')interact();
+  else if(mode==='boxing')boxing.punch(action);
+ });
+ if(!hold)continue;
+ button.addEventListener('pointerdown',event=>{
+  button.setPointerCapture(event.pointerId);heldActions.add(hold);
+ });
+ button.addEventListener('lostpointercapture',()=>heldActions.delete(hold));
+}
+paused.querySelector('button').onclick=togglePause;
+let dragPointer=null,lastDragX=0,lastDragY=0;
+renderer.domElement.addEventListener('pointerdown',event=>{
+ if(dragPointer!==null||(event.pointerType==='mouse'&&event.button!==0))return;
+ renderer.domElement.setPointerCapture(event.pointerId);
+ dragPointer=event.pointerId;lastDragX=event.clientX;lastDragY=event.clientY;
+});
+for(const eventName of ['pointerup','pointercancel','lostpointercapture']){
+ renderer.domElement.addEventListener(eventName,event=>{
+  if(event.pointerId===dragPointer)dragPointer=null;
+ });
+}
+renderer.domElement.addEventListener('pointermove',event=>{
+ if(event.pointerId!==dragPointer||mode==='paused'||mode==='plan')return;
+ const factor=(event.pointerType==='touch'?.0054:.0035)*sensitivity;
+ yaw-=(event.clientX-lastDragX)*factor;
+ pitch=THREE.MathUtils.clamp(pitch+(event.clientY-lastDragY)*factor,-.38,.78);
+ lastDragX=event.clientX;lastDragY=event.clientY;
+});
+window.addEventListener('blur',()=>{
+ heldActions.clear();
+ if(mode==='boxing')togglePause();
+});
+
+const radius=.64, height=5.25;
+function moveAxis(x,z){
+ const floor=walkableFloor(x,z,support,radius,height);
+ if(!floor)return;
+ if(floor.y<1&&Math.hypot(x-bagCenter.x,z-bagCenter.z)<bagRadius+radius)return;
+ player.position.set(x,floor.y,z);
+ support=floor.kind;
+}
+
+const followCamera=new ThirdPersonCamera(THREE,camera,[...cameraObstacles,bracket],9.5,4.15);
+reset();
+function positionCamera(dt){
+ if(mode==='plan'){
+  player.visible=contactShadow.visible=true;camera.position.set(0,125,.01);camera.up.set(0,0,-1);camera.lookAt(0,0,0);return;
+ }
+ const boxing=mode==='boxing'||(mode==='paused'&&resumeMode==='boxing');
+ const portrait=innerHeight>innerWidth;
+ const distance=boxing?(portrait?9.15:8.5):(portrait?10.45:9.5);
+ const reviewCloseup=previewFlags.get('gear')==='1'&&!boxing;
+ followCamera.follow(player.position,yaw,pitch,dt,reviewCloseup?6.5:distance,
+  boxing?3.82:reviewCloseup?3.15:4.03, boxing?.86:.48);
+ player.visible=contactShadow.visible=followCamera.distance>2.45;
+}
+function updateBag(dt, strike){
+ if(strike&&strike!==previousStrike){
+  fighter.arms[strike.side].glove.getWorldPosition(previousGlove);
+  previousStrike=strike;
+ }
+ if(strike){
+  fighter.arms[strike.side].glove.getWorldPosition(glove);
+  const isActive=Math.abs(strike.time-strike.peak)<.073;
+  if(!strike.checked&&isActive&&
+     gloveContact(previousGlove,glove,bagCenter,bagRadius+.18,bagHalfHeight)){
+   strike.checked=true;contactCount++;
+   const dx=bagCenter.x-player.position.x,dz=bagCenter.z-player.position.z;
+   const force=strike.strength/Math.max(.1,Math.hypot(dx,dz));
+   bagMotion.x-=dz*force*.047;bagMotion.y+=dx*force*.047;
+   impactSound(strike.strength);
+  }
+  previousGlove.copy(glove);
+ }else previousStrike=null;
+ bagMotion.x+=(-bagPivot.rotation.x*19-bagMotion.x*3.1)*dt;
+ bagMotion.y+=(-bagPivot.rotation.z*19-bagMotion.y*3.1)*dt;
+ bagPivot.rotation.x=THREE.MathUtils.clamp(bagPivot.rotation.x+bagMotion.x*dt,-.19,.19);
+ bagPivot.rotation.z=THREE.MathUtils.clamp(bagPivot.rotation.z+bagMotion.y*dt,-.19,.19);
+}
+const punchInputs=[['KeyJ',0,'jab'],['KeyK',1,'cross'],['KeyU',2,'hook'],['KeyI',3,'uppercut']];
+const clock=new THREE.Clock();
+function update(dt){
+ if(travelling)return;
+ if(artTest?.inspecting){
+  const input=controls.sample(touch,navigator.getGamepads?.());
+  if(input.pressed.has('Escape'))artTest.exitInspection();
+  return;
+ }
+ const input=controls.sample(touch,navigator.getGamepads?.(),mode==='boxing');
+ const {pressed,edges,buttons,move,look}=input;
+ if(pressed.has('Escape')||edges.includes(9))togglePause();
+ if(pressed.has('KeyV'))togglePlan();
+ if(pressed.has('KeyG')||edges.includes(8))grid.visible=!grid.visible;
+ if(pressed.has('KeyR'))reset();
+ if(pressed.has('KeyE')||edges.includes(5))interact();
+ if(mode==='explore'||mode==='boxing'){
+  const response=(axis)=>Math.sign(axis)*Math.abs(axis)**1.35;
+  yaw-=response(look.x)*2.65*sensitivity*dt;
+  pitch=THREE.MathUtils.clamp(pitch+response(look.y)*1.85*sensitivity*dt,-.38,.78);
+  const isBoxing=mode==='boxing';
+  bag.getWorldPosition(bagCenter);
+  const lx=move.x,lz=move.y;
+  const sprint=controls.keys.has('ShiftLeft')||controls.keys.has('ShiftRight')||buttons[10]||touch.held.has('sprint');
+  const guard=isBoxing&&(controls.keys.has('Space')||buttons[4]||heldActions.has('guard')||touch.held.has('guard'));
+  const slip=isBoxing&&(controls.keys.has('KeyC')||buttons[6]||heldActions.has('slip')||touch.held.has('slip'));
+  steer(velocity,move,yaw+(support==='stair'?0:followCamera.orbitOffset),dt,{
+   sprint,guard,boxing:isBoxing,stairs:support==='stair',walk:controls.keys.has('KeyZ'),
+  });
+  const oldX=player.position.x,oldZ=player.position.z;
+  moveAxis(oldX+velocity.x*dt,oldZ);
+  moveAxis(player.position.x,oldZ+velocity.z*dt);
+  const moving=Math.hypot(player.position.x-oldX,player.position.z-oldZ)/Math.max(dt,.001);
+  const distance=Math.hypot(player.position.x-bagCenter.x,player.position.z-bagCenter.z);
+  nearBag=support==='ground'&&distance<5.7;
+  if(isBoxing&&distance>10)interact();
+  const trainingActive=mode==='boxing';
+  if(trainingActive||moving>.08){
+   const target=trainingActive?Math.atan2(bagCenter.x-player.position.x,bagCenter.z-player.position.z):
+    Math.atan2(player.position.x-oldX,player.position.z-oldZ);
+   player.rotation.y=turnToward(player.rotation.y,target,dt,trainingActive?17:15);
+  }
+  if(trainingActive){
+   if(pressed.has('KeyT')&&!boxing.strike)boxing.stance=boxing.stance==='orthodox'?'southpaw':'orthodox';
+   const attack=touch.takePunches();
+   const padAim=input.strike;
+   const length=Math.hypot(padAim.x,padAim.y);
+   if(length<.28)padStrikeArmed=true;
+   if(padStrikeArmed&&length>.66){
+    attack.push(directionPunch(padAim.x,padAim.y));
+    padStrikeArmed=false;
+   }
+   for(const [key,pad,name] of punchInputs){
+    if(pressed.has(key)||edges.includes(pad))attack.push(name);
+   }
+   if(!guard&&attack.length){
+    unlockSound();
+    for(const name of attack)boxing.punch(name);
+   }
+   boxing.advance(dt);
+  }
+  fighter.animate(dt,moving,trainingActive,boxing.strike,guard,slip?(lx<0?-1:1):0,
+   boxing.stance,support==='stair',trainingActive&&lz>0);
+  artTest?.step(dt,moving);
+  authored?.animate(dt,moving);
+  updateBag(dt,boxing.strike);
+ }
+}
+function render(dt){
+ if(hudMode!==mode){
+  if(hudMode)touch.clear();
+  hudMode=mode;
+  touchRoot.hidden=mode==='paused'||mode==='plan';
+  touchRun.hidden=touchLook.hidden=mode!=='explore';
+  for(const node of boxingTouch)node.hidden=mode!=='boxing';
+  training.hidden=mode!=='boxing';
+  paused.hidden=mode!=='paused';
+ }
+ const leaving=nearExit();
+ context.hidden=touchInteract.hidden=mode!=='explore'||!(nearBag||leaving);
+ if(!context.hidden){
+  const label=leaving?'Exit to HQ1':'Train';
+  context.textContent='E · '+(leaving?label:'Train at heavy bag');
+  touchInteract.textContent=label;
+ }
+ contactShadow.position.copy(player.position);contactShadow.position.y+=.026;
+ positionCamera(dt);
+ if(artTest?.inspecting)player.visible=true;
+ if(authored){
+  authored.root.position.copy(player.position);
+  authored.root.rotation.y=player.rotation.y;
+  authored.root.visible=player.visible&&mode==='explore';
+  if(authored.root.visible)player.visible=false;
+ }
+ const reviewCamera=artTest?.present(camera,mode==='explore',dt);
+ renderer.render(scene,reviewCamera??camera);
+}
+let timeDebt=0;
+function tick(){
+ requestAnimationFrame(tick);
+ const elapsed=Math.min(clock.getDelta(),.10);
+ timeDebt+=elapsed;
+ while(timeDebt>=1/60){
+  update(1/60);
+  timeDebt-=1/60;
+ }
+ render(elapsed);
+}
+function resize(){
+ camera.aspect=innerWidth/innerHeight;
+ camera.fov=camera.aspect<1?71:63;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+}
+addEventListener('resize',resize);
+resize();
+const previewFlags=new URLSearchParams(location.search);
+if(previewFlags.get('tools')==='1')document.querySelector('#topbar').hidden=false;
+if(previewFlags.get('artTest')==='1'){
+ const {createArtTest}=await import('./suite-2021-art-test.mjs');
+ artTest=createArtTest(THREE,scene,renderer,player);
+ reset();
+ followCamera.reset(9.5);
+ const controls=document.querySelectorAll('#artTest [data-angle]');
+ for(const control of controls)control.addEventListener('click',()=>{
+  if(mode==='boxing')interact();
+  touch.clear();
+  velocity.set(0,0,0);
+  player.position.copy(artTest.stage);
+  player.rotation.y=0;
+  support='ground';
+ });
+}
+travelReady=true;
+if(!artTest){
+ import('./besuto-authored.mjs').then(async ({loadAuthoredBesuto})=>{
+  const response=await fetch('./assets/besuto/'+BESUTO_OUTFITS[travelState.headwear]);
+  if(!response.ok)throw Error('Besuto asset could not load');
+  authored=await loadAuthoredBesuto(THREE,await response.blob());
+  scene.add(authored.root);
+ }).catch(error=>console.warn('Using existing training avatar:',error.message));
+}
+const testMode=previewFlags.get('test')==='1';
+const manual=testMode&&previewFlags.get('manual')==='1';
+if(testMode){
+ window.suiteReview={
+  state:()=>({mode,support,nearBag,authored:!!authored,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+   speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
+   camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
+  step(frames=1){
+   if(!manual)return;
+   for(let frame=0;frame<Math.min(120,frames);frame++)update(1/60);
+   render(Math.min(120,frames)/60);
+  },
+  place(x,z,level='ground',heading=0,tilt=.25){
+   reset();support=level;player.position.set(x,level==='deck'?deckY:0,z);
+   yaw=heading;pitch=tilt;player.rotation.y=Math.PI+heading;
+   followCamera.reset(9.5);
+  }
+ };
+}
+if(manual)window.suiteReview.step();
+else tick();
+</script>
+</body></html>

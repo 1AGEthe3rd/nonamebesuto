@@ -16,6 +16,8 @@ jobs:
       - name: Check original boxing and added architecture modules
         run: |
           node --check mlk-gym-environment.mjs
+          node --check suite-2021-environment.mjs
+          node --test tests/*.test.mjs
           node --check training.mjs
           node --check venue-entry.mjs
       - run: npm install --no-save --no-package-lock playwright@1.56.1
@@ -56,42 +58,80 @@ jobs:
               }catch(error){failed=true;console.error(name,error);}
               await context.close();
             }
-            // Functional smoke test walks toward the original heavy bag, not a simulated round.
+            // Run the live game loop in test mode. The test API is only exposed for ?test=1.
             const context=await browser.newContext({viewport:{width:1366,height:768},deviceScaleFactor:1});
             const page=await context.newPage();
             const errors=[];page.on('pageerror',e=>errors.push(e.message));
             try{
-              await page.goto('http://127.0.0.1:4173/',{waitUntil:'domcontentloaded',timeout:30000});
-              await page.waitForTimeout(2000);
-              // Rotate in place to inspect the storefront windows and exterior.
-              await page.mouse.move(1180,350);
-              await page.mouse.down();
-              await page.mouse.move(160,350,{steps:25});
-              await page.mouse.up();
-              await page.waitForTimeout(550);
-              await page.screenshot({path:'review/nnb-mlk-street-facing-desktop.png',timeout:15000});
-              // Reload to restore the approved camera orientation before walking.
-              await page.goto('http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
-              await page.waitForTimeout(1500);
-              await page.keyboard.down('w');await page.keyboard.down('a');
-              let atBag=false;
-              for(let step=0;step<60&&!atBag;step++){
-                await page.waitForTimeout(200);
-                atBag=(await page.locator('#prompt').textContent()||'').includes('Heavy bag training');
-              }
-              await page.keyboard.up('w');await page.keyboard.up('a');
-              if(atBag)await page.keyboard.press('e');
+              await page.goto('http://127.0.0.1:4173/?test=1',{waitUntil:'domcontentloaded',timeout:30000});
+              await page.bringToFront();
+              await page.evaluate(()=>window.focus());
+              await page.waitForTimeout(1200);
+              const before=await page.evaluate(()=>({
+                focused:document.hasFocus(),
+                ready:!!window.__NNB_TEST__,
+                z:window.__NNB_TEST__?.camera.position.z,
+                labels:window.__NNB_TEST__?.interactions.map(item=>item.label)
+              }));
+              if(!before.ready||!before.labels.includes('Heavy bag training'))throw new Error('NNB test hooks or heavy-bag marker missing');
+              await page.keyboard.down('w');await page.waitForTimeout(1800);await page.keyboard.up('w');
+              const afterMove=await page.evaluate(()=>({z:window.__NNB_TEST__.camera.position.z,focused:document.hasFocus()}));
+              console.log('movement-check',{before,afterMove});
+              if(!before.focused||!afterMove.focused||!(afterMove.z<before.z-0.55))throw new Error('Keyboard movement did not advance the focused player');
+              await page.evaluate(()=>{
+                const target=window.__NNB_TEST__.interactions.find(item=>item.label==='Heavy bag training');
+                window.__NNB_TEST__.camera.position.copy(target.position);
+              });
+              await page.keyboard.press('e');
+              await page.waitForTimeout(250);
               const opened=await page.locator('#bag-workout').isVisible();
-              if(opened){await page.keyboard.press('q');await page.waitForTimeout(280);await page.keyboard.press('r');}
-              await page.waitForTimeout(350);
-              console.log('preserved-boxing',{atBag,opened,errors});
+              console.log('preserved-boxing',{beforeZ:before.z,afterMoveZ:afterMove.z,opened,errors});
               await page.screenshot({path:'review/nnb-mlk-bag-interaction-desktop.png',timeout:15000});
-              if(!atBag||!opened||errors.length)failed=true;
+              if(!opened||errors.length)failed=true;
+              if(opened){
+                await page.keyboard.press('q');await page.waitForTimeout(250);await page.keyboard.press('r');
+                await page.keyboard.press('Escape');
+                await page.evaluate(()=>{
+                  const target=window.__NNB_TEST__.interactions.find(item=>item.label==='Mobility studio');
+                  window.__NNB_TEST__.camera.position.copy(target.position);
+                });
+                await page.keyboard.press('e');await page.waitForTimeout(200);
+                const stationPanel=await page.locator('#panel').isVisible();
+                const stationTitle=await page.locator('#paneltitle').textContent();
+                console.log('station-interaction',{stationPanel,stationTitle});
+                if(!stationPanel||stationTitle!=='Mobility studio')failed=true;
+              }
             }catch(error){failed=true;console.error('original-gym-interaction',error);}
             await context.close();
             await browser.close();
             if(failed)process.exitCode=1;
           })().catch(error=>{console.error(error);process.exitCode=1});
+          NODE
+      - name: Render empty Suite 2021 shell and verify design controls
+        run: |
+          node <<'NODE'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+            let failed=false;
+            for(const [name,width,height,mobile] of [['desktop',1366,768,false],['iphone',390,844,true]]){
+              const context=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
+              const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+              try{
+                await page.goto('http://127.0.0.1:4173/suite-2021-space.html?tools=1&test=1',{waitUntil:'domcontentloaded',timeout:30000});
+                await page.waitForFunction(()=>window.suiteReview?.state().authored);
+                await page.locator('#planBtn').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='plan');
+                await page.locator('#planBtn').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore');
+                await page.screenshot({path:'review/nnb-suite-shell-'+name+'.png',timeout:15000});
+                console.log('suite-shell',name,{errors});
+                if(errors.length)failed=true;
+              }catch(e){failed=true;console.error('suite-shell',name,e);}
+              await context.close();
+            }
+            await browser.close();if(failed)process.exitCode=1;
+          })().catch(e=>{console.error(e);process.exitCode=1});
           NODE
       - name: Upload actual draft renders
         if: always()

@@ -7,14 +7,17 @@
 <div class="punches"><button type="button" data-punch="left">Left punch</button><button type="button" data-punch="right">Right punch</button></div>
 <button id="repeat-round" type="button" hidden>Train again</button>
 </section></div>
+<a id="play-besuto" href="./suite-2021-space.html" style="position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:5;background:#17211ee8;color:#fff;border:1px solid #71836f;border-radius:10px;padding:10px 14px;text-decoration:none;font-weight:600">Play as Besuto</a>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
 import { subscribeInput } from './shared/gamepad.mjs';
 import { PadReader, emptyInput } from './shared/gamepad-model.mjs';
 import { createRound } from './training.mjs';
 import { addMlkGymEnvironment } from './mlk-gym-environment.mjs';
+import { addSuite2021Environment } from './suite-2021-environment.mjs';
 import { gymArrival, hq1Doorway, returnToHQ1 } from './venue-entry.mjs';
 const studioPreview = new URLSearchParams(location.search).get('preview') === '1';
+const testMode = new URLSearchParams(location.search).get('test') === '1';
 if (studioPreview) document.body.classList.add('project-preview');
 const mode='gym', cafe=mode==='cafe', accent=new THREE.Color('#1bfd9c');
 const scene=new THREE.Scene();scene.background=new THREE.Color(cafe?0x090c19:0x070a0d);scene.fog=new THREE.FogExp2(cafe?0x151124:0x080e12,cafe?.018:.021);
@@ -85,6 +88,7 @@ if(!cafe){
   light(0x1bfd9c,36,0,6,-6,25);light(0xffffff,18,-9,6,4,20);light(0x6d9ac0,15,9,6,3,20);
   // Architectural scenery only; original ring/bags/lockers/training/coordinates remain.
   addMlkGymEnvironment(THREE, scene, { box, cyl, text, light });
+  addSuite2021Environment(THREE, scene, { box, cyl, text, light, marker });
 }else{
   // NLC: listening café, glowing window/city skyline, bar, tables and record booth.
   box(11,1.2,2.3,-7,.9,-10,0x6c4735);box(11,.14,2.7,-7,1.56,-10,0xc08a59);for(let x of [-11,-8,-5,-2]){cyl(.35,.4,.8,x,2.02,-10,0xe3d2b5);cyl(.16,.16,.1,x,2.47,-10,0x513c31)}
@@ -101,7 +105,9 @@ let yaw=0,pitch=0;let pressed=new Set(),active=true,dragging=false,lastX=0,lastY
 function look(dx,dy){yaw-=dx*.003;pitch=Math.max(-1.35,Math.min(1.35,pitch-dy*.003));camera.rotation.set(pitch,yaw,0,'YXZ')}
 renderer.domElement.addEventListener('click',()=>{if(active&&!round&&!document.pointerLockElement&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.().catch(()=>{})});document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement)look(e.movementX,e.movementY)});renderer.domElement.addEventListener('pointerdown',e=>{if(round)return;dragging=true;lastX=e.clientX;lastY=e.clientY});renderer.domElement.addEventListener('pointermove',e=>{if(dragging&&!document.pointerLockElement){look(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY}});window.addEventListener('pointerup',()=>dragging=false);
 window.addEventListener('keydown',e=>{pressed.add(e.code);if (!e.repeat && e.code==='KeyE')interact();if(e.code==='Escape'){if(round)closeRound();else panel.style.display='none';}if(round && !e.repeat && ['KeyQ','KeyR'].includes(e.code)) hit(e.code==='KeyQ'?'left':'right')});window.addEventListener('keyup',e=>pressed.delete(e.code));document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);pressed.add(k)});for(let event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>pressed.delete(k))});document.querySelector('#interact').onclick=interact;
-function nearest(){let best=null,dist=hq1Doorway.range;for(let i of interactions){let d=camera.position.distanceTo(i.position);if(d<dist){dist=d;best=i}}return best}const doorRay = new THREE.Raycaster();
+function nearest(){let best=null,dist=hq1Doorway.range;for(let i of interactions){let d=camera.position.distanceTo(i.position);if(d<dist){dist=d;best=i}}return best}
+if (testMode) window.__NNB_TEST__ = { camera, nearest, interactions };
+const doorRay = new THREE.Raycaster();
 function selectExitDoor(clientX, clientY) {
   if (round || panel.style.display === 'block' || !exitDoor || nearest()?.label !== 'HQ1 exit') return false;
   const bounds = renderer.domElement.getBoundingClientRect();
@@ -135,7 +141,7 @@ addEventListener('pointerup', event => {
 addEventListener('pointercancel', event => {
   if (doorPointer?.id === event.pointerId) doorPointer=undefined;
 });
-function interact(){if(round || panel.style.display==='block')return;let i=nearest();if(!i)return;if(i.label==='Heavy bag training'){startRound();return;}if(i.label==='HQ1 exit'){location.href=returnToHQ1(location.search);return;}};document.querySelector('#close').onclick=()=>panel.style.display='none';
+function interact(){if(round || panel.style.display==='block')return;let i=nearest();if(!i)return;if(i.label==='Heavy bag training'){startRound();return;}if(i.label==='HQ1 exit'){location.href=returnToHQ1(location.search);return;}document.querySelector('#paneltitle').textContent=i.label;document.querySelector('#paneltext').textContent=i.body;panel.style.display='block';document.querySelector('#close').focus({preventScroll:true});}document.querySelector('#close').onclick=()=>panel.style.display='none';
 let audioCtx,osc,gain;document.querySelector('#mute').onclick=async()=>{let b=document.querySelector('#mute');if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();osc=audioCtx.createOscillator();gain=audioCtx.createGain();osc.type=cafe?'sine':'triangle';osc.frequency.value=cafe?110:55;gain.gain.value=.018;osc.connect(gain).connect(audioCtx.destination);osc.start();b.textContent='SOUND ON'}else{await audioCtx.resume();gain.gain.value=gain.gain.value?0:.018;b.textContent=gain.gain.value?'SOUND ON':'SOUND OFF'}};
 let vrSession=null;document.querySelector('#vr').onclick=async()=>{if(!navigator.xr){document.querySelector('#vr').textContent='VR UNAVAILABLE';return}try{if(vrSession){await vrSession.end();return}if(!await navigator.xr.isSessionSupported('immersive-vr')){document.querySelector('#vr').textContent='VR UNAVAILABLE';return}vrSession=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});await renderer.xr.setSession(vrSession);vrSession.addEventListener('end',()=>vrSession=null)}catch(e){document.querySelector('#vr').textContent='VR UNAVAILABLE'}};
 const workout = document.querySelector('#bag-workout');
