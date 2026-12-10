@@ -41,11 +41,12 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
   root.scale.setScalar(unitsPerMeter);
   // Pose the authored skeleton itself: clothing and headwear stay on the same mesh.
   const bones = new Map();
-  gltf.scene.traverse(node => { if (node.isBone) bones.set(node.name, node); });
+  const boneKey = name => name.replace(/[^a-z0-9]/gi,'').toLowerCase();
+  gltf.scene.traverse(node => { if (node.isBone) bones.set(boneKey(node.name), node); });
   const arms = ['L','R'].map(suffix => ({
-    upper: bones.get('UpperArm.'+suffix),
-    fore: bones.get('Forearm.'+suffix),
-    hand: bones.get('Hand.'+suffix),
+    upper: bones.get(boneKey('UpperArm.'+suffix)),
+    fore: bones.get(boneKey('Forearm.'+suffix)),
+    hand: bones.get(boneKey('Hand.'+suffix)),
   }));
   const boxingReady = arms.every(arm => arm.upper && arm.fore && arm.hand);
   const vec = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
@@ -79,6 +80,8 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     aimBone(arm.upper,arm.fore,elbow);
     aimBone(arm.fore,arm.hand,wrist);
   }
+  const posedBones = boxingReady ? arms.flatMap(arm=>[arm.upper,arm.fore]) : [];
+  const animationQuaternions = posedBones.map(bone=>bone.quaternion.clone());
   let trainingBlend = 0;
   let gaitSpeed = 0;
   function poseBoxing(dt, state) {
@@ -150,7 +153,10 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       }
       actions[1].setEffectiveTimeScale(THREE.MathUtils.clamp(gaitSpeed / 5, .40, 1.35));
       actions[2].setEffectiveTimeScale(THREE.MathUtils.clamp(gaitSpeed / 12.5, .65, 1.3));
+      // Restore animation values before mixing so an unchanged animation channel cannot retain our IK override.
+      posedBones.forEach((bone,i)=>bone.quaternion.copy(animationQuaternions[i]));
       mixer.update(dt);
+      posedBones.forEach((bone,i)=>animationQuaternions[i].copy(bone.quaternion));
       poseBoxing(dt,training);
     },
   };
