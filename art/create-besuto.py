@@ -119,9 +119,13 @@ edge = material("Ochre olive binding", (.17,.17,.074), .72)
 web = material("Dark webbing", (.041,.047,.021), .9)
 pants = material("Charcoal cargo twill", (.024,.025,.025), .86)
 seam = material("Cargo topstitch", (.065,.067,.059), .84)
-leather = material("Olive glove leather", (.111,.117,.047), .46)
-boot = material("Olive nubuck", (.119,.124,.051), .63)
-sole = material("Olive rubber tread", (.063,.071,.032), .85)
+leather = (material("Black glove leather", (.018,.019,.022), .42) if RAINWEAR else
+           material("Olive glove leather", (.111,.117,.047), .46))
+boot = (material("Black boot shell", (.020,.022,.025), .58) if RAINWEAR else
+        material("Olive nubuck", (.119,.124,.051), .63))
+sole = (material("Black rubber tread", (.010,.012,.014), .85) if RAINWEAR else
+        material("Olive rubber tread", (.063,.071,.032), .85))
+gear_trim = material("Black gear stitching", (.032,.035,.039), .75) if RAINWEAR else edge
 metal = material("Dark coated hardware", (.092,.10,.076), .36, .42)
 
 bpy.ops.object.armature_add()
@@ -260,8 +264,8 @@ def balaclava():
 def add_rainwear():
     shell = material("Military olive laminated rain shell", (.085,.113,.055), .43)
     binding = material("Rain shell tape and reinforcement", (.042,.059,.031), .68)
-    mask = material("Forest green woven face covering", (.095,.215,.051), .8)
-    mask_edge = material("Forest green bound seams", (.047,.115,.029), .74)
+    mask = material("Black woven face covering", (.014,.016,.019), .8)
+    mask_edge = material("Black mask binding", (.022,.025,.028), .74)
     eye_white = material("Warm ivory eye white", (.83,.78,.67), .47)
     iris = material("Deep brown iris", (.126,.056,.024), .34)
     pupil = material("Eye pupil and eyebrows", (.012,.008,.006), .54)
@@ -397,6 +401,24 @@ if not RAINWEAR:
     volume("Zipper pull",-.113,-.223,1.08,.012,.009,.022,metal,"Chest")
     volume("Back carrier panel",0,.121,.999,.185,.060,.203,web,"Chest",.54)
 
+# Katakana strokes shared by the rear label and the glove badges.
+besuto_strokes = [
+        [(-.091,1.06),(-.063,1.092),(-.010,1.049)],
+        [(-.051,1.106),(-.046,1.098)], [(-.037,1.109),(-.033,1.101)],
+        [(.001,1.091),(.043,1.091),(.026,1.066),(.002,1.048)],
+        [(.026,1.066),(.052,1.047)],
+        [(.071,1.099),(.071,1.043)], [(.071,1.077),(.101,1.064)],
+    ]
+
+def glove_badge(x, hand):
+    volume("Black stitched glove badge",x,-.147,.753,.085,.014,.041,sole,hand,.49)
+    for index,path in enumerate(besuto_strokes):
+        line("Glove ベスト stroke "+str(index),
+             [(x+px*.63,-.163,.753+(pz-1.075)*.75) for px,pz in path],
+             .0028,white,hand)
+    volume("Green dot on glove badge",x+.070,-.162,.776,.004,.003,.004,green,hand)
+
+
 for side,suffix in [(-1,"L"),(1,"R")]:
     arm, fore, hand = ("UpperArm."+suffix,"Forearm."+suffix,"Hand."+suffix)
     thigh, shin, shoe = ("Thigh."+suffix,"Shin."+suffix,"Boot."+suffix)
@@ -412,9 +434,11 @@ for side,suffix in [(-1,"L"),(1,"R")]:
         (1.239,.229*x,0,.048,.084)],olive,fixed(arm),.91)
     volume("Padded leather glove "+suffix,.404*x,-.043,.747,.123,.109,.144,leather,hand,.78)
     volume("Inward thumb "+suffix,.337*x,-.100,.748,.065,.064,.078,leather,hand,.88)
-    volume("Glove wrap "+suffix,.385*x,-.034,.841,.087,.091,.051,web,hand)
+    volume("Glove wrap "+suffix,.385*x,-.034,.841,.087,.091,.051,sole if RAINWEAR else web,hand)
     line("Glove stitch "+suffix,[(.32*x,-.096,.735),(.357*x,-.144,.692),
-         (.416*x,-.150,.676),(.50*x,-.103,.704)],.004,edge,hand)
+         (.416*x,-.150,.676),(.50*x,-.103,.704)],.004,gear_trim,hand)
+    if RAINWEAR:
+        glove_badge(.404*x,hand)
     loft("Weighted cargo leg "+suffix,[
        (.126,.182*x,.014,.089,.092),(.167,.183*x,.013,.116,.102),
        (.229,.178*x,.012,.125,.119),(.275,.176*x,.009,.122,.109),
@@ -440,7 +464,7 @@ for side,suffix in [(-1,"L"),(1,"R")]:
         volume("Tread block "+suffix,.294*x,offset,.019,.030,.030,.017,sole,shoe,.52)
     for z,y in [(.156,-.145),(.182,-.105),(.208,-.090)]:
         line("Boot strap seam "+suffix,[(.108*x,y+.018,z),(.182*x,y,z+.009),
-             (.249*x,y+.013,z)],.008,edge,shoe)
+             (.249*x,y+.013,z)],.008,gear_trim,shoe)
     if not RAINWEAR:
         strap=volume("Shoulder webbing "+suffix,.143*x,-.083,1.222,.044,.105,.089,web,"Chest",.60)
         strap.rotation_euler.y=side*.10
@@ -449,15 +473,8 @@ for side,suffix in [(-1,"L"),(1,"R")]:
             volume("Side adjustment strap "+suffix,.19*x,-.102,z,.045,.082,.028,web,"Chest",.61)
             volume("Side buckle "+suffix,.214*x,-.162,z,.037,.028,.029,metal,"Chest",.52)
 
-# Exact lettering is generated as geometry from the supplied ベスト artwork.
 if not RAINWEAR:
-    for i, path in enumerate([
-        [(-.091,1.06),(-.063,1.092),(-.010,1.049)],
-        [(-.051,1.106),(-.046,1.098)], [(-.037,1.109),(-.033,1.101)],
-        [(.001,1.091),(.043,1.091),(.026,1.066),(.002,1.048)],
-        [(.026,1.066),(.052,1.047)],
-        [(.071,1.099),(.071,1.043)], [(.071,1.077),(.101,1.064)],
-    ]):
+    for i,path in enumerate(besuto_strokes):
         line("Back ベスト stroke "+str(i), [(-x,.184,z) for x,z in path], .0034,white,"Chest")
     volume("Original green mark",-.106,.184,1.106,.007,.005,.007,green,"Chest")
 
