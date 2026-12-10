@@ -14,7 +14,7 @@ export class Boxing {
     const punch = PUNCHES[name];
     if (!punch) return;
     if (this.strike) {
-      if (this.strike.time >= Math.min(.065, this.strike.peak) && !this.queued) this.queued = name;
+      if (!this.queued) this.queued = name;
       return;
     }
     this.strike = { ...punch, time: 0, checked: false,
@@ -27,7 +27,7 @@ export class Boxing {
 
   advance(dt) {
     if (!this.strike) return;
-    this.strike.time += dt;
+    this.strike.time += Math.max(0, Math.min(.1, dt));
     if (this.strike.time < this.strike.duration) return;
     const next = this.queued;
     this.reset();
