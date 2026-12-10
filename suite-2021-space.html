@@ -37,7 +37,7 @@
  <label>Outfit <select id="besutoHeadwear">
   <option value="standard">Brown face</option>
   <option value="balaclava">Army-green balaclava</option>
-  <option value="rainwear">Military rain gear</option>
+  <option value="rainwear" selected>Military rain gear</option>
  </select></label>
  <label>Local Besuto GLB <input type="file" accept=".glb"></label>
  <output aria-live="polite">Phase 001 rig is active. Load an authored GLB to review it.</output>
@@ -73,7 +73,7 @@ import { ThirdPersonCamera } from './shared/third-person-camera.mjs';
 import { Boxing, gloveContact } from './suite-2021-boxing.mjs';
 import { createCharacter } from './suite-2021-character.mjs';
 import { createSuite2021Property } from './suite-2021-property.mjs';
-import { BESUTO_OUTFITS, besutoTravelState, hq1FromBesuto } from './shared/besuto-travel.mjs';
+import { BESUTO_OUTFITS, DEFAULT_BESUTO_OUTFIT, besutoTravelState, hq1FromBesuto } from './shared/besuto-travel.mjs';
 import { addTrainingPresentation } from './suite-2021-presentation.mjs';
 
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.09,400);
@@ -91,7 +91,7 @@ const {scene,cameraObstacles,walkableFloor,deckY}=createSuite2021Property(THREE,
 });
 const grid=new THREE.GridHelper(100,100,0x8cff32,0x52615a);grid.position.y=.012;grid.scale.set(1,1,.575);grid.visible=false;scene.add(grid);
 let mode='explore',nearBag=false;
-let artTest, authored, travelling=false, travelReady=false;
+let artTest, authored, activeHeadwear, travelling=false, travelReady=false;
 const travelState=besutoTravelState(location.search);
 const routeParams=new URLSearchParams(location.search);
 const arrivedFromHQ1=routeParams.get('from')==='hq1'&&routeParams.get('venue')==='hq1-nnb-gym';
@@ -195,7 +195,7 @@ function interact(){
  if(nearExit()&&!travelling){
   travelling=true;velocity.set(0,0,0);touch.clear();
   document.querySelector('#travelFade').hidden=false;
-  const outfit=artTest?.headwear??travelState.headwear;
+  const outfit=artTest?.headwear??activeHeadwear??travelState.headwear;
   const destination=hq1FromBesuto(location,{...travelState,headwear:outfit});
   setTimeout(()=>location.assign(destination),matchMedia('(prefers-reduced-motion: reduce)').matches?0:150);
   return;
@@ -388,7 +388,7 @@ function render(dt){
  if(authored){
   authored.root.position.copy(player.position);
   authored.root.rotation.y=player.rotation.y;
-  authored.root.visible=player.visible&&mode==='explore';
+  authored.root.visible=player.visible&&(mode==='explore'||mode==='plan'||(mode==='paused'&&resumeMode==='explore'));
   if(authored.root.visible)player.visible=false;
  }
  const reviewCamera=artTest?.present(camera,mode==='explore',dt);
@@ -443,7 +443,7 @@ const testMode=previewFlags.get('test')==='1';
 const manual=testMode&&previewFlags.get('manual')==='1';
 if(testMode){
  window.suiteReview={
-  state:()=>({mode,support,nearBag,authored:!!authored,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
    speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
    camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
   step(frames=1){
