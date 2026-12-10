@@ -107,9 +107,8 @@ def line(name, points, radius, finish, bone):
 
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete(use_global=False)
-white = material("Porcelain matte shell", (.88,.87,.82), .32)
-sleeve_white = material("Cream arm fabric", (.76,.74,.65), .81)
-gasket = material("Visor elastomer gasket", (.015,.02,.012), .43)
+white = material("Off-white branding", (.88,.87,.82), .58)
+brown = material("Warm brown face and arms", (.29,.125,.069), .64)
 green = material("Acid green visor", (.30,.76,.008), .25, .05, .19)
 olive = material("Olive jersey", (.105,.115,.049), .89)
 vest = material("Olive woven carrier", (.081,.09,.034), .84)
@@ -140,7 +139,6 @@ def bone(name, start, end, parent=None):
 bone("Hips", (0,0,.72), (0,0,.91))
 bone("Chest", (0,0,.91), (0,0,1.29), "Hips")
 bone("Head", (0,0,1.29), (0,0,1.68), "Chest")
-bone("Sling", (.135,.158,1.18), (.16,.185,.96), "Chest")
 for side, suffix in [(-1,"L"),(1,"R")]:
     bone("UpperArm."+suffix, (side*.253,0,1.212),(side*.335,-.015,1.031),"Chest")
     bone("Forearm."+suffix, (side*.335,-.015,1.031),(side*.383,-.035,.838),"UpperArm."+suffix)
@@ -152,25 +150,6 @@ bpy.ops.object.mode_set(mode="OBJECT")
 
 # The render's head is about one third of overall height, with the visor below center.
 mask_center, mask_rx, mask_ry, mask_rz = 1.563, .293, .257, .302
-def visor_surface(name, width, height, finish, offset):
-    vertices = [(0, -mask_ry*sqrt(1-((1.507-mask_center)/mask_rz)**2)-offset, 1.507)]
-    for ring in range(1, 9):
-        k = ring / 8
-        for i in range(64):
-            angle=2*pi*i/64
-            x=k*width*copysign(abs(cos(angle))**.28, cos(angle))
-            z=1.507+k*height*copysign(abs(sin(angle))**.40, sin(angle))+.031*(x/.215)**2
-            y=-mask_ry*sqrt(max(.03,1-(x/mask_rx)**2-((z-mask_center)/mask_rz)**2))-offset
-            vertices.append((x,y,z))
-    faces=[(0,1+i,1+(i+1)%64) for i in range(64)]
-    for r in range(7):
-        for i in range(64):
-            j=(i+1)%64
-            a=1+r*64
-            faces.append((a+i,a+64+i,a+64+j,a+j))
-    mesh(name,vertices,faces,finish,fixed("Head"))
-
-
 def balaclava():
     shell = material("Army olive laminated ripstop", (.117,.132,.060), .55)
     binding = material("Olive seam tape and slot binding", (.064,.077,.031), .64)
@@ -283,9 +262,7 @@ else:
         t = -pi/2+pi*i/28
         r = max(.009, cos(t))
         rings.append((mask_center+mask_rz*sin(t),0,0,mask_rx*r,mask_ry*r))
-    loft("Smooth concealed white shell", rings, white, fixed("Head"), steps=56)
-    visor_surface("Curved dark visor gasket", .228, .079, gasket, .009)
-    visor_surface("Inset green lens", .205, .054, green, .013)
+    loft("Smooth brown face", rings, brown, fixed("Head"), steps=56)
 volume("Rib collar",0,0,1.283,.108,.10,.056,web,"Chest")
 loft("Olive jersey torso", [
     (.74,0,0,.166,.105),(.79,0,0,.199,.137),(.86,0,0,.214,.145),
@@ -301,9 +278,6 @@ line("Front pocket bound seams",[(-.131,-.202,.886),(-.149,-.202,.909),
 line("Front waterproof zip",[(-.113,-.217,.897),(-.113,-.217,1.107)],.007,web,"Chest")
 volume("Zipper pull",-.113,-.223,1.08,.012,.009,.022,metal,"Chest")
 volume("Back carrier panel",0,.121,.999,.185,.060,.203,web,"Chest",.54)
-volume("Removable utility sling",.13,.182,1.014,.137,.074,.121,vest,"Sling",.48)
-line("Sling zipper",[(-.004,.24,1.077),(.13,.253,1.084),(.259,.241,1.078)],.005,edge,"Sling")
-volume("Sling zipper pull",.221,.248,1.077,.009,.008,.018,metal,"Sling")
 
 for side,suffix in [(-1,"L"),(1,"R")]:
     arm, fore, hand = ("UpperArm."+suffix,"Forearm."+suffix,"Hand."+suffix)
@@ -313,7 +287,7 @@ for side,suffix in [(-1,"L"),(1,"R")]:
         (.802,.388*x,-.032,.061,.06),(.85,.38*x,-.031,.071,.066),
         (.927,.358*x,-.024,.083,.070),(1.018,.334*x,-.016,.08,.072),
         (1.103,.301*x,-.004,.081,.075),(1.152,.28*x,0,.088,.082)],
-        sleeve_white,joint_blend(arm,fore,1.025,.145))
+        brown,joint_blend(arm,fore,1.025,.145))
     loft("Olive short sleeve "+suffix,[
         (1.052,.315*x,-.007,.088,.081),(1.067,.308*x,-.006,.106,.093),
         (1.142,.282*x,0,.114,.111),(1.211,.255*x,0,.088,.104),
@@ -383,7 +357,6 @@ for name, length, stride in [("Idle",60,0),("Walk",32,.41),("Run",22,.68)]:
             rig.pose.bones[name].rotation_euler=(x,y,z)
         pose("Chest", .085 if name=="Run" else .028,.041*swing*bool(stride),.028*swing)
         pose("Head", -.025+.021*cos(phase), .04*sin(phase), -.020*swing)
-        pose("Sling", .055*cos(2*phase-.60)*bool(stride),.045*swing,-.105*sin(phase-.55)*bool(stride))
         rig.pose.bones["Hips"].location.y=(.008*cos(phase) if not stride else .018*(abs(swing)-.65))
         for side,suffix in [(-1,"L"),(1,"R")]:
             wave=side*swing
