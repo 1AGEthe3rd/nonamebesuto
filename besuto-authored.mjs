@@ -1,5 +1,6 @@
 // The authored model is an optional visual layer over the existing gameplay actor.
-export async function loadAuthoredBesuto(THREE, file) {
+export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .3048, loaderUrl =
+    'https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/loaders/GLTFLoader.js' } = {}) {
   const bytes = await file.arrayBuffer();
   const header = new DataView(bytes);
   if (header.byteLength < 20 || header.getUint32(0, true) !== 0x46546c67 ||
@@ -11,8 +12,7 @@ export async function loadAuthoredBesuto(THREE, file) {
   if ([...(manifest.buffers ?? []), ...(manifest.images ?? [])].some(item => item.uri && !item.uri.startsWith('data:'))) {
     throw new Error('Embed geometry and textures in the GLB for local review.');
   }
-  const { GLTFLoader } = await import(
-    'https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/loaders/GLTFLoader.js');
+  const { GLTFLoader } = await import(loaderUrl);
   const gltf = await new GLTFLoader().parseAsync(bytes, '');
   const meshes = [];
   gltf.scene.traverse(node => {
@@ -38,7 +38,7 @@ export async function loadAuthoredBesuto(THREE, file) {
 
   const root = new THREE.Group();
   root.add(gltf.scene);
-  root.scale.setScalar(1 / .3048);
+  root.scale.setScalar(unitsPerMeter);
   const mixer = new THREE.AnimationMixer(gltf.scene);
   const actions = clips.map(clip => mixer.clipAction(clip));
   const weights = [1, 0, 0];

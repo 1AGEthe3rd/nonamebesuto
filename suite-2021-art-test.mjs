@@ -117,6 +117,7 @@ export function createArtTest(THREE, scene, renderer, actor) {
   hud.querySelector('#returnToPlay').onclick = exitInspection;
   return {
     stage,
+    get headwear() { return headwear.value; },
     exitInspection,
     get inspecting() { return angle !== null; },
     step(dt, speed) { model?.animate(dt, speed); },
