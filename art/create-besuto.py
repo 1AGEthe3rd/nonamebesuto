@@ -410,13 +410,15 @@ besuto_strokes = [
         [(.071,1.099),(.071,1.043)], [(.071,1.077),(.101,1.064)],
     ]
 
-def glove_badge(x, hand):
-    volume("Black stitched glove badge",x,-.147,.753,.085,.014,.041,sole,hand,.49)
+def glove_badge(side, hand):
+    # Attach the wordmark to the outer knuckle panel, with readable lettering on each hand.
+    x, y, z = side*.514, -.043, .750
+    volume("Outer glove badge",x,y,z,.021,.082,.041,sole,hand,.49)
     for index,path in enumerate(besuto_strokes):
         line("Glove ベスト stroke "+str(index),
-             [(x+px*.63,-.163,.753+(pz-1.075)*.75) for px,pz in path],
+             [(side*.536,y+side*px*.63,z+(pz-1.075)*.75) for px,pz in path],
              .0028,white,hand)
-    volume("Green dot on glove badge",x+.070,-.162,.776,.004,.003,.004,green,hand)
+    volume("Green dot on glove badge",side*.536,y+side*.070,z+.023,.003,.004,.004,green,hand)
 
 
 for side,suffix in [(-1,"L"),(1,"R")]:
@@ -438,7 +440,7 @@ for side,suffix in [(-1,"L"),(1,"R")]:
     line("Glove stitch "+suffix,[(.32*x,-.096,.735),(.357*x,-.144,.692),
          (.416*x,-.150,.676),(.50*x,-.103,.704)],.004,gear_trim,hand)
     if RAINWEAR:
-        glove_badge(.404*x,hand)
+        glove_badge(side,hand)
     loft("Weighted cargo leg "+suffix,[
        (.126,.182*x,.014,.089,.092),(.167,.183*x,.013,.116,.102),
        (.229,.178*x,.012,.125,.119),(.275,.176*x,.009,.122,.109),
