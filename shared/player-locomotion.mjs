@@ -1,9 +1,15 @@
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
-export function movementSpeed(strength, { sprint, walk, stairs, boxing, guard }) {
+export function movementSpeed(strength, { sprint, walk, stairs, boxing, guard, analogRun }) {
   strength = clamp(strength, 0, 1);
   if (boxing) return strength * (guard ? 2.45 : 4.55);
   if (stairs || walk) return strength * (stairs ? 4.7 : 5);
+  if (analogRun) {
+    // Inner range walks; the outer range blends continuously into running.
+    const walkSpeed = 5.0 * Math.min(1, strength / .62);
+    const t = clamp((strength - .62) / .38, 0, 1);
+    return walkSpeed + 9.8 * t * t * (3 - 2 * t);
+  }
   const jog = 8.6 * strength ** 1.35;
   const runBlend = clamp((strength - .72) / .28, 0, 1);
   return jog + (sprint ? 6.2 * runBlend * runBlend : 0);
