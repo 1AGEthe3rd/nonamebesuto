@@ -56,11 +56,24 @@ export function createArtTest(THREE, scene, renderer, actor) {
     if (file) void importModel(() => file);
     fileInput.value = '';
   });
-  void importModel(async () => {
-    const response = await fetch(new URL('./assets/besuto/besuto.glb', import.meta.url));
-    if (!response.ok) throw new Error('The bundled Besuto GLB could not be loaded.');
-    return response.blob();
-  }, 'Authored Besuto is active for exploration. Boxing uses the existing training rig.');
+  const headwear = hud.querySelector('#besutoHeadwear');
+  const outfits = {
+    standard: ['besuto.glb', 'Authored Besuto is active for exploration.'],
+    balaclava: ['besuto-balaclava.glb', 'Army-green balaclava is active for exploration.'],
+  };
+  function selectHeadwear() {
+    const [asset, label] = outfits[headwear.value];
+    void importModel(async () => {
+      const response = await fetch(new URL(`./assets/besuto/${asset}`, import.meta.url));
+      if (!response.ok) throw new Error('The bundled Besuto GLB could not be loaded.');
+      return response.blob();
+    }, `${label} Boxing uses the existing training rig.`);
+  }
+  if (new URLSearchParams(location.search).get('headwear') === 'balaclava') {
+    headwear.value = 'balaclava';
+  }
+  headwear.addEventListener('change', selectHeadwear);
+  selectHeadwear();
   for (const button of views) button.addEventListener('click', () => {
     angle = Number(button.dataset.angle);
     for (const view of views) view.setAttribute('aria-pressed', String(view === button));

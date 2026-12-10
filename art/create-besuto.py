@@ -2,9 +2,11 @@
 from pathlib import Path
 from math import cos, sin, pi, sqrt, copysign
 import bpy
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "assets/besuto/besuto.glb"
+BALACLAVA = "--balaclava" in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else False
+OUTPUT = ROOT / "assets/besuto" / ("besuto-balaclava.glb" if BALACLAVA else "besuto.glb")
 
 
 def material(name, rgb, roughness, metal=0, emissive=0):
@@ -150,14 +152,6 @@ bpy.ops.object.mode_set(mode="OBJECT")
 
 # The render's head is about one third of overall height, with the visor below center.
 mask_center, mask_rx, mask_ry, mask_rz = 1.563, .293, .257, .302
-rings = []
-for i in range(29):
-    t = -pi/2+pi*i/28
-    r = max(.009, cos(t))
-    rings.append((mask_center+mask_rz*sin(t),0,0,mask_rx*r,mask_ry*r))
-loft("Smooth concealed white shell", rings, white, fixed("Head"), steps=56)
-
-
 def visor_surface(name, width, height, finish, offset):
     vertices = [(0, -mask_ry*sqrt(1-((1.507-mask_center)/mask_rz)**2)-offset, 1.507)]
     for ring in range(1, 9):
@@ -177,8 +171,121 @@ def visor_surface(name, width, height, finish, offset):
     mesh(name,vertices,faces,finish,fixed("Head"))
 
 
-visor_surface("Curved dark visor gasket", .228, .079, gasket, .009)
-visor_surface("Inset green lens", .205, .054, green, .013)
+def balaclava():
+    shell = material("Army olive laminated ripstop", (.117,.132,.060), .55)
+    binding = material("Olive seam tape and slot binding", (.064,.077,.031), .64)
+    lining = material("Opaque black slot liner", (.010,.013,.008), .86)
+    cord = material("Olive braided drawcord", (.044,.055,.024), .8)
+    # Embed a tiled tangent-space weave in the GLB so the laminate responds to light.
+    size = 64
+    image = bpy.data.images.new("Ripstop nylon weave normal", width=size, height=size, alpha=True)
+    image.colorspace_settings.name = "Non-Color"
+    pixels = []
+    for y in range(size):
+        for x in range(size):
+            nx = .085*cos(x*pi/2) + .032*cos(x*pi/8)
+            ny = .085*cos(y*pi/2) + .032*cos(y*pi/8)
+            pixels.extend(((nx+1)/2,(ny+1)/2,(sqrt(1-nx*nx-ny*ny)+1)/2,1))
+    image.pixels.foreach_set(pixels)
+    image.pack()
+    nodes = shell.node_tree.nodes
+    links = shell.node_tree.links
+    weave = nodes.new("ShaderNodeTexImage")
+    weave.image = image
+    normal = nodes.new("ShaderNodeNormalMap")
+    normal.inputs["Strength"].default_value = .62
+    links.new(weave.outputs["Color"], normal.inputs["Color"])
+    links.new(normal.outputs["Normal"], nodes.get("Principled BSDF").inputs["Normal"])
+
+    profile = [
+        (1.225,.207,.151),(1.238,.227,.165),(1.255,.231,.180),
+        (1.270,.205,.171),(1.285,.215,.184),(1.304,.203,.174),
+        (1.328,.191,.178),(1.353,.215,.193),(1.379,.235,.207),
+        (1.415,.259,.230),(1.466,.281,.251),(1.518,.297,.258),
+        (1.571,.301,.262),(1.622,.294,.257),(1.679,.278,.243),
+        (1.735,.254,.227),(1.775,.226,.202),(1.813,.183,.158),
+        (1.842,.130,.112),(1.86,.073,.063),(1.868,.006,.006),
+    ]
+
+    def front_depth(x, z):
+        for (low,a,b),(high,u,v) in zip(profile,profile[1:]):
+            if low <= z <= high:
+                t = (z-low)/(high-low)
+                radius = a+(u-a)*t
+                return -(b+(v-b)*t)*sqrt(max(.02,1-(x/radius)**2))
+        return 0
+
+    steps = 72
+    vertices = []
+    for row,(z,rx,ry) in enumerate(profile):
+        for i in range(steps):
+            theta = 2*pi*i/steps
+            cuff = max(0, min(1,(1.45-z)/.20))
+            fold = cuff*(.008*cos(5*theta+row*.5)+.004*sin(9*theta-row*.85))
+            vertices.append(((rx+fold)*cos(theta),(ry+fold)*sin(theta),
+                             z+cuff*.008*sin(theta+row*.65)))
+    faces = []
+    for row in range(len(profile)-1):
+        for i in range(steps):
+            j=(i+1)%steps
+            faces.append((row*steps+i,row*steps+j,(row+1)*steps+j,(row+1)*steps+i))
+    faces.append(tuple(range(len(vertices)-steps,len(vertices))))
+    hood = mesh("Seam-taped ripstop balaclava", vertices, faces, shell,
+                joint_blend("Head","Chest",1.30,.16))
+    uv = hood.data.uv_layers.new(name="Ripstop UV")
+    for poly in hood.data.polygons:
+        for index in poly.loop_indices:
+            vertex = hood.data.loops[index].vertex_index
+            row,i = divmod(vertex,steps)
+            u = 1 if i == 0 and poly.index < len(faces)-1 and poly.index%steps == steps-1 else i/steps
+            uv.data[index].uv = (u*18, (profile[row][0]-profile[0][0])*13)
+
+    def slot(name, half_length, radius, offset, finish):
+        center = 1.515
+        outline = []
+        for side in [1,-1]:
+            for i in range(25):
+                theta=-pi/2+pi*i/24+(pi if side<0 else 0)
+                outline.append((side*(half_length-radius)+radius*cos(theta), center+radius*sin(theta)))
+            for i in range(1,17):
+                x = side*(half_length-radius)*(1-2*i/17)
+                outline.append((x,center+side*radius))
+        points = [(0, front_depth(0,center)-offset, center)]
+        for ring in range(1,9):
+            for x,z in outline:
+                x *= ring/8
+                z = center+(z-center)*ring/8
+                points.append((x,front_depth(x,z)-offset,z))
+        n=len(outline)
+        quads=[(0,1+i,1+(i+1)%n) for i in range(n)]
+        for row in range(7):
+            start=1+row*n
+            for i in range(n):
+                j=(i+1)%n
+                quads.append((start+i,start+n+i,start+n+j,start+j))
+        mesh(name, points, quads, finish, fixed("Head"))
+
+    slot("Bound single eye slot",.229,.061,.014,binding)
+    slot("Opaque single eye slot",.214,.048,.018,lining)
+    line("Crown taped seam", [(0, ry+.004,z) for z,rx,ry in profile[5:]],.005,binding,"Head")
+    for side in [-1,1]:
+        line("Weather shell cut seam",[(side*rx*.896,-ry*.466,z) for z,rx,ry in profile[5:]],.0038,binding,"Head")
+        line("Gathered drawcord",[(side*.20,-.104,1.285),(side*.145,-.167,1.262),
+             (side*.072,-.188,1.248),(0,-.191,1.22)],.0045,cord,"Chest")
+    volume("Drawcord lock",0,-.193,1.223,.016,.013,.023,binding,"Chest",.7)
+
+
+if BALACLAVA:
+    balaclava()
+else:
+    rings = []
+    for i in range(29):
+        t = -pi/2+pi*i/28
+        r = max(.009, cos(t))
+        rings.append((mask_center+mask_rz*sin(t),0,0,mask_rx*r,mask_ry*r))
+    loft("Smooth concealed white shell", rings, white, fixed("Head"), steps=56)
+    visor_surface("Curved dark visor gasket", .228, .079, gasket, .009)
+    visor_surface("Inset green lens", .205, .054, green, .013)
 volume("Rib collar",0,0,1.283,.108,.10,.056,web,"Chest")
 loft("Olive jersey torso", [
     (.74,0,0,.166,.105),(.79,0,0,.199,.137),(.86,0,0,.214,.145),
