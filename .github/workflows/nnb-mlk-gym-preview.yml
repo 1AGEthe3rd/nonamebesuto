@@ -161,9 +161,15 @@ jobs:
                   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
                   await cdp.detach();
                 }else{
-                  await page.keyboard.down('d');await page.waitForTimeout(450);await page.keyboard.up('d');
+                  await page.bringToFront();
+                  await page.locator('body > canvas').focus();
+                  await page.keyboard.down('d');
+                  try {
+                    await page.waitForFunction(before=>Math.hypot(suiteReview.state().position[0]-before[0],suiteReview.state().position[2]-before[2])>.15,initial,{timeout:5000});
+                  } finally {await page.keyboard.up('d');}
                 }
                 const moved=await page.evaluate(before=>Math.hypot(suiteReview.state().position[0]-before[0],suiteReview.state().position[2]-before[2]),initial);
+                console.log('movement-after-training',name,{initial,moved,state:await page.evaluate(()=>suiteReview.state())});
                 if(moved<.15)throw new Error('Movement did not recover after training');
                 await page.goto('http://127.0.0.1:4173/suite-2021-space.html?artTest=1',{waitUntil:'domcontentloaded',timeout:30000});
                 await page.waitForFunction(()=>document.querySelector('#artTest output').textContent.includes('Military rain gear is active'));
