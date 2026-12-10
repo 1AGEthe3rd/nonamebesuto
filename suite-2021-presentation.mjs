@@ -24,16 +24,14 @@ export function addTrainingPresentation(THREE, scene, bag) {
   ctx.fillRect(18, 18, 732, 2);
   ctx.fillRect(18, 172, 732, 2);
   ctx.fillStyle = '#d9e4d7';
-  ctx.font = '700 67px system-ui';
+  ctx.font = '700 67px system-ui, "Hiragino Sans", "Noto Sans CJK JP", sans-serif';
+  ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('NO NAME BESUTO', 154, 96, 590);
+  ctx.fillText('NO NAME ベスト', 384, 96, 696);
   const lettering = new THREE.CanvasTexture(signCanvas);
   lettering.colorSpace = THREE.SRGBColorSpace;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(12, 3), new THREE.MeshBasicMaterial({map:lettering}));
   sign.position.set(5.8, 7, -28.39);
-  const mark = new THREE.Mesh(new THREE.PlaneGeometry(1.86, 1.86), ink);
-  mark.position.set(-4.8, 0, .018);
-  sign.add(mark);
   scene.add(sign);
 
   const floorInk = new THREE.MeshBasicMaterial({
