@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { besutoFromHQ1, besutoTravelState, hq1FromBesuto } from '../shared/besuto-travel.mjs';
+import { BESUTO_OUTFITS, DEFAULT_BESUTO_OUTFIT, besutoFromHQ1, besutoTravelState, hq1FromBesuto } from '../shared/besuto-travel.mjs';
 
 test('HQ1 round trip keeps the selected outfit and sensitivity on approved routes', () => {
   const exterior = new URL(hq1FromBesuto(new URL('https://nonamebesuto.com/suite-2021-space.html'),
@@ -15,6 +15,16 @@ test('arbitrary outfit values cannot select other assets or turn production into
   const base = new URL('https://nonamebesuto.com/?travelReview=1');
   const url = new URL(hq1FromBesuto(base,{headwear:'../../bad',lookSensitivity:100}));
   assert.equal(url.origin,'https://1age.space');
-  assert.equal(url.searchParams.get('headwear'),'standard');
+  assert.equal(url.searchParams.get('headwear'),'rainwear');
   assert.equal(url.searchParams.get('lookSensitivity'),'2');
+});
+
+test('fresh starts use the approved hooded rainwear and carry it through both routes', () => {
+  assert.equal(DEFAULT_BESUTO_OUTFIT, 'rainwear');
+  assert.equal(BESUTO_OUTFITS[DEFAULT_BESUTO_OUTFIT], 'besuto-rainwear.glb');
+  assert.deepEqual(besutoTravelState(''), {headwear:'rainwear',lookSensitivity:1});
+  const exterior = new URL(hq1FromBesuto(new URL('https://nonamebesuto.com/suite-2021-space.html'), besutoTravelState('')));
+  assert.equal(exterior.searchParams.get('headwear'),'rainwear');
+  assert.equal(new URL(besutoFromHQ1(exterior, besutoTravelState(exterior.search))).searchParams.get('headwear'),'rainwear');
+  for (const outfit of Object.keys(BESUTO_OUTFITS)) assert.equal(besutoTravelState('?headwear='+outfit).headwear,outfit);
 });
