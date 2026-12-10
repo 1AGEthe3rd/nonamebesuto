@@ -16,10 +16,10 @@ test('boxing buffers one follow-up during recovery and mirrors the lead hand', (
   boxing.punch('jab');
   assert.equal(boxing.strike.side, 1);
   boxing.punch('cross');
-  assert.equal(boxing.queued, null);
-  boxing.advance(.15);
-  boxing.punch('cross');
-  boxing.advance(.2);
+  assert.equal(boxing.queued, 'cross');
+  boxing.advance(.1);
+  boxing.advance(.1);
+  boxing.advance(.1);
   assert.equal(boxing.strike.side, 0);
   assert.equal(boxing.strike.time, 0);
   boxing.reset();

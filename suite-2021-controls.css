@@ -28,11 +28,9 @@ body.touch-active #training, body.touch-active #context { display: none; }
   outline: 1px solid #ffffff42; pointer-events: none; }
 [data-stick="move"] { left: var(--left); }
 [data-stick="look"], [data-stick="strike"] { right: var(--right); }
-#touchControls [data-stick="strike"] { border-style: dashed; border-color: #f0ddbbe0; }
-#touchControls [data-stick="strike"] span { background: #e5c698bc; }
 #touchControls .touch-action { min-width: 44px; min-height: 44px; font-size: 12px; opacity: .86; }
-#touchRun, #touchGuard { left: var(--left); bottom: calc(var(--bottom) + var(--stick) + 12px); }
-#touchInteract, #touchSlip { right: var(--right); bottom: calc(var(--bottom) + var(--stick) + 12px); }
+#touchGuard { left: var(--left); bottom: calc(var(--bottom) + var(--stick) + 12px); }
+#touchInteract { right: var(--right); bottom: calc(var(--bottom) + var(--stick) + 12px); }
 #touchPause { right: var(--right); top: var(--top); }
 #touchExit { left: var(--left); top: var(--top); }
 #strikeHint { position: absolute; right: calc(var(--right) + var(--stick) + 8px);
@@ -43,3 +41,17 @@ body.touch-active #training, body.touch-active #context { display: none; }
 }
 .pause-glyph { display: block; width: 10px; height: 11px; margin: auto;
   border: solid currentColor; border-width: 0 2px; }
+
+/* Dedicated punches replace flick gestures. Movement remains a separate analog stick. */
+#fightButtons { position:absolute; right:var(--right); bottom:var(--bottom);
+  display:grid; grid-template-columns:repeat(2,minmax(54px,1fr)); gap:7px;
+  width:clamp(128px,36vw,188px); pointer-events:none; }
+#fightButtons button { position:static; min-height:49px; padding:7px 5px;
+  font-size:12px; background:#263322e8; border-color:#9bbd7690; }
+#fightButtons button[data-active] { background:#6a943a; color:#fff; }
+#touchSlip { right:var(--right); bottom:calc(var(--bottom) + 112px); }
+@media (orientation:landscape) and (max-height:500px) {
+  #fightButtons { width:156px; gap:5px; }
+  #fightButtons button { min-height:40px; }
+  #touchSlip { bottom:calc(var(--bottom) + 93px); }
+}

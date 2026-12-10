@@ -1,4 +1,5 @@
 import { loadAuthoredBesuto } from './besuto-authored.mjs';
+import { besutoTravelState } from './shared/besuto-travel.mjs';
 
 export function createArtTest(THREE, scene, renderer, actor) {
   const hud = document.querySelector('#artTest');
@@ -102,8 +103,7 @@ export function createArtTest(THREE, scene, renderer, actor) {
       return response.blob();
     }, `${label} Boxing uses the existing training rig.`);
   }
-  const requested = new URLSearchParams(location.search).get('headwear');
-  if (Object.hasOwn(outfits, requested)) headwear.value = requested;
+  headwear.value = besutoTravelState(location.search).headwear;
   headwear.addEventListener('change', selectHeadwear);
   selectHeadwear();
   for (const button of views) button.addEventListener('click', () => {
@@ -117,6 +117,7 @@ export function createArtTest(THREE, scene, renderer, actor) {
   hud.querySelector('#returnToPlay').onclick = exitInspection;
   return {
     stage,
+    get model() { return model; },
     get headwear() { return headwear.value; },
     exitInspection,
     get inspecting() { return angle !== null; },

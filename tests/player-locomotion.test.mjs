@@ -28,3 +28,15 @@ test('directional attack maps forward, diagonal, lateral and down to unique atta
   assert.equal(directionPunch(-1, 0), 'hook');
   assert.equal(directionPunch(0, 1), 'uppercut');
 });
+
+
+test('one analog joystick covers walking and running without a sprint button', () => {
+  const speed = amount => movementSpeed(amount, {analogRun:true});
+  assert.equal(speed(0),0);
+  assert.ok(speed(.35)<speed(.62));
+  assert.equal(speed(.62),5);
+  assert.ok(speed(.8)>speed(.62));
+  assert.ok(speed(1)>14);
+  assert.ok(movementSpeed(1,{analogRun:true,boxing:true})<5);
+  assert.ok(movementSpeed(1,{analogRun:true,stairs:true})<5);
+});

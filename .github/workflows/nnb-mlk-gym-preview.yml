@@ -114,18 +114,73 @@ jobs:
           (async()=>{
             const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             let failed=false;
-            for(const [name,width,height,mobile] of [['desktop',1366,768,false],['iphone',390,844,true]]){
+            for(const [name,width,height,mobile] of [['desktop',1366,768,false],['iphone',390,844,true],['iphone-landscape',844,390,true]]){
               const context=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
               const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
               try{
                 await page.goto('http://127.0.0.1:4173/suite-2021-space.html?tools=1&test=1',{waitUntil:'domcontentloaded',timeout:30000});
                 await page.waitForFunction(()=>window.suiteReview?.state().authored);
+                const outfit=await page.evaluate(()=>suiteReview.state().headwear);
+                if(outfit!=='rainwear')throw new Error('Default outfit must be hooded rainwear: '+outfit);
+                await page.waitForFunction(()=>suiteReview.state().authoredVisible);
+                await page.screenshot({path:'review/nnb-rainwear-gameplay-'+name+'.png',timeout:15000});
+                await page.keyboard.press('Escape');
+                await page.waitForFunction(()=>suiteReview.state().mode==='paused'&&suiteReview.state().authoredVisible);
+                await page.keyboard.press('Escape');
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore'&&suiteReview.state().authoredVisible);
                 await page.locator('#planBtn').click();
                 await page.waitForFunction(()=>suiteReview.state().mode==='plan');
                 await page.locator('#planBtn').click();
                 await page.waitForFunction(()=>suiteReview.state().mode==='explore');
                 await page.screenshot({path:'review/nnb-suite-shell-'+name+'.png',timeout:15000});
-                console.log('suite-shell',name,{errors});
+                if(!await page.evaluate(()=>suiteReview.state().boxingReady))throw new Error('Authored skeleton lacks mapped boxing arms');
+                if(await page.locator('#touchRun').count())throw new Error('Run button must be removed');
+                await page.evaluate(()=>suiteReview.place(0,7));
+                await page.waitForFunction(()=>suiteReview.state().nearBag);
+                if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
+                await page.waitForFunction(()=>suiteReview.state().mode==='boxing'&&suiteReview.state().authoredVisible);
+                const contactsBefore=await page.evaluate(()=>suiteReview.state().contactCount);
+                for(const [nameOfPunch,key] of [['jab','j'],['cross','k'],['hook','u'],['uppercut','i']]){
+                  if(mobile)await page.locator('#fightButtons [data-touch-punch="'+nameOfPunch+'"]').tap();
+                  else await page.keyboard.press(key);
+                  await page.waitForFunction(()=>suiteReview.state().strike!==null);
+                  await page.waitForFunction(()=>suiteReview.state().strike===null);
+                }
+                if(await page.evaluate(()=>suiteReview.state().contactCount)<=contactsBefore)throw new Error('No bag contact from authored gloves');
+                await page.screenshot({path:'review/nnb-boxing-same-outfit-'+name+'.png',timeout:15000});
+                if(mobile)await page.locator('#touchExit').tap();else await page.keyboard.press('e');
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore'&&suiteReview.state().authoredVisible);
+                const initial=await page.evaluate(()=>suiteReview.state().position);
+                if(mobile){
+                  const stick=await page.locator('[data-stick="move"]').boundingBox();
+                  const cdp=await context.newCDPSession(page);
+                  const x=stick.x+stick.width/2,y=stick.y+stick.height/2;
+                  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+                  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+stick.width*.36,y,id:1}]});
+                  await page.waitForTimeout(350);
+                  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+                  await cdp.detach();
+                }else{
+                  await page.bringToFront();
+                  await page.locator('body > canvas').focus();
+                  await page.keyboard.down('d');
+                  try {
+                    await page.waitForFunction(before=>Math.hypot(suiteReview.state().position[0]-before[0],suiteReview.state().position[2]-before[2])>.15,initial,{timeout:5000});
+                  } finally {await page.keyboard.up('d');}
+                }
+                const moved=await page.evaluate(before=>Math.hypot(suiteReview.state().position[0]-before[0],suiteReview.state().position[2]-before[2]),initial);
+                console.log('movement-after-training',name,{initial,moved,state:await page.evaluate(()=>suiteReview.state())});
+                if(moved<.15)throw new Error('Movement did not recover after training');
+                await page.goto('http://127.0.0.1:4173/suite-2021-space.html?artTest=1',{waitUntil:'domcontentloaded',timeout:30000});
+                await page.waitForFunction(()=>document.querySelector('#artTest output').textContent.includes('Military rain gear is active'));
+                if(await page.locator('#besutoHeadwear').inputValue()!=='rainwear')throw new Error('Review outfit differs from gameplay');
+                await page.locator('#artTest [data-angle="0"]').click();
+                await page.waitForTimeout(500);
+                await page.screenshot({path:'review/nnb-rainwear-front-'+name+'.png',timeout:15000});
+                await page.locator('#artTest [data-angle="1.57079632679"]').click();
+                await page.waitForTimeout(500);
+                await page.screenshot({path:'review/nnb-rainwear-side-'+name+'.png',timeout:15000});
+                console.log('suite-shell',name,{outfit,errors});
                 if(errors.length)failed=true;
               }catch(e){failed=true;console.error('suite-shell',name,e);}
               await context.close();

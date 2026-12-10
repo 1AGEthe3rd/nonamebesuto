@@ -26,6 +26,15 @@ export class TouchControls {
         delete node.dataset.active;
       });
     }
+    for (const node of root.querySelectorAll('[data-touch-punch]')) {
+      this.capture(node, () => {
+        this.punches.push(node.dataset.touchPunch);
+        node.dataset.active = 'true';
+      }, null, () => { delete node.dataset.active; });
+      node.addEventListener('click', event => {
+        if (event.detail === 0 && !node.hidden) this.punches.push(node.dataset.touchPunch);
+      });
+    }
     window.addEventListener('blur', () => this.clear());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.clear();
@@ -45,7 +54,7 @@ export class TouchControls {
       if (owner !== null || (event.pointerType === 'mouse' && event.button !== 0)) return;
       event.preventDefault();
       owner = event.pointerId;
-      node.setPointerCapture(owner);
+      try { node.setPointerCapture(owner); } catch { owner = null; return; }
       start(event);
     });
     if (move) node.addEventListener('pointermove', event => {
@@ -78,7 +87,7 @@ export class TouchControls {
     this.capture(node, event => {
       startX = event.clientX;
       startY = event.clientY;
-      radius = node.clientWidth * .38;
+      radius = Math.max(1, node.clientWidth * .38);
       armed = true;
       node.dataset.active = 'true';
     }, set, () => {
@@ -90,6 +99,9 @@ export class TouchControls {
 
   clear() {
     for (const release of this.releases) release();
+    this.move = { x: 0, y: 0 };
+    this.look = { x: 0, y: 0 };
+    this.held.clear();
     this.punches.length = 0;
   }
 

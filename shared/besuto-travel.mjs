@@ -1,5 +1,6 @@
 // Shared NNB / HQ1 travel contract. Outfit IDs select first-party bundled assets.
 export const NNB_VENUE = 'hq1-nnb-gym';
+export const DEFAULT_BESUTO_OUTFIT = 'rainwear';
 export const BESUTO_OUTFITS = Object.freeze({
   standard: 'besuto.glb',
   balaclava: 'besuto-balaclava.glb',
@@ -11,7 +12,7 @@ export function besutoTravelState(search) {
   const outfit = params.get('headwear');
   const look = Number(params.get('lookSensitivity') ?? '1');
   return {
-    headwear: Object.hasOwn(BESUTO_OUTFITS, outfit) ? outfit : 'standard',
+    headwear: Object.hasOwn(BESUTO_OUTFITS, outfit) ? outfit : DEFAULT_BESUTO_OUTFIT,
     lookSensitivity: Number.isFinite(look) ? Math.max(.5, Math.min(2, look)) : 1,
   };
 }
