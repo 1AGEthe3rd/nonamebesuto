@@ -80,6 +80,7 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     aimBone(arm.fore,arm.hand,wrist);
   }
   let trainingBlend = 0;
+  let gaitSpeed = 0;
   function poseBoxing(dt, state) {
     trainingBlend += ((state?.active && boxingReady ? 1 : 0)-trainingBlend)*(1-Math.exp(-dt*22));
     if (!boxingReady || trainingBlend < .002) return;
@@ -138,16 +139,17 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       for (const resource of resources) resource.dispose();
     },
     animate(dt, speed, training) {
-      const walk = Math.min(speed / 3.5, 1);
-      const run = training?.active ? 0 : THREE.MathUtils.smoothstep(speed, 5.5, 12.5);
+      gaitSpeed += (Math.max(0,speed)-gaitSpeed)*(1-Math.exp(-dt*10));
+      const walk = Math.min(gaitSpeed / 3.8, 1);
+      const run = training?.active ? 0 : THREE.MathUtils.smoothstep(gaitSpeed, 5.5, 12.5);
       const targets = [1 - walk, walk * (1 - run), walk * run];
       const blend = 1 - Math.exp(-dt * 12);
       for (let i = 0; i < actions.length; i++) {
         weights[i] += (targets[i] - weights[i]) * blend;
         actions[i].setEffectiveWeight(weights[i]);
       }
-      actions[1].setEffectiveTimeScale(THREE.MathUtils.clamp(speed / 4.5, .55, 1.6));
-      actions[2].setEffectiveTimeScale(THREE.MathUtils.clamp(speed / 11, .7, 1.4));
+      actions[1].setEffectiveTimeScale(THREE.MathUtils.clamp(gaitSpeed / 5, .40, 1.35));
+      actions[2].setEffectiveTimeScale(THREE.MathUtils.clamp(gaitSpeed / 12.5, .65, 1.3));
       mixer.update(dt);
       poseBoxing(dt,training);
     },
