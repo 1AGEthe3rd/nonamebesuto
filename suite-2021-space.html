@@ -22,14 +22,17 @@
  <div id="touchControls" aria-label="Touch controls">
   <button type="button" class="stick" data-stick="move" aria-label="Move"><span></span></button>
   <button type="button" class="stick" data-stick="look" aria-label="Camera"><span></span></button>
-  <button type="button" class="stick" data-stick="strike" aria-label="Directional punch" hidden><span></span></button>
-  <button type="button" class="touch-action" id="touchRun" data-touch-hold="sprint">Run</button>
+  <div id="fightButtons" hidden aria-label="Punch controls">
+   <button type="button" data-touch-punch="jab">Jab</button>
+   <button type="button" data-touch-punch="cross">Cross</button>
+   <button type="button" data-touch-punch="hook">Hook</button>
+   <button type="button" data-touch-punch="uppercut">Uppercut</button>
+  </div>
   <button type="button" class="touch-action" id="touchInteract" hidden>Train</button>
   <button type="button" class="touch-action" id="touchPause" aria-label="Pause"><span class="pause-glyph" aria-hidden="true"></span></button>
   <button type="button" class="touch-action" id="touchGuard" data-touch-hold="guard" hidden>Guard</button>
   <button type="button" class="touch-action" id="touchSlip" data-touch-hold="slip" hidden>Slip</button>
   <button type="button" class="touch-action" id="touchExit" hidden>Leave bag</button>
-  <span id="strikeHint" hidden>Flick to punch</span>
  </div>
 </div>
 <div id="travelFade" hidden role="status">Entering HQ1…</div>
@@ -104,14 +107,12 @@ addEventListener('pageshow',()=>{travelling=false;document.querySelector('#trave
 
 const touchRoot=document.querySelector('#touchControls');
 const touch=new TouchControls(touchRoot);
-const touchRun=document.querySelector('#touchRun');
 const touchInteract=document.querySelector('#touchInteract');
 const touchPause=document.querySelector('#touchPause');
 const touchExit=document.querySelector('#touchExit');
 const touchLook=touchRoot.querySelector('[data-stick="look"]');
-const boxingTouch=[touchRoot.querySelector('[data-stick="strike"]'),
- document.querySelector('#touchGuard'),document.querySelector('#touchSlip'),
- touchExit,document.querySelector('#strikeHint')];
+const boxingTouch=[document.querySelector('#fightButtons'),
+ document.querySelector('#touchGuard'),document.querySelector('#touchSlip'),touchExit];
 document.addEventListener('pointerdown', event=>{
  if(event.pointerType==='touch')document.body.classList.add('touch-active');
 },{capture:true});
@@ -137,20 +138,21 @@ const contactShadow=new THREE.Mesh(new THREE.PlaneGeometry(2.7,2.35),
  new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowSurface),transparent:true,depthWrite:false}));
 contactShadow.rotation.x=-Math.PI/2;
 scene.add(contactShadow);
-const bagRadius=.87, bagHalfHeight=1.85;
+const bagRadius=1.10, bagHalfHeight=2.30;
 const bagHardware=new THREE.MeshStandardMaterial({color:0x414b4a,roughness:.42,metalness:.55});
 const bagPivot=new THREE.Group();
 bagPivot.position.set(0,15.4,4);
 const bag=new THREE.Mesh(new THREE.CylinderGeometry(bagRadius,bagRadius*.97,bagHalfHeight*2,24),
  new THREE.MeshStandardMaterial({color:0x28312c,roughness:.43}));
-bag.position.y=-11.5;
+bag.position.y=-10.95;
 bagPivot.add(bag);
 const seam=new THREE.Mesh(new THREE.TorusGeometry(bagRadius,.038,8,24),bagHardware);
 seam.rotation.x=Math.PI/2;
 seam.position.y=bag.position.y+bagHalfHeight-.12;
 bagPivot.add(seam);
-const tether=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,9.65,8),bagHardware);
-tether.position.y=-4.825;
+const tetherLength=-bag.position.y-bagHalfHeight;
+const tether=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,tetherLength,8),bagHardware);
+tether.position.y=-tetherLength/2;
 bagPivot.add(tether);
 scene.add(bagPivot);
 addTrainingPresentation(THREE,scene,bag);
@@ -184,14 +186,30 @@ function impactSound(strength){
  gain.gain.exponentialRampToValueAtTime(.0001,t+.14);
  tone.connect(gain).connect(audio.destination);tone.start(t);tone.stop(t+.15);
 }
+function clearInteractionInput(){
+ touch.clear();controls.clear();heldActions.clear();
+ padStrikeArmed=false;dragPointer=null;velocity.set(0,0,0);
+}
+function setMode(next){
+ if(mode===next)return;
+ clearInteractionInput();
+ if(next==='explore'||next==='boxing'){boxing.reset();previousStrike=null;}
+ mode=next;
+}
+function syncVisual(model){
+ if(!model)return;
+ model.root.position.copy(player.position);
+ model.root.rotation.y=player.rotation.y;
+ model.root.updateMatrixWorld(true);
+}
 function reset(){
  player.position.set(artTest?artTest.stage.x:0,0,artTest?artTest.stage.z:18);player.rotation.y=Math.PI;
- support='ground';yaw=0;pitch=.22;followCamera.reset(9.5);mode='explore';nearBag=false;
+ support='ground';yaw=0;pitch=.22;followCamera.reset(9.5);setMode('explore');nearBag=false;
  if(!artTest&&arrivedFromHQ1)player.position.set(storefront.x,0,storefront.z-2.15);
- velocity.set(0,0,0);boxing.reset();heldActions.clear();
+ clearInteractionInput();boxing.reset();previousStrike=null;
 }
 function interact(){
- if(mode==='boxing'){mode='explore';boxing.reset();heldActions.clear();nearBag=true;return;}
+ if(mode==='boxing'){setMode('explore');nearBag=true;return;}
  if(nearExit()&&!travelling){
   travelling=true;velocity.set(0,0,0);touch.clear();
   document.querySelector('#travelFade').hidden=false;
@@ -201,16 +219,26 @@ function interact(){
   return;
  }
  if(mode!=='explore'||!nearBag)return;
- unlockSound();velocity.set(0,0,0);mode='boxing';
+ unlockSound();
+ bag.getWorldPosition(bagCenter);
+ const dx=player.position.x-bagCenter.x,dz=player.position.z-bagCenter.z;
+ const length=Math.hypot(dx,dz);
+ const nx=length>.01?dx/length:0,nz=length>.01?dz/length:1;
+ const distance=bagRadius+1.02;
+ const x=bagCenter.x+nx*distance,z=bagCenter.z+nz*distance;
+ const floor=walkableFloor(x,z,support,radius,height);
+ if(floor){player.position.set(x,floor.y,z);support=floor.kind;}
+ player.rotation.y=Math.atan2(bagCenter.x-player.position.x,bagCenter.z-player.position.z);
+ setMode('boxing');
 }
 function togglePause(){
- if(mode==='paused'){mode=resumeMode;return;}
- if(mode==='plan'){mode='explore';return;}
- resumeMode=mode;mode='paused';velocity.set(0,0,0);heldActions.clear();
+ if(mode==='paused'){setMode(resumeMode);return;}
+ if(mode==='plan'){setMode('explore');return;}
+ resumeMode=mode;setMode('paused');
 }
 function togglePlan(){
- if(mode==='plan'){mode='explore';followCamera.distance=0;return;}
- if(mode==='explore'){mode='plan';velocity.set(0,0,0);}
+ if(mode==='plan'){setMode('explore');followCamera.distance=0;return;}
+ if(mode==='explore'){setMode('plan');}
 }
 document.getElementById('planBtn').onclick=togglePlan;
 document.getElementById('gridBtn').onclick=()=>grid.visible=!grid.visible;
@@ -225,7 +253,7 @@ for(const button of training.querySelectorAll('button')){
  button.addEventListener('pointerdown',event=>{
   button.setPointerCapture(event.pointerId);heldActions.add(hold);
  });
- button.addEventListener('lostpointercapture',()=>heldActions.delete(hold));
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,()=>heldActions.delete(hold));
 }
 paused.querySelector('button').onclick=togglePause;
 let dragPointer=null,lastDragX=0,lastDragY=0;
@@ -274,13 +302,18 @@ function positionCamera(dt){
   boxing?3.82:reviewCloseup?3.15:4.03, boxing?.86:.48);
  player.visible=contactShadow.visible=followCamera.distance>2.45;
 }
+function getGlove(side,target){
+ const visual=authored??artTest?.model;
+ if(visual?.glovePosition(side,target))return;
+ fighter.arms[side].glove.getWorldPosition(target);
+}
 function updateBag(dt, strike){
  if(strike&&strike!==previousStrike){
-  fighter.arms[strike.side].glove.getWorldPosition(previousGlove);
+  getGlove(strike.side,previousGlove);
   previousStrike=strike;
  }
  if(strike){
-  fighter.arms[strike.side].glove.getWorldPosition(glove);
+  getGlove(strike.side,glove);
   const isActive=Math.abs(strike.time-strike.peak)<.073;
   if(!strike.checked&&isActive&&
      gloveContact(previousGlove,glove,bagCenter,bagRadius+.18,bagHalfHeight)){
@@ -308,11 +341,11 @@ function update(dt){
  }
  const input=controls.sample(touch,navigator.getGamepads?.(),mode==='boxing');
  const {pressed,edges,buttons,move,look}=input;
- if(pressed.has('Escape')||edges.includes(9))togglePause();
- if(pressed.has('KeyV'))togglePlan();
+ if(pressed.has('Escape')||edges.includes(9)){togglePause();return;}
+ if(pressed.has('KeyV')){togglePlan();return;}
  if(pressed.has('KeyG')||edges.includes(8))grid.visible=!grid.visible;
- if(pressed.has('KeyR'))reset();
- if(pressed.has('KeyE')||edges.includes(5))interact();
+ if(pressed.has('KeyR')){reset();return;}
+ if(pressed.has('KeyE')||edges.includes(5)){interact();return;}
  if(mode==='explore'||mode==='boxing'){
   const response=(axis)=>Math.sign(axis)*Math.abs(axis)**1.35;
   yaw-=response(look.x)*2.65*sensitivity*dt;
@@ -320,11 +353,12 @@ function update(dt){
   const isBoxing=mode==='boxing';
   bag.getWorldPosition(bagCenter);
   const lx=move.x,lz=move.y;
-  const sprint=controls.keys.has('ShiftLeft')||controls.keys.has('ShiftRight')||buttons[10]||touch.held.has('sprint');
+  const sprint=controls.keys.has('ShiftLeft')||controls.keys.has('ShiftRight')||buttons[10];
+  const analogRun=!['KeyW','KeyA','KeyS','KeyD'].some(code=>controls.keys.has(code));
   const guard=isBoxing&&(controls.keys.has('Space')||buttons[4]||heldActions.has('guard')||touch.held.has('guard'));
   const slip=isBoxing&&(controls.keys.has('KeyC')||buttons[6]||heldActions.has('slip')||touch.held.has('slip'));
   steer(velocity,move,yaw+(support==='stair'?0:followCamera.orbitOffset),dt,{
-   sprint,guard,boxing:isBoxing,stairs:support==='stair',walk:controls.keys.has('KeyZ'),
+   sprint,analogRun,guard,boxing:isBoxing,stairs:support==='stair',walk:controls.keys.has('KeyZ'),
   });
   const oldX=player.position.x,oldZ=player.position.z;
   moveAxis(oldX+velocity.x*dt,oldZ);
@@ -332,7 +366,7 @@ function update(dt){
   const moving=Math.hypot(player.position.x-oldX,player.position.z-oldZ)/Math.max(dt,.001);
   const distance=Math.hypot(player.position.x-bagCenter.x,player.position.z-bagCenter.z);
   nearBag=support==='ground'&&distance<5.7;
-  if(isBoxing&&distance>10)interact();
+  if(isBoxing&&distance>10){interact();return;}
   const trainingActive=mode==='boxing';
   if(trainingActive||moving>.08){
    const target=trainingActive?Math.atan2(bagCenter.x-player.position.x,bagCenter.z-player.position.z):
@@ -360,17 +394,17 @@ function update(dt){
   }
   fighter.animate(dt,moving,trainingActive,boxing.strike,guard,slip?(lx<0?-1:1):0,
    boxing.stance,support==='stair',trainingActive&&lz>0);
-  artTest?.step(dt,moving);
-  authored?.animate(dt,moving);
+  const visual=authored??artTest?.model;
+  syncVisual(visual);
+  visual?.animate(dt,moving,{active:trainingActive,strike:boxing.strike,guard,slip:slip?(lx<0?-1:1):0,stance:boxing.stance});
   updateBag(dt,boxing.strike);
  }
 }
 function render(dt){
  if(hudMode!==mode){
-  if(hudMode)touch.clear();
   hudMode=mode;
   touchRoot.hidden=mode==='paused'||mode==='plan';
-  touchRun.hidden=touchLook.hidden=mode!=='explore';
+  touchLook.hidden=mode!=='explore';
   for(const node of boxingTouch)node.hidden=mode!=='boxing';
   training.hidden=mode!=='boxing';
   paused.hidden=mode!=='paused';
@@ -388,10 +422,10 @@ function render(dt){
  if(authored){
   authored.root.position.copy(player.position);
   authored.root.rotation.y=player.rotation.y;
-  authored.root.visible=player.visible&&(mode==='explore'||mode==='plan'||(mode==='paused'&&resumeMode==='explore'));
+  authored.root.visible=player.visible;
   if(authored.root.visible)player.visible=false;
  }
- const reviewCamera=artTest?.present(camera,mode==='explore',dt);
+ const reviewCamera=artTest?.present(camera,true,dt);
  renderer.render(scene,reviewCamera??camera);
 }
 let timeDebt=0;
@@ -433,17 +467,28 @@ if(previewFlags.get('artTest')==='1'){
 travelReady=true;
 if(!artTest){
  import('./besuto-authored.mjs').then(async ({loadAuthoredBesuto})=>{
-  const response=await fetch('./assets/besuto/'+BESUTO_OUTFITS[travelState.headwear]);
-  if(!response.ok)throw Error('Besuto asset could not load');
-  authored=await loadAuthoredBesuto(THREE,await response.blob());
-  scene.add(authored.root);
+  const loadOutfit=async headwear=>{
+   const response=await fetch('./assets/besuto/'+BESUTO_OUTFITS[headwear]);
+   if(!response.ok)throw Error('Besuto asset could not load');
+   const model=await loadAuthoredBesuto(THREE,await response.blob());
+   model.root.visible=false;
+   scene.add(model.root);
+   activeHeadwear=headwear;
+   return model;
+  };
+  try{authored=await loadOutfit(travelState.headwear);}
+  catch(error){
+   if(travelState.headwear===DEFAULT_BESUTO_OUTFIT)throw error;
+   console.warn('Selected Besuto outfit unavailable; loading rainwear:',error.message);
+   authored=await loadOutfit(DEFAULT_BESUTO_OUTFIT);
+  }
  }).catch(error=>console.warn('Using existing training avatar:',error.message));
 }
 const testMode=previewFlags.get('test')==='1';
 const manual=testMode&&previewFlags.get('manual')==='1';
 if(testMode){
  window.suiteReview={
-  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,boxingReady:!!authored?.boxingReady,queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
    speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
    camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
   step(frames=1){
