@@ -1,0 +1,310 @@
+"""Rebuild Besuto's editable Blender source and embedded GLB."""
+from pathlib import Path
+from math import cos, sin, pi, sqrt, copysign
+import bpy
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUT = ROOT / "assets/besuto/besuto.glb"
+
+
+def material(name, rgb, roughness, metal=0, emissive=0):
+    result = bpy.data.materials.new(name)
+    result.use_nodes = True
+    shader = result.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Base Color"].default_value = (*rgb, 1)
+    shader.inputs["Roughness"].default_value = roughness
+    shader.inputs["Metallic"].default_value = metal
+    shader.inputs["Emission Color"].default_value = (*rgb, 1)
+    shader.inputs["Emission Strength"].default_value = emissive
+    result.diffuse_color = (*rgb, 1)
+    return result
+
+
+def mesh(name, vertices, faces, finish, weights):
+    data = bpy.data.meshes.new(name)
+    data.from_pydata(vertices, [], faces)
+    data.update()
+    obj = bpy.data.objects.new(name, data)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(finish)
+    for polygon in data.polygons:
+        polygon.use_smooth = True
+    obj.parent = rig
+    deform = obj.modifiers.new("Besuto armature", "ARMATURE")
+    deform.object = rig
+    groups = {}
+    for index, point in enumerate(vertices):
+        for bone, weight in weights(point).items():
+            if weight <= 0:
+                continue
+            if bone not in groups:
+                groups[bone] = obj.vertex_groups.new(name=bone)
+            groups[bone].add([index], weight, "REPLACE")
+    return obj
+
+
+def fixed(bone):
+    return lambda _: {bone: 1}
+
+
+def joint_blend(upper, lower, height, width):
+    def weights(point):
+        amount = max(0, min(1, (point[2] - height) / width + .5))
+        return {upper: amount, lower: 1 - amount}
+    return weights
+
+
+def loft(name, rings, finish, weights, power=1, steps=32):
+    """Continuous closed silhouette. Rings are z, center-x/y, width and depth."""
+    vertices = []
+    for z, x, y, rx, ry in rings:
+        for i in range(steps):
+            t = 2 * pi * i / steps
+            c, s = cos(t), sin(t)
+            vertices.append((x + rx * copysign(abs(c)**power, c),
+                             y + ry * copysign(abs(s)**power, s), z))
+    faces = [tuple(reversed(range(steps)))]
+    for row in range(len(rings) - 1):
+        for i in range(steps):
+            j = (i + 1) % steps
+            faces.append((row * steps + i, row * steps + j,
+                          (row + 1) * steps + j, (row + 1) * steps + i))
+    faces.append(tuple(range(len(vertices) - steps, len(vertices))))
+    return mesh(name, vertices, faces, finish, weights)
+
+
+def volume(name, x, y, z, rx, ry, rz, finish, bone, power=.66):
+    rings = []
+    for i in range(13):
+        angle = -pi / 2 + pi * i / 12
+        width = max(.012, cos(angle)**.57)
+        rings.append((z + rz * sin(angle), x, y, rx * width, ry * width))
+    return loft(name, rings, finish, fixed(bone), power, 24)
+
+
+def line(name, points, radius, finish, bone):
+    curve = bpy.data.curves.new(name, "CURVE")
+    curve.dimensions = "3D"
+    curve.bevel_depth = radius
+    curve.bevel_resolution = 2
+    spline = curve.splines.new("POLY")
+    spline.points.add(len(points) - 1)
+    for vertex, point in zip(spline.points, points):
+        vertex.co = (*point, 1)
+    obj = bpy.data.objects.new(name, curve)
+    bpy.context.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    geometry = bpy.context.object
+    vertices = [tuple(v.co) for v in geometry.data.vertices]
+    faces = [tuple(p.vertices) for p in geometry.data.polygons]
+    bpy.data.objects.remove(geometry, do_unlink=True)
+    mesh(name, vertices, faces, finish, fixed(bone))
+
+
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete(use_global=False)
+white = material("Porcelain matte shell", (.88,.87,.82), .32)
+sleeve_white = material("Cream arm fabric", (.76,.74,.65), .81)
+gasket = material("Visor elastomer gasket", (.015,.02,.012), .43)
+green = material("Acid green visor", (.30,.76,.008), .25, .05, .19)
+olive = material("Olive jersey", (.105,.115,.049), .89)
+vest = material("Olive woven carrier", (.081,.09,.034), .84)
+edge = material("Ochre olive binding", (.17,.17,.074), .72)
+web = material("Dark webbing", (.041,.047,.021), .9)
+pants = material("Charcoal cargo twill", (.024,.025,.025), .86)
+seam = material("Cargo topstitch", (.065,.067,.059), .84)
+leather = material("Olive glove leather", (.111,.117,.047), .46)
+boot = material("Olive nubuck", (.119,.124,.051), .63)
+sole = material("Olive rubber tread", (.063,.071,.032), .85)
+metal = material("Dark coated hardware", (.092,.10,.076), .36, .42)
+
+bpy.ops.object.armature_add()
+rig = bpy.context.object
+rig.name = "Besuto"
+bpy.ops.object.mode_set(mode="EDIT")
+bones = rig.data.edit_bones
+bones.remove(bones[0])
+
+
+def bone(name, start, end, parent=None):
+    b = bones.new(name)
+    b.head, b.tail = start, end
+    if parent:
+        b.parent = bones[parent]
+
+
+bone("Hips", (0,0,.72), (0,0,.91))
+bone("Chest", (0,0,.91), (0,0,1.29), "Hips")
+bone("Head", (0,0,1.29), (0,0,1.68), "Chest")
+bone("Sling", (.135,.158,1.18), (.16,.185,.96), "Chest")
+for side, suffix in [(-1,"L"),(1,"R")]:
+    bone("UpperArm."+suffix, (side*.253,0,1.212),(side*.335,-.015,1.031),"Chest")
+    bone("Forearm."+suffix, (side*.335,-.015,1.031),(side*.383,-.035,.838),"UpperArm."+suffix)
+    bone("Hand."+suffix, (side*.383,-.035,.838),(side*.40,-.049,.73),"Forearm."+suffix)
+    bone("Thigh."+suffix, (side*.125,0,.77),(side*.153,.007,.49),"Hips")
+    bone("Shin."+suffix, (side*.153,.007,.49),(side*.181,.012,.19),"Thigh."+suffix)
+    bone("Boot."+suffix, (side*.181,.012,.19),(side*.181,-.105,.07),"Shin."+suffix)
+bpy.ops.object.mode_set(mode="OBJECT")
+
+# The render's head is about one third of overall height, with the visor below center.
+mask_center, mask_rx, mask_ry, mask_rz = 1.563, .293, .257, .302
+rings = []
+for i in range(29):
+    t = -pi/2+pi*i/28
+    r = max(.009, cos(t))
+    rings.append((mask_center+mask_rz*sin(t),0,0,mask_rx*r,mask_ry*r))
+loft("Smooth concealed white shell", rings, white, fixed("Head"), steps=56)
+
+
+def visor_surface(name, width, height, finish, offset):
+    vertices = [(0, -mask_ry*sqrt(1-((1.507-mask_center)/mask_rz)**2)-offset, 1.507)]
+    for ring in range(1, 9):
+        k = ring / 8
+        for i in range(64):
+            angle=2*pi*i/64
+            x=k*width*copysign(abs(cos(angle))**.28, cos(angle))
+            z=1.507+k*height*copysign(abs(sin(angle))**.40, sin(angle))+.031*(x/.215)**2
+            y=-mask_ry*sqrt(max(.03,1-(x/mask_rx)**2-((z-mask_center)/mask_rz)**2))-offset
+            vertices.append((x,y,z))
+    faces=[(0,1+i,1+(i+1)%64) for i in range(64)]
+    for r in range(7):
+        for i in range(64):
+            j=(i+1)%64
+            a=1+r*64
+            faces.append((a+i,a+64+i,a+64+j,a+j))
+    mesh(name,vertices,faces,finish,fixed("Head"))
+
+
+visor_surface("Curved dark visor gasket", .228, .079, gasket, .009)
+visor_surface("Inset green lens", .205, .054, green, .013)
+volume("Rib collar",0,0,1.283,.108,.10,.056,web,"Chest")
+loft("Olive jersey torso", [
+    (.74,0,0,.166,.105),(.79,0,0,.199,.137),(.86,0,0,.214,.145),
+    (1.01,0,0,.221,.143),(1.15,0,0,.262,.143),(1.223,0,0,.25,.132),
+    (1.276,0,0,.16,.096),(1.294,0,0,.099,.078),
+],olive,joint_blend("Chest","Hips",.91,.22),.88)
+volume("Cargo seat",0,.01,.765,.213,.141,.12,pants,"Hips")
+volume("Utility carrier padded front",0,-.116,1.012,.199,.073,.211,vest,"Chest")
+volume("Single square zip pocket",0,-.174,.998,.151,.038,.137,vest,"Chest",.44)
+line("Front pocket bound seams",[(-.131,-.202,.886),(-.149,-.202,.909),
+    (-.149,-.202,1.098),(-.130,-.202,1.119),(.13,-.202,1.119),
+    (.149,-.202,1.10),(.149,-.202,.907),(.13,-.202,.886),(-.131,-.202,.886)],.006,edge,"Chest")
+line("Front waterproof zip",[(-.113,-.217,.897),(-.113,-.217,1.107)],.007,web,"Chest")
+volume("Zipper pull",-.113,-.223,1.08,.012,.009,.022,metal,"Chest")
+volume("Back carrier panel",0,.121,.999,.185,.060,.203,web,"Chest",.54)
+volume("Removable utility sling",.13,.182,1.014,.137,.074,.121,vest,"Sling",.48)
+line("Sling zipper",[(-.004,.24,1.077),(.13,.253,1.084),(.259,.241,1.078)],.005,edge,"Sling")
+volume("Sling zipper pull",.221,.248,1.077,.009,.008,.018,metal,"Sling")
+
+for side,suffix in [(-1,"L"),(1,"R")]:
+    arm, fore, hand = ("UpperArm."+suffix,"Forearm."+suffix,"Hand."+suffix)
+    thigh, shin, shoe = ("Thigh."+suffix,"Shin."+suffix,"Boot."+suffix)
+    x=side
+    loft("Continuous woven forearm "+suffix,[
+        (.802,.388*x,-.032,.061,.06),(.85,.38*x,-.031,.071,.066),
+        (.927,.358*x,-.024,.083,.070),(1.018,.334*x,-.016,.08,.072),
+        (1.103,.301*x,-.004,.081,.075),(1.152,.28*x,0,.088,.082)],
+        sleeve_white,joint_blend(arm,fore,1.025,.145))
+    loft("Olive short sleeve "+suffix,[
+        (1.052,.315*x,-.007,.088,.081),(1.067,.308*x,-.006,.106,.093),
+        (1.142,.282*x,0,.114,.111),(1.211,.255*x,0,.088,.104),
+        (1.239,.229*x,0,.048,.084)],olive,fixed(arm),.91)
+    volume("Padded leather glove "+suffix,.404*x,-.043,.747,.123,.109,.144,leather,hand,.78)
+    volume("Inward thumb "+suffix,.337*x,-.100,.748,.065,.064,.078,leather,hand,.88)
+    volume("Glove wrap "+suffix,.385*x,-.034,.841,.087,.091,.051,web,hand)
+    line("Glove stitch "+suffix,[(.32*x,-.096,.735),(.357*x,-.144,.692),
+         (.416*x,-.150,.676),(.50*x,-.103,.704)],.004,edge,hand)
+    loft("Weighted cargo leg "+suffix,[
+       (.126,.182*x,.014,.089,.092),(.167,.183*x,.013,.116,.102),
+       (.229,.178*x,.012,.125,.119),(.275,.176*x,.009,.122,.109),
+       (.329,.169*x,.007,.14,.126),(.383,.165*x,.013,.129,.108),
+       (.462,.154*x,.009,.133,.106),(.52,.146*x,.005,.139,.118),
+       (.613,.139*x,.003,.144,.133),(.697,.130*x,0,.147,.128),
+       (.774,.125*x,0,.128,.106),(.812,.124*x,0,.092,.073),
+    ],pants,joint_blend(thigh,shin,.49,.19),.83)
+    volume("Cargo pocket "+suffix,.253*x,-.044,.58,.058,.097,.11,pants,thigh,.50)
+    line("Cargo pocket welt "+suffix,[(.297*x,-.125,.50),(.303*x,-.126,.64),
+         (.289*x,-.11,.673)],.004,seam,thigh)
+    loft("Structured boot "+suffix,[
+      (.031,.182*x,-.070,.12,.181),(.065,.181*x,-.069,.134,.187),
+      (.098,.180*x,-.059,.132,.172),(.128,.18*x,-.032,.118,.145),
+      (.169,.18*x,.002,.103,.109),(.217,.18*x,.012,.097,.091),
+      (.232,.18*x,.01,.094,.089),
+    ],boot,fixed(shoe),.68)
+    loft("Sculpted outsole "+suffix,[
+      (.004,.184*x,-.071,.118,.179),(.013,.182*x,-.072,.136,.193),
+      (.039,.182*x,-.072,.137,.193),(.051,.182*x,-.071,.125,.183),
+    ],sole,fixed(shoe),.59)
+    for offset in [-.179,-.108,-.01,.056]:
+        volume("Tread block "+suffix,.294*x,offset,.019,.030,.030,.017,sole,shoe,.52)
+    for z,y in [(.156,-.145),(.182,-.105),(.208,-.090)]:
+        line("Boot strap seam "+suffix,[(.108*x,y+.018,z),(.182*x,y,z+.009),
+             (.249*x,y+.013,z)],.008,edge,shoe)
+    strap=volume("Shoulder webbing "+suffix,.143*x,-.083,1.222,.044,.105,.089,web,"Chest",.60)
+    strap.rotation_euler.y=side*.10
+    volume("Shoulder hardware "+suffix,.146*x,-.175,1.193,.052,.023,.036,metal,"Chest",.55)
+    for z in [.939,1.013]:
+        volume("Side adjustment strap "+suffix,.19*x,-.102,z,.045,.082,.028,web,"Chest",.61)
+        volume("Side buckle "+suffix,.214*x,-.162,z,.037,.028,.029,metal,"Chest",.52)
+
+# Exact lettering is generated as geometry from the supplied ベスト artwork.
+for i, path in enumerate([
+    [(-.091,1.06),(-.063,1.092),(-.010,1.049)],
+    [(-.051,1.106),(-.046,1.098)], [(-.037,1.109),(-.033,1.101)],
+    [(.001,1.091),(.043,1.091),(.026,1.066),(.002,1.048)],
+    [(.026,1.066),(.052,1.047)],
+    [(.071,1.099),(.071,1.043)], [(.071,1.077),(.101,1.064)],
+]):
+    line("Back ベスト stroke "+str(i), [(-x,.184,z) for x,z in path], .0034,white,"Chest")
+volume("Original green mark",-.106,.184,1.106,.007,.005,.007,green,"Chest")
+
+rig.animation_data_create()
+bpy.context.scene.render.fps = 24
+for name, length, stride in [("Idle",60,0),("Walk",32,.41),("Run",22,.68)]:
+    action=bpy.data.actions.new(name)
+    rig.animation_data.action=action
+    for frame in set(range(1,length+1,2)) | {1,length}:
+        phase=2*pi*(frame-1)/(length-1)
+        swing=sin(phase)
+        for b in rig.pose.bones:
+            b.rotation_mode="XYZ"
+            b.rotation_euler=(0,0,0)
+            b.location=(0,0,0)
+        def pose(name, x=0, y=0, z=0):
+            rig.pose.bones[name].rotation_euler=(x,y,z)
+        pose("Chest", .085 if name=="Run" else .028,.041*swing*bool(stride),.028*swing)
+        pose("Head", -.025+.021*cos(phase), .04*sin(phase), -.020*swing)
+        pose("Sling", .055*cos(2*phase-.60)*bool(stride),.045*swing,-.105*sin(phase-.55)*bool(stride))
+        rig.pose.bones["Hips"].location.y=(.008*cos(phase) if not stride else .018*(abs(swing)-.65))
+        for side,suffix in [(-1,"L"),(1,"R")]:
+            wave=side*swing
+            lift=max(0,wave)
+            pose("Thigh."+suffix,stride*wave)
+            pose("Shin."+suffix,-stride*1.15*lift)
+            pose("Boot."+suffix,stride*(.48*lift-.18*wave))
+            pose("UpperArm."+suffix,-stride*.82*wave,0,side*.038)
+            pose("Forearm."+suffix,-(.44 if name=="Run" else .15)-stride*.23*lift)
+        for b in rig.pose.bones:
+            b.keyframe_insert("rotation_euler",frame=frame)
+        rig.pose.bones["Hips"].keyframe_insert("location",frame=frame)
+    track=rig.animation_data.nla_tracks.new()
+    track.name=name
+    track.strips.new(name,1,action)
+    rig.animation_data.action=None
+    track.mute=True
+
+bpy.context.scene.frame_set(1)
+for b in rig.pose.bones:
+    b.rotation_euler=(0,0,0)
+    b.location=(0,0,0)
+bpy.ops.object.select_all(action="DESELECT")
+rig.select_set(True)
+bpy.context.view_layer.objects.active=rig
+for track in rig.animation_data.nla_tracks:
+    track.mute=False
+OUTPUT.parent.mkdir(parents=True,exist_ok=True)
+bpy.ops.export_scene.gltf(filepath=str(OUTPUT),export_format="GLB",export_animation_mode="NLA_TRACKS")
+bpy.context.preferences.filepaths.save_version=0
+bpy.ops.wm.save_as_mainfile(filepath=str(OUTPUT.with_suffix(".blend")))

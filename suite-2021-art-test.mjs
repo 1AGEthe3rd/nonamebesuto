@@ -6,7 +6,7 @@ export function createArtTest(THREE, scene, renderer, actor) {
   const views = hud.querySelectorAll('[data-angle]');
   const camera = new THREE.PerspectiveCamera(40, 1, .1, 120);
   const look = new THREE.Vector3();
-  const stage = new THREE.Vector3(8, 0, 11);
+  const stage = new THREE.Vector3(5, 0, 13);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene.traverse(node => { if (node.isMesh) node.receiveShadow = true; });
@@ -30,12 +30,11 @@ export function createArtTest(THREE, scene, renderer, actor) {
   let angle = null;
   let generation = 0;
   hud.hidden = false;
-  hud.querySelector('input').addEventListener('change', async event => {
-    const file = event.target.files[0];
-    if (!file) return;
+  async function importModel(getFile, confirmedLabel) {
     const current = ++generation;
-    status.textContent = 'Validating the local character file…';
+    status.textContent = 'Loading skinned Besuto…';
     try {
+      const file = await getFile();
       const candidate = await loadAuthoredBesuto(THREE, file);
       if (current !== generation) {
         candidate.dispose();
@@ -44,14 +43,24 @@ export function createArtTest(THREE, scene, renderer, actor) {
       model?.dispose();
       model = candidate;
       scene.add(model.root);
-      status.textContent = `Loaded ${file.name}. Existing boxing rig is used during training.`;
+      status.textContent = confirmedLabel ?? `Loaded ${file.name}. Existing boxing rig is used during training.`;
     } catch (error) {
       if (current === generation) status.textContent =
         `${error.message} ${model ? 'Previous import is active.' : 'Phase 001 rig is active.'}`;
-    } finally {
-      if (current === generation) event.target.value = '';
     }
+  }
+
+  const fileInput = hud.querySelector('input');
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    if (file) void importModel(() => file);
+    fileInput.value = '';
   });
+  void importModel(async () => {
+    const response = await fetch(new URL('./assets/besuto/besuto.glb', import.meta.url));
+    if (!response.ok) throw new Error('The bundled Besuto GLB could not be loaded.');
+    return response.blob();
+  }, 'Authored Besuto is active for exploration. Boxing uses the existing training rig.');
   for (const button of views) button.addEventListener('click', () => {
     angle = Number(button.dataset.angle);
     for (const view of views) view.setAttribute('aria-pressed', String(view === button));
@@ -76,7 +85,9 @@ export function createArtTest(THREE, scene, renderer, actor) {
       if (angle === null) return gameCamera;
       // Use the same collision-free display spot for all four matching views.
       const heading = actor.rotation.y + angle;
-      const distance = Math.max(9.7, 5.9 / gameCamera.aspect);
+      const portrait = gameCamera.aspect < 1;
+      const distance = Math.max(9.7, (portrait ? 4.35 : 5.9) / gameCamera.aspect);
+      camera.fov = portrait ? 46 : 40;
       look.copy(actor.position);
       look.y += 3;
       camera.aspect = gameCamera.aspect;
