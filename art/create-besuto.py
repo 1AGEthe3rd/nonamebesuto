@@ -1,6 +1,6 @@
 """Rebuild Besuto's editable Blender source and embedded GLB."""
 from pathlib import Path
-from math import cos, sin, pi, sqrt, copysign
+from math import asin, cos, sin, pi, sqrt, copysign
 import bpy
 import sys
 
@@ -283,30 +283,37 @@ def add_rainwear():
         line("Expressive eyebrow",[(x+d,face_depth(x+d,z+h)-.011,z+h)
                                    for d,h in [(-.056,.056),(-.027,.072),(.010,.075),(.051,.060)]],
              .009,pupil,"Head")
-    vertices=[]
-    columns=40
-    for row in range(19):
-        v=row/18
-        for col in range(columns+1):
-            u=2*col/columns-1
-            x=u*(.230+.027*sin(pi*v))
-            top=1.569-.034*abs(u)**1.7
-            bottom=1.284+.110*abs(u)**1.7
-            z=bottom+(top-bottom)*v
-            pleats=.005*sin(v*8*pi)*sin(pi*v)*(1-u*u)
-            y=face_depth(x,z)-.019-.024*max(0,1-abs(u)*3)*v**3-pleats
-            vertices.append((x,y,z))
-    faces=[]
-    for row in range(18):
-        for col in range(columns):
-            a=row*(columns+1)+col
-            faces.append((a,a+1,a+columns+2,a+columns+1))
-    mesh("Green nose and mouth mask",vertices,faces,mask,fixed("Head"))
-    for row in [0,18]:
-        line("Mask bound edge",vertices[row*(columns+1):(row+1)*(columns+1)],.006,mask_edge,"Head")
-    for row in [5,9,13]:
-        line("Mask pleat stitching",[(x,y-.003,z) for x,y,z in vertices[row*(columns+1)+4:(row+1)*(columns+1)-4]],
-             .0018,mask_edge,"Head")
+    # Build a fitted face covering around an actual opening for the eyes and brows.
+    segments = 96
+    rows = 36
+    vertices = []
+    for row in range(rows + 1):
+        for i in range(segments):
+            t = 2*pi*i/segments
+            c, d = cos(t), sin(t)
+            x = .184*copysign(abs(c)**.42,c)
+            z = 1.629 + .074*copysign(abs(d)**.52,d)
+            u, v = x/mask_rx, (z-mask_center)/mask_rz
+            radius = sqrt(u*u+v*v)
+            start = asin(radius)
+            theta = start+(pi-.008-start)*row/rows
+            radial = sin(theta)/radius
+            height = mask_center+(mask_rz+.006)*v*radial
+            # Raised nose bridge and small lower folds taper into the hood.
+            center = max(0, 1-abs(u*radial)*4)
+            nose = .021*center*max(0,1-abs(height-1.55)/.073)*max(0,cos(theta))
+            folds = .006*sin(height*112)*max(0,1-abs(height-1.41)/.12)*max(0,cos(theta))
+            vertices.append(((mask_rx+.007)*u*radial,
+                             -(mask_ry+.012)*cos(theta)-nose-folds,height))
+    faces = []
+    for row in range(rows):
+        for i in range(segments):
+            j = (i+1)%segments
+            a = row*segments
+            faces.append((a+i,a+segments+i,a+segments+j,a+j))
+    faces.append(tuple(reversed(range(rows*segments,len(vertices)))))
+    mesh("Green full face mask with eye opening",vertices,faces,mask,fixed("Head"))
+    line("Bound eye opening",vertices[:segments]+[vertices[0]],.006,mask_edge,"Head")
 
     # The hood wraps behind the head, leaving a single open face frame.
     hood_vertices=[]
