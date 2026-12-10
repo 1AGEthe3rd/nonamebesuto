@@ -87,6 +87,7 @@ renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.05;
+renderer.domElement.tabIndex=0;
 document.body.prepend(renderer.domElement);
 
 const {scene,cameraObstacles,walkableFloor,deckY}=createSuite2021Property(THREE,{
@@ -195,6 +196,7 @@ function setMode(next){
  clearInteractionInput();
  if(next==='explore'||next==='boxing'){boxing.reset();previousStrike=null;}
  mode=next;
+ if(next==='explore'||next==='boxing')renderer.domElement.focus({preventScroll:true});
 }
 function syncVisual(model){
  if(!model)return;
@@ -275,7 +277,7 @@ renderer.domElement.addEventListener('pointermove',event=>{
  lastDragX=event.clientX;lastDragY=event.clientY;
 });
 window.addEventListener('blur',()=>{
- heldActions.clear();
+ clearInteractionInput();
  if(mode==='boxing')togglePause();
 });
 
@@ -283,7 +285,13 @@ const radius=.64, height=5.25;
 function moveAxis(x,z){
  const floor=walkableFloor(x,z,support,radius,height);
  if(!floor)return;
- if(floor.y<1&&Math.hypot(x-bagCenter.x,z-bagCenter.z)<bagRadius+radius)return;
+ // A swinging bag can overlap the player after a hit. Permit movement out of
+ // an existing overlap, but never permit movement deeper into the bag.
+ if(floor.y<1){
+  const before=Math.hypot(player.position.x-bagCenter.x,player.position.z-bagCenter.z);
+  const after=Math.hypot(x-bagCenter.x,z-bagCenter.z);
+  if(after<bagRadius+radius&&after<=before)return;
+ }
  player.position.set(x,floor.y,z);
  support=floor.kind;
 }
