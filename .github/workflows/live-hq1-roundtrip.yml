@@ -1,0 +1,33 @@
+name: Live HQ1 NNB round trip
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/review-live-hq1-roundtrip.mjs'
+      - '.github/workflows/live-hq1-roundtrip.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  roundtrip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/nnb-browser" --no-save --no-package-lock playwright@1.51.1
+          node "$RUNNER_TEMP/nnb-browser/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Verify published cross-site navigation
+        env:
+          PLAYWRIGHT_ROOT: ${{ runner.temp }}/nnb-browser
+          NNB_SCREENSHOTS: ${{ runner.temp }}/nnb-live-screenshots
+        run: node scripts/review-live-hq1-roundtrip.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hq1-nnb-live-screenshots
+          path: ${{ runner.temp }}/nnb-live-screenshots
+          if-no-files-found: warn
