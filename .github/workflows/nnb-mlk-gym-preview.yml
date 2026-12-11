@@ -237,6 +237,26 @@ jobs:
                 await page.screenshot({path:'review/nnb-besuto-run-'+name+'.png'});
                 await page.locator('#spaceExit').click();
                 await page.waitForFunction(()=>suiteReview.state().mode==='explore');
+                const boxingCabinet=await page.evaluate(()=>suiteReview.state().boxingArcade);
+                if(!boxingCabinet)throw new Error('No Besuto Boxing cabinet');
+                await page.evaluate(p=>suiteReview.place(p.x,p.z+2.7),boxingCabinet.position);
+                await page.waitForFunction(()=>suiteReview.state().boxingArcade.near);
+                if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
+                await page.waitForFunction(()=>suiteReview.state().mode==='arcade');
+                await page.locator('#spaceStart').click();
+                if(mobile){
+                  const btn=await page.locator('[data-space-dir="punch"]').boundingBox(),cdp=await context.newCDPSession(page);
+                  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:btn.x+btn.width/2,y:btn.y+btn.height/2,id:1}]});
+                  try{await page.waitForFunction(()=>suiteReview.state().boxingArcade.game.hits>0,{},{timeout:5000});}
+                  finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();}
+                }else{
+                  await page.keyboard.down('Space');
+                  try{await page.waitForFunction(()=>suiteReview.state().boxingArcade.game.hits>0,{},{timeout:5000});}
+                  finally{await page.keyboard.up('Space');}
+                }
+                await page.screenshot({path:'review/nnb-besuto-boxing-'+name+'.png'});
+                await page.locator('#spaceExit').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore');
                 await page.evaluate(()=>suiteReview.place(0,7));
                 await page.waitForFunction(()=>suiteReview.state().nearBag);
                 if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
