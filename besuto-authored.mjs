@@ -1,3 +1,4 @@
+import {walkCycle,advanceWalk,footStep} from './besuto-gait.mjs';
 // The authored model is an optional visual layer over the existing gameplay actor.
 export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .3048, loaderUrl =
     'https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/loaders/GLTFLoader.js' } = {}) {
@@ -49,6 +50,13 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     hand: bones.get(boneKey('Hand.'+suffix)),
   }));
   const boxingReady = arms.every(arm => arm.upper && arm.fore && arm.hand);
+  const legs=['L','R'].map(suffix=>({
+    upper:bones.get(boneKey('Thigh.'+suffix)),
+    fore:bones.get(boneKey('Shin.'+suffix)),
+    hand:bones.get(boneKey('Boot.'+suffix)),
+  }));
+  const hips=bones.get('hips'), chest=bones.get('chest'), head=bones.get('head');
+  const gaitReady=!!hips&&legs.every(leg=>leg.upper&&leg.fore&&leg.hand);
   const vec = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
   const worldPos = bone => bone.getWorldPosition(vec());
   function aimBone(bone, child, target) {
@@ -80,8 +88,53 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     aimBone(arm.upper,arm.fore,elbow);
     aimBone(arm.fore,arm.hand,wrist);
   }
-  const posedBones = boxingReady ? arms.flatMap(arm=>[arm.upper,arm.fore]) : [];
-  const animationQuaternions = posedBones.map(bone=>bone.quaternion.clone());
+  const posedBones=[...new Set([
+   ...(boxingReady?arms.flatMap(arm=>[arm.upper,arm.fore]):[]),
+   ...(gaitReady?legs.flatMap(leg=>[leg.upper,leg.fore,leg.hand]):[]),
+   chest,head
+  ].filter(Boolean))];
+  const animationQuaternions=posedBones.map(bone=>bone.quaternion.clone());
+  root.updateMatrixWorld(true);
+  const restFeet=gaitReady?legs.map(leg=>({
+    position:root.worldToLocal(worldPos(leg.hand)),
+    rotation:root.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(leg.hand.getWorldQuaternion(new THREE.Quaternion()))
+  })):[];
+  let animationHip=hips?.position.clone();
+  let phase=0,walkWeight=0;
+  function poseWalk(dt,speed,state){
+    if(!gaitReady)return;
+    const meters=Math.max(0,speed)*.3048;
+    const active=!state?.active&&!state?.stairs;
+    const desired=active?THREE.MathUtils.smoothstep(speed,.15,1.3)*(1-THREE.MathUtils.smoothstep(speed,5.0,8.0)):0;
+    walkWeight+=(desired-walkWeight)*(1-Math.exp(-dt*12));
+    if(walkWeight<.002)return;
+    const cycle=walkCycle(meters);
+    phase=advanceWalk(phase,meters*dt,cycle);
+    // Lower the pelvis slightly and shift toward the supporting leg.
+    // Move in world axes, then convert to the hip parent space.
+    const shift=vec(.023*Math.sin(phase*Math.PI*2),-.052-.012*Math.cos(phase*Math.PI*4),0);
+    const hipWorld=worldPos(hips);
+    const delta=root.localToWorld(shift).sub(root.localToWorld(vec())).multiplyScalar(walkWeight);
+    hips.position.copy(hips.parent.worldToLocal(hipWorld.add(delta)));
+    hips.updateMatrixWorld(true);
+    const orientation=root.getWorldQuaternion(new THREE.Quaternion());
+    for(let i=0;i<legs.length;i++){
+      const leg=legs[i],rest=restFeet[i];
+      const step=footStep(phase+i*.5,cycle);
+      const target=rest.position.clone();
+      target.z+=step.forward;
+      target.y+=step.lift;
+      const world=root.localToWorld(target).lerp(worldPos(leg.hand),1-walkWeight);
+      // Knees bend forward. Reuse the stable two-bone solver used for gloves.
+      const pole=root.localToWorld(vec(rest.position.x,.48,.65));
+      poseArm(leg,world,pole);
+      const roll=new THREE.Quaternion().setFromAxisAngle(vec(1,0,0),step.roll);
+      const wanted=orientation.clone().multiply(roll).multiply(rest.rotation);
+      const local=leg.hand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(wanted);
+      leg.hand.quaternion.slerp(local,walkWeight);
+      leg.hand.updateMatrixWorld(true);
+    }
+  }
   let trainingBlend = 0;
   let gaitSpeed = 0;
   function poseBoxing(dt, state) {
@@ -113,7 +166,8 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
   const weights = [1, 0, 0];
   actions.forEach((action, i) => action.play().setEffectiveWeight(weights[i]));
   return {
-    root, boxingReady,
+    root, boxingReady, gaitReady,
+    gaitState(){return {phase,weight:walkWeight,feet:legs.map(leg=>leg.hand?root.worldToLocal(worldPos(leg.hand)).toArray():null)};},
     glovePosition(side, target) {
       const arm=arms[side];
       if (!boxingReady || !arm) return false;
@@ -155,8 +209,11 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       actions[2].setEffectiveTimeScale(THREE.MathUtils.clamp(gaitSpeed / 12.5, .65, 1.3));
       // Restore animation values before mixing so an unchanged animation channel cannot retain our IK override.
       posedBones.forEach((bone,i)=>bone.quaternion.copy(animationQuaternions[i]));
+      if(hips&&animationHip)hips.position.copy(animationHip);
       mixer.update(dt);
       posedBones.forEach((bone,i)=>animationQuaternions[i].copy(bone.quaternion));
+      if(hips)animationHip.copy(hips.position);
+      poseWalk(dt,speed,training);
       poseBoxing(dt,training);
     },
   };
