@@ -184,6 +184,9 @@ jobs:
                 await page.waitForFunction(()=>suiteReview.state().nearBag);
                 if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
                 await page.waitForFunction(()=>suiteReview.state().mode==='boxing'&&suiteReview.state().authoredVisible);
+                await page.locator('#bagRoundStart').click();
+                await page.waitForFunction(()=>suiteReview.state().round.status==='active');
+                await page.waitForFunction(()=>suiteReview.state().round.remaining<59.9);
                 const contactsBefore=await page.evaluate(()=>suiteReview.state().contactCount);
                 for(const [nameOfPunch,key] of [['jab','j'],['cross','k'],['hook','u'],['uppercut','i']]){
                   if(mobile)await page.locator('#fightButtons [data-touch-punch="'+nameOfPunch+'"]').tap();
@@ -192,6 +195,17 @@ jobs:
                   await page.waitForFunction(()=>suiteReview.state().strike===null);
                 }
                 if(await page.evaluate(()=>suiteReview.state().contactCount)<=contactsBefore)throw new Error('No bag contact from authored gloves');
+                const round=await page.evaluate(()=>suiteReview.state().round);
+                if(round.attempts<4||round.hits<1||round.score<10||round.hits>round.attempts)throw new Error('Round scoring invalid '+JSON.stringify(round));
+                await page.screenshot({path:'review/nnb-boxing-round-'+name+'.png'});
+                if(mobile)await page.locator('#touchPause').tap();else await page.keyboard.press('Escape');
+                await page.waitForFunction(()=>suiteReview.state().mode==='paused');
+                const pausedTime=await page.evaluate(()=>suiteReview.state().round.remaining);
+                await page.waitForTimeout(350);
+                if(await page.evaluate(()=>suiteReview.state().round.remaining)!==pausedTime)throw new Error('Round timer did not pause');
+                await page.locator('#paused [data-action="resume"]').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='boxing');
+
                 await page.screenshot({path:'review/nnb-boxing-same-outfit-'+name+'.png',timeout:15000});
                 if(mobile)await page.locator('#touchExit').tap();else await page.keyboard.press('e');
                 await page.waitForFunction(()=>suiteReview.state().mode==='explore'&&suiteReview.state().authoredVisible);

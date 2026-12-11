@@ -60,3 +60,11 @@ body.touch-active #training, body.touch-active #context { display: none; }
 #sfxPanel { display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #ffffff25; }
 #paused label { display:grid;gap:4px; }
 #paused input[type=range] { width:100%;accent-color:#1bfd9c; }
+
+/* Compact challenge HUD, leaving both sticks and pause/exit controls available. */
+#bagChallenge { position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(280px,56vw);text-align:center;display:grid;gap:6px; }
+#bagRoundStats { display:flex;justify-content:center;gap:9px;white-space:nowrap;font-variant-numeric:tabular-nums;background:#111a16dc;border:1px solid #ffffff35;border-radius:8px;padding:7px 5px;font-size:12px; }
+#bagRoundClock { color:#1bfd9c;font-weight:800; }
+#bagRoundStart { pointer-events:auto;justify-self:center; }
+#bagRoundResults { background:#101718ed;padding:8px;border-radius:8px;line-height:1.45;font-size:12px; }
+@media(max-width:440px){#bagRoundStats{gap:5px;font-size:11px}#bagChallenge{width:53vw}#bagRoundStart{font-size:11px;padding:7px 8px}}

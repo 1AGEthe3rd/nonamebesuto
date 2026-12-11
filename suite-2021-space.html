@@ -37,6 +37,11 @@
   <button data-hold="guard">Guard</button><button data-hold="slip">Slip</button>
   <button data-action="exit">Exit</button>
  </div>
+ <section id="bagChallenge" hidden aria-label="Heavy bag challenge">
+  <div id="bagRoundStats" aria-live="off"><span id="bagRoundClock">1:00</span><span id="bagRoundScore">0 pts</span><span id="bagRoundHits">0 hits</span></div>
+  <button type="button" id="bagRoundStart">Start 60s round</button>
+  <div id="bagRoundResults" role="status" hidden></div>
+ </section>
  <div id="paused" hidden><button data-action="resume">Resume</button>
  <section id="musicPanel" aria-label="Soundtrack" style="display:grid;gap:8px;margin-top:10px">
   <span data-music-status aria-live="polite"></span>
@@ -106,6 +111,7 @@ import { BESUTO_OUTFITS, DEFAULT_BESUTO_OUTFIT, besutoTravelState, hq1FromBesuto
 import { addTrainingPresentation } from './suite-2021-presentation.mjs';
 import { createMusicPlayer } from './besuto-music.mjs';
 import { createGameAudio } from './besuto-audio.mjs';
+import { BagRound } from './besuto-round.mjs';
 
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.09,400);
 camera.position.set(0,5.5,23);
@@ -209,6 +215,29 @@ addEventListener('pagehide',()=>music.suspend(true));
 addEventListener('pageshow',()=>music.suspend(document.hidden));
 
 const gameAudio=createGameAudio({storage:musicStorage});
+const bagRound=new BagRound({storage:musicStorage});
+const challenge=document.querySelector('#bagChallenge'),roundStart=document.querySelector('#bagRoundStart'),roundResults=document.querySelector('#bagRoundResults');
+roundStart.addEventListener('click',()=>{
+ if(mode!=='boxing'||bagRound.status==='active')return;
+ clearInteractionInput();boxing.reset();previousStrike=null;
+ bagRound.start();gameAudio.emit('bell');renderer.domElement.focus({preventScroll:true});
+});
+function renderRound(){
+ challenge.hidden=mode!=='boxing';
+ if(challenge.hidden)return;
+ const stats=bagRound.snapshot(),seconds=Math.ceil(stats.remaining);
+ document.querySelector('#bagRoundClock').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+ document.querySelector('#bagRoundScore').textContent=stats.score+' pts';
+ document.querySelector('#bagRoundHits').textContent=stats.hits+' hits';
+ roundStart.hidden=stats.status==='active';
+ roundStart.textContent=stats.status==='complete'?'Train again':'Start 60s round';
+ const complete=stats.status==='complete';
+ roundResults.hidden=!complete;
+ if(complete){
+  const summary=stats.score+' points · '+stats.accuracy+'% accuracy · '+stats.bestStreak+' hit streak · Best '+stats.best;
+  if(roundResults.textContent!==summary)roundResults.textContent=summary;
+ }
+}
 const sfxToggle=document.querySelector('#sfxToggle'),sfxVolume=document.querySelector('#sfxVolume');
 function refreshSfx(){const state=gameAudio.state();sfxToggle.textContent=state.enabled?'Effects: On':'Effects: Off';sfxToggle.setAttribute('aria-pressed',String(state.enabled));sfxVolume.value=String(state.volume);}
 refreshSfx();
@@ -231,6 +260,7 @@ function clearInteractionInput(){
 }
 function setMode(next){
  if(mode===next)return;
+ if(next==='explore')bagRound.clear();
  clearInteractionInput();
  if(next==='explore'||next==='boxing'){boxing.reset();previousStrike=null;}
  mode=next;
@@ -245,6 +275,7 @@ function syncVisual(model){
  model.root.updateMatrixWorld(true);
 }
 function reset(){
+ bagRound.clear();
  (authored??artTest?.model)?.resetGait?.();
  player.position.set(artTest?artTest.stage.x:0,0,artTest?artTest.stage.z:18);player.rotation.y=Math.PI;
  support='ground';yaw=0;pitch=.22;followCamera.reset(9.5);setMode('explore');nearBag=false;
@@ -361,6 +392,7 @@ function updateBag(dt, strike){
  if(strike&&strike!==previousStrike){
   getGlove(strike.side,previousGlove);
   previousStrike=strike;
+  bagRound.attempt(strike);
   gameAudio.emit('swish',{strength:strike.strength});
  }
  if(strike){
@@ -368,7 +400,7 @@ function updateBag(dt, strike){
   const isActive=Math.abs(strike.time-strike.peak)<.073;
   if(!strike.checked&&isActive&&
      gloveContact(previousGlove,glove,bagCenter,bagRadius+.18,bagHalfHeight)){
-   strike.checked=true;contactCount++;
+   strike.checked=true;contactCount++;bagRound.contact(strike);
    const dx=bagCenter.x-player.position.x,dz=bagCenter.z-player.position.z;
    const force=strike.strength/Math.max(.1,Math.hypot(dx,dz));
    bagMotion.x-=dz*force*.047;bagMotion.y+=dx*force*.047;
@@ -464,9 +496,11 @@ function update(dt){
    }
   }
   updateBag(dt,boxing.strike);
+  if(trainingActive&&bagRound.advance(dt))gameAudio.emit('bell');
  }
 }
 function render(dt){
+ renderRound();
  if(hudMode!==mode){
   hudMode=mode;
   touchRoot.hidden=mode==='paused'||mode==='plan';
@@ -561,7 +595,7 @@ const testMode=previewFlags.get('test')==='1';
 const manual=testMode&&previewFlags.get('manual')==='1';
 if(testMode){
  window.suiteReview={
-  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),round:bagRound.snapshot(),footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
    speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
    camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
   step(frames=1){
