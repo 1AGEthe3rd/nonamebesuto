@@ -181,6 +181,14 @@ jobs:
                   if(await page.evaluate(()=>suiteReview.state().footstepCount)!==stopped)throw new Error('Footsteps continued after stop');
                 }
                 if(await page.locator('#touchRun').count())throw new Error('Run button must be removed');
+                const album=await page.evaluate(()=>suiteReview.state().collection);
+                if(album.placements.length!==album.total)throw new Error('Missing reachable emblem placements '+JSON.stringify(album));
+                for(const item of album.placements){
+                  await page.evaluate(p=>suiteReview.place(p.x,p.z,p.level),item);
+                  await page.waitForFunction(id=>suiteReview.state().collection.found.includes(id),item.id);
+                }
+                await page.waitForFunction(()=>suiteReview.state().collection.complete&&suiteReview.state().progress.unlocked.includes('explorer'));
+                if(await page.evaluate(()=>suiteReview.state().collection.placements.some(p=>p.visible)))throw new Error('Collected emblem still visible');
                 const coach=await page.evaluate(()=>suiteReview.state().coach);
                 if(!coach)throw new Error('No accessible coach position');
                 await page.evaluate(p=>suiteReview.place(p.x,p.z+2.5),coach.position);
