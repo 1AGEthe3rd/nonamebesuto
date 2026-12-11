@@ -45,7 +45,7 @@
  </section>
  <section id="wardrobePanel" hidden aria-label="NNB wardrobe">
   <header><strong>ベスト · NNB GEAR</strong><button type="button" id="wardrobeClose">Leave</button></header>
-  <p id="wardrobeCount"></p><div id="wardrobeRewards"></div><p id="wardrobeStatus" role="status"></p>
+  <h3>Virtual clothing collection</h3><div id="fashionCollection"></div><p id="fashionStatus" role="status"></p><h3>Earned gloves</h3><p id="wardrobeCount"></p><div id="wardrobeRewards"></div><p id="wardrobeStatus" role="status"></p>
  </section>
  <div id="rewardToast" hidden role="status"></div>
  <section id="journalPanel" hidden aria-label="NNB record book"><header><strong>ベスト · RECORD BOOK</strong><button type="button" id="journalClose">Back</button></header><h3>Daily challenge</h3><strong id="dailyTitle"></strong><p id="dailyDescription"></p><progress id="dailyProgress" value="0" max="1"></progress><p id="dailyCount"></p><h3>Story</h3><p id="journalStory"></p><h3>Hidden emblems</h3><div id="collectionAlbum"></div><h3>Personal records</h3><dl id="journalRecords"></dl><p class="journalNote">Saved on this device.</p></section>
@@ -152,6 +152,7 @@ import { BesutoProgress, REWARDS, createWardrobe } from './besuto-progress.mjs';
 import { NNBJournal } from './besuto-journal.mjs';
 import { NNBCollection, TOKENS, createCollectibles } from './besuto-collectibles.mjs';
 import { createPeople, dialogue } from './besuto-people.mjs';
+import { COLLECTION, outfitAsset } from './besuto-fashion.mjs';
 import { archiveUnlocked } from './besuto-archive.mjs';
 import { SecretSignal, SIGNALS, createSignalTerminal } from './besuto-signal.mjs';
 import { BesutoStory, CHAPTER, RhythmChapter, CHAPTER_TWO } from './besuto-story.mjs';
@@ -345,7 +346,11 @@ function nearWardrobe(){return !artTest&&mode==='explore'&&!!wardrobe?.near(play
 function renderWardrobe(){
  wardrobePanel.hidden=mode!=='wardrobe';
 }
+let fashionBusy=false;
+function refreshFashion(){const list=document.querySelector('#fashionCollection');list.replaceChildren();for(const outfit of COLLECTION){const button=document.createElement('button');button.type='button';button.dataset.outfit=outfit.id;button.disabled=fashionBusy||!authored;button.setAttribute('aria-pressed',String(activeHeadwear===outfit.id));const name=document.createElement('strong');name.textContent=outfit.title+(activeHeadwear===outfit.id?' · Wearing':'');const detail=document.createElement('small');detail.textContent=outfit.description;button.append(name,detail);button.onclick=()=>selectFashion(outfit.id);list.append(button);}}
+async function selectFashion(id){if(mode!=='wardrobe'||fashionBusy||!outfitAsset(id)||id===activeHeadwear)return;fashionBusy=true;refreshFashion();const status=document.querySelector('#fashionStatus');status.textContent='Loading outfit…';try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs');const response=await fetch('./assets/besuto/'+outfitAsset(id));if(!response.ok)throw Error('Asset unavailable');const next=await loadAuthoredBesuto(THREE,await response.blob());if(mode!=='wardrobe'){status.textContent='Outfit change cancelled.';return;}const previous=authored;next.root.visible=false;scene.add(next.root);authored=next;activeHeadwear=id;syncVisual(next);applyGear();scene.remove(previous.root);const url=new URL(location.href);url.searchParams.set('headwear',id);history.replaceState(null,'',url.href);status.textContent='Outfit equipped.';gameAudio.emit('ui');}catch{status.textContent='Could not load outfit. Your current outfit is unchanged.';}finally{fashionBusy=false;refreshFashion();}}
 function refreshWardrobe(){
+ refreshFashion();
  const list=document.querySelector('#wardrobeRewards');list.replaceChildren();
  document.querySelector('#wardrobeCount').textContent=progress.unlocked.size+' / '+REWARDS.length+' gear colors unlocked';
  for(const reward of REWARDS){
@@ -357,7 +362,7 @@ function refreshWardrobe(){
   list.append(button);
  }
 }
-function openWardrobe(){if(!nearWardrobe())return;setMode('wardrobe');document.querySelector('#wardrobeStatus').textContent='Choose a glove color.';refreshWardrobe();gameAudio.emit('ui');}
+function openWardrobe(){if(!nearWardrobe())return;setMode('wardrobe');document.querySelector('#wardrobeStatus').textContent='Choose a glove color.';document.querySelector('#fashionStatus').textContent='Choose an existing virtual outfit. Free to wear.';refreshWardrobe();gameAudio.emit('ui');}
 function closeWardrobe(){setMode('explore');}
 document.querySelector('#wardrobeClose').onclick=closeWardrobe;
 

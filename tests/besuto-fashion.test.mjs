@@ -1,0 +1,1 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {COLLECTION,outfitAsset} from '../besuto-fashion.mjs';test('only existing canonical outfits selectable',()=>{assert.equal(COLLECTION.length,3);assert.equal(outfitAsset('rainwear'),'besuto-rainwear.glb');assert.equal(outfitAsset('../other'),null);assert.equal(outfitAsset('constructor'),null);});

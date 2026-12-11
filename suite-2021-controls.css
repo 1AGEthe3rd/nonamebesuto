@@ -90,3 +90,5 @@ body.touch-active #training, body.touch-active #context { display: none; }
 #peoplePanel{position:absolute;bottom:15%;left:50%;transform:translateX(-50%);width:min(440px,92vw);padding:16px;background:#101c20ef;border:1px solid #789a8b;border-radius:12px;pointer-events:auto}#peoplePanel header{display:flex;align-items:center;justify-content:space-between}#personName{color:#1bfd9c}#personRole{font-size:12px;color:#a9bdb3}#personLine{line-height:1.5;min-height:48px}
 
 #signalActions{flex-wrap:wrap}#peoplePanel{max-height:75dvh;overflow:auto}#coachStoryPanel{overscroll-behavior:contain}
+
+#fashionCollection{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#fashionCollection button{display:flex;flex-direction:column;gap:4px;text-align:left;min-width:0;padding:8px}#fashionCollection button[aria-pressed=true]{outline:2px solid #1bfd9c}#fashionCollection small{font-size:11px}#wardrobePanel h3{font-size:13px;margin:8px 0}#fashionStatus{font-size:12px;min-height:16px}@media(max-width:420px){#fashionCollection{grid-template-columns:1fr}}
