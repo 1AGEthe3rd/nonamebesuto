@@ -180,6 +180,20 @@ jobs:
                   if(await page.evaluate(()=>suiteReview.state().footstepCount)!==stopped)throw new Error('Footsteps continued after stop');
                 }
                 if(await page.locator('#touchRun').count())throw new Error('Run button must be removed');
+                const coach=await page.evaluate(()=>suiteReview.state().coach);
+                if(!coach)throw new Error('No accessible coach position');
+                await page.evaluate(p=>suiteReview.place(p.x,p.z+2.5),coach.position);
+                await page.waitForFunction(()=>suiteReview.state().coach.near);
+                if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
+                await page.waitForFunction(()=>suiteReview.state().mode==='coach');
+                await page.locator('#coachDemo').click();
+                await page.waitForFunction(()=>suiteReview.state().coach.demo);
+                await page.screenshot({path:'review/nnb-coach-'+name+'.png'});
+                await page.waitForFunction(()=>suiteReview.state().coach.completed>0);
+                await page.locator('#coachNext').click();
+                if(await page.evaluate(()=>suiteReview.state().coach.lesson)!==1)throw new Error('Coach next lesson failed');
+                await page.locator('#coachClose').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore');
                 await page.evaluate(()=>suiteReview.place(0,7));
                 await page.waitForFunction(()=>suiteReview.state().nearBag);
                 if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');

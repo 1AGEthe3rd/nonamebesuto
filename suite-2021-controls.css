@@ -68,3 +68,5 @@ body.touch-active #training, body.touch-active #context { display: none; }
 #bagRoundStart { pointer-events:auto;justify-self:center; }
 #bagRoundResults { background:#101718ed;padding:8px;border-radius:8px;line-height:1.45;font-size:12px; }
 @media(max-width:440px){#bagRoundStats{gap:5px;font-size:11px}#bagChallenge{width:53vw}#bagRoundStart{font-size:11px;padding:7px 8px}}
+
+#coachPanel{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(560px,90vw);background:#0b121bea;border:2px solid #d5ded5;border-radius:12px;padding:14px;pointer-events:auto;box-shadow:0 4px 0 #0009}#coachPanel header{font-size:11px;letter-spacing:.12em;color:#1bfd9c;margin-bottom:6px}#coachPanel strong{font-size:16px}#coachPanel p{margin:7px 0 10px;line-height:1.5}#coachActions{display:flex;gap:6px;flex-wrap:wrap}#coachStatus{display:block;margin-top:7px;color:#bde3bd;min-height:1.2em}@media(max-height:450px){#coachPanel{width:min(470px,70vw);padding:9px;bottom:8px}#coachPanel p{margin:4px 0}}
