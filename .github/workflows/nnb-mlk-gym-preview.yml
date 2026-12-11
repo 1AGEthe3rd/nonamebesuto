@@ -203,6 +203,7 @@ jobs:
                 }
                 await page.waitForFunction(()=>suiteReview.state().signal.game.status==='complete'&&suiteReview.state().progress.unlocked.includes('signal'));
                 await page.screenshot({path:'review/nnb-secret-signal-'+name+'.png'});
+                if(!await page.locator('#archiveEnter').isVisible())throw new Error('Earned archive entrance missing');
                 await page.locator('#signalClose').click();
                 await page.waitForFunction(()=>suiteReview.state().mode==='explore');
                 const coach=await page.evaluate(()=>suiteReview.state().coach);
@@ -234,6 +235,12 @@ jobs:
                 await page.locator('[data-reward="coach"]').click();
                 await page.waitForFunction(()=>suiteReview.state().progress.equipped==='coach'&&suiteReview.state().gear.colors.every(c=>c===0x31588b));
                 await page.screenshot({path:'review/nnb-gear-'+name+'.png'});
+                await page.locator('[data-outfit="balaclava"]').click();
+                await page.waitForFunction(()=>suiteReview.state().headwear==='balaclava'&&suiteReview.state().authoredVisible,{},{timeout:30000});
+                await page.waitForFunction(()=>suiteReview.state().gear.colors.every(c=>c===0x31588b));
+                await page.screenshot({path:'review/nnb-fashion-'+name+'.png'});
+                await page.locator('[data-outfit="rainwear"]').click();
+                await page.waitForFunction(()=>suiteReview.state().headwear==='rainwear'&&suiteReview.state().authoredVisible,{},{timeout:30000});
                 await page.locator('[data-reward="original"]').click();
                 await page.locator('#wardrobeClose').click();
                 await page.waitForFunction(()=>suiteReview.state().mode==='explore');
@@ -307,6 +314,10 @@ jobs:
                 await page.locator('#storyAction').click();
                 await page.waitForFunction(()=>suiteReview.state().story.complete&&suiteReview.state().progress.unlocked.includes('first-signal'));
                 await page.screenshot({path:'review/nnb-story-chapter-'+name+'.png'});
+                await page.locator('#storySwitch').click();
+                await page.locator('#storyAction').click();
+                await page.waitForFunction(()=>suiteReview.state().rhythm.started&&!suiteReview.state().rhythm.complete);
+                await page.screenshot({path:'review/nnb-rhythm-'+name+'.png'});
                 await page.locator('#storyBack').click();
                 await page.locator('#coachClose').click();
                 await page.waitForFunction(()=>suiteReview.state().mode==='explore');

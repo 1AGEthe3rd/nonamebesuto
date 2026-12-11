@@ -346,9 +346,9 @@ function nearWardrobe(){return !artTest&&mode==='explore'&&!!wardrobe?.near(play
 function renderWardrobe(){
  wardrobePanel.hidden=mode!=='wardrobe';
 }
-let fashionBusy=false;
+let fashionBusy=false,fashionSession=0;
 function refreshFashion(){const list=document.querySelector('#fashionCollection');list.replaceChildren();for(const outfit of COLLECTION){const button=document.createElement('button');button.type='button';button.dataset.outfit=outfit.id;button.disabled=fashionBusy||!authored;button.setAttribute('aria-pressed',String(activeHeadwear===outfit.id));const name=document.createElement('strong');name.textContent=outfit.title+(activeHeadwear===outfit.id?' · Wearing':'');const detail=document.createElement('small');detail.textContent=outfit.description;button.append(name,detail);button.onclick=()=>selectFashion(outfit.id);list.append(button);}}
-async function selectFashion(id){if(mode!=='wardrobe'||fashionBusy||!outfitAsset(id)||id===activeHeadwear)return;fashionBusy=true;refreshFashion();const status=document.querySelector('#fashionStatus');status.textContent='Loading outfit…';try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs');const response=await fetch('./assets/besuto/'+outfitAsset(id));if(!response.ok)throw Error('Asset unavailable');const next=await loadAuthoredBesuto(THREE,await response.blob());if(mode!=='wardrobe'){status.textContent='Outfit change cancelled.';return;}const previous=authored;next.root.visible=false;scene.add(next.root);authored=next;activeHeadwear=id;syncVisual(next);applyGear();scene.remove(previous.root);const url=new URL(location.href);url.searchParams.set('headwear',id);history.replaceState(null,'',url.href);status.textContent='Outfit equipped.';gameAudio.emit('ui');}catch{status.textContent='Could not load outfit. Your current outfit is unchanged.';}finally{fashionBusy=false;refreshFashion();}}
+async function selectFashion(id){if(mode!=='wardrobe'||fashionBusy||!outfitAsset(id)||id===activeHeadwear)return;fashionBusy=true;const session=fashionSession;refreshFashion();const status=document.querySelector('#fashionStatus');status.textContent='Loading outfit…';try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs');const response=await fetch('./assets/besuto/'+outfitAsset(id));if(!response.ok)throw Error('Asset unavailable');const next=await loadAuthoredBesuto(THREE,await response.blob());if(mode!=='wardrobe'||session!==fashionSession){status.textContent='Outfit change cancelled.';return;}const previous=authored;syncVisual(next);next.setGloveColor(progress.reward()?.color);next.root.visible=previous.root.visible;scene.add(next.root);authored=next;activeHeadwear=id;scene.remove(previous.root);const url=new URL(location.href);url.searchParams.set('headwear',id);history.replaceState(null,'',url.href);status.textContent='Outfit equipped.';gameAudio.emit('ui');}catch{status.textContent='Could not load outfit. Your current outfit is unchanged.';}finally{fashionBusy=false;refreshFashion();}}
 function refreshWardrobe(){
  refreshFashion();
  const list=document.querySelector('#wardrobeRewards');list.replaceChildren();
@@ -363,7 +363,7 @@ function refreshWardrobe(){
  }
 }
 function openWardrobe(){if(!nearWardrobe())return;setMode('wardrobe');document.querySelector('#wardrobeStatus').textContent='Choose a glove color.';document.querySelector('#fashionStatus').textContent='Choose an existing virtual outfit. Free to wear.';refreshWardrobe();gameAudio.emit('ui');}
-function closeWardrobe(){setMode('explore');}
+function closeWardrobe(){fashionSession++;setMode('explore');}
 document.querySelector('#wardrobeClose').onclick=closeWardrobe;
 
 const spaceGame=new BesutoSpace({storage:musicStorage}),runGame=new BesutoRun({storage:musicStorage}),boxingGame=new BesutoBoxing({storage:musicStorage});
