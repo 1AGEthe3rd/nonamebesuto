@@ -37,6 +37,7 @@
   <button data-hold="guard">Guard</button><button data-hold="slip">Slip</button>
   <button data-action="exit">Exit</button>
  </div>
+ <section id="peoplePanel" hidden aria-label="Conversation"><header><strong id="personName"></strong><button id="personClose" type="button">Leave</button></header><p id="personRole"></p><p id="personLine" role="status"></p><button id="personNext" type="button">Next</button></section>
  <section id="signalPanel" hidden aria-label="Secret Signal puzzle">
   <header><strong>ベスト · SECRET SIGNAL</strong><button type="button" id="signalClose">Leave</button></header>
   <p id="signalText" role="status"></p><div id="signalClue"></div>
@@ -150,6 +151,7 @@ import { BesutoBoxing, drawBoxing } from './besuto-boxing-arcade.mjs';
 import { BesutoProgress, REWARDS, createWardrobe } from './besuto-progress.mjs';
 import { NNBJournal } from './besuto-journal.mjs';
 import { NNBCollection, TOKENS, createCollectibles } from './besuto-collectibles.mjs';
+import { createPeople, dialogue } from './besuto-people.mjs';
 import { archiveUnlocked } from './besuto-archive.mjs';
 import { SecretSignal, SIGNALS, createSignalTerminal } from './besuto-signal.mjs';
 import { BesutoStory, CHAPTER, RhythmChapter, CHAPTER_TWO } from './besuto-story.mjs';
@@ -210,6 +212,7 @@ const boxingCabinet=createSpaceCabinet(THREE,scene,walkableFloor,{title:'BESUTO 
 const wardrobe=createWardrobe(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,coach?.spot].filter(Boolean));
 const collectibles=createCollectibles(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,coach?.spot,wardrobe?.spot,{x:0,z:4},{x:19,z:28.75},{x:0,z:18}].filter(Boolean));
 const signalTerminal=createSignalTerminal(THREE,scene,walkableFloor,collectibles.items.map(i=>i.spot));
+const residents=createPeople(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,coach?.spot,wardrobe?.spot,{x:0,z:4},{x:19,z:28.75},{x:0,z:18},...collectibles.items.filter(i=>i.spot.level==='ground').map(i=>i.spot)].filter(Boolean));
 scene.add(player);
 const shadowSurface=document.createElement('canvas');
 shadowSurface.width=shadowSurface.height=64;
@@ -266,6 +269,13 @@ const gameAudio=createGameAudio({storage:musicStorage});
 const progress=new BesutoProgress(musicStorage);
 const signal=new SecretSignal();
 const signalPanel=document.querySelector('#signalPanel'),signalKeys=document.querySelector('#signalKeys');
+let activePerson=null,personLines=[],personIndex=0,peopleTime=0;
+const peoplePanel=document.querySelector('#peoplePanel');
+function nearPerson(){return !artTest&&mode==='explore'?residents.near(player.position,support):null;}
+function renderPerson(){if(!activePerson)return;document.querySelector('#personName').textContent=activePerson.person.name;document.querySelector('#personRole').textContent=activePerson.person.role;document.querySelector('#personLine').textContent=personLines[personIndex];document.querySelector('#personNext').textContent=personIndex+1<personLines.length?'Next':'Done';}
+function openPerson(){activePerson=nearPerson();if(!activePerson)return;personLines=dialogue(activePerson.person.id,progress.snapshot().unlocked);personIndex=0;setMode('person');renderPerson();gameAudio.emit('ui');}
+function closePerson(){activePerson=null;setMode('explore');}
+document.querySelector('#personClose').onclick=closePerson;document.querySelector('#personNext').onclick=()=>{if(mode!=='person')return;if(++personIndex>=personLines.length)closePerson();else renderPerson();};
 function nearSignal(){return !artTest&&mode==='explore'&&!!signalTerminal?.near(player.position,support);}
 function openSignal(){if(!nearSignal())return;signal.reset();setMode('signal');renderSignal();gameAudio.emit('ui');}
 function closeSignal(){signal.reset();setMode('explore');}
@@ -495,6 +505,7 @@ function reset(){
  clearInteractionInput();boxing.reset();previousStrike=null;
 }
 function interact(){
+ if(mode==='person'){closePerson();return;}
  if(mode==='signal'){closeSignal();return;}
  if(mode==='wardrobe'){closeWardrobe();return;}
  if(mode==='arcade'){closeArcade();return;}
@@ -509,6 +520,7 @@ function interact(){
   setTimeout(()=>location.assign(destination),matchMedia('(prefers-reduced-motion: reduce)').matches?0:150);
   return;
  }
+ if(nearPerson()){openPerson();return;}
  if(nearSignal()){openSignal();return;}
  if(nearWardrobe()){openWardrobe();return;}
  if(nearArcade()){openArcade();return;}
@@ -527,6 +539,7 @@ function interact(){
  setMode('boxing');
 }
 function togglePause(){
+ if(mode==='person'){closePerson();return;}
  if(mode==='signal'){closeSignal();return;}
  if(journalOpen){closeJournal();return;}
  if(mode==='wardrobe'){closeWardrobe();return;}
@@ -568,7 +581,7 @@ for(const eventName of ['pointerup','pointercancel','lostpointercapture']){
  });
 }
 renderer.domElement.addEventListener('pointermove',event=>{
- if(event.pointerId!==dragPointer||mode==='paused'||mode==='plan'||mode==='coach'||mode==='arcade'||mode==='wardrobe'||mode==='signal')return;
+ if(event.pointerId!==dragPointer||mode==='paused'||mode==='plan'||mode==='coach'||mode==='arcade'||mode==='wardrobe'||mode==='signal'||mode==='person')return;
  const factor=(event.pointerType==='touch'?.0054:.0035)*sensitivity;
  yaw-=(event.clientX-lastDragX)*factor;
  pitch=THREE.MathUtils.clamp(pitch+(event.clientY-lastDragY)*factor,-.38,.78);
@@ -583,6 +596,7 @@ const radius=.64, height=5.25;
 function moveAxis(x,z){
  const floor=walkableFloor(x,z,support,radius,height);
  if(!floor)return;
+ if(floor.kind==='ground'&&residents.people.some(n=>Math.hypot(x-n.spot.x,z-n.spot.z)<1.15&&Math.hypot(x-n.spot.x,z-n.spot.z)<=Math.hypot(player.position.x-n.spot.x,player.position.z-n.spot.z)))return;
  if(floor.kind==='deck'&&signalTerminal){const p=signalTerminal.spot;const before=Math.hypot(player.position.x-p.x,player.position.z-p.z),after=Math.hypot(x-p.x,z-p.z);if(after<1.25&&after<=before)return;}
  // A swinging bag can overlap the player after a hit. Permit movement out of
  // an existing overlap, but never permit movement deeper into the bag.
@@ -660,6 +674,7 @@ function update(dt){
  if(pressed.has('KeyG')||edges.includes(8))grid.visible=!grid.visible;
  if(pressed.has('KeyR')){reset();return;}
  if(pressed.has('KeyE')||edges.includes(5)){interact();return;}
+ if(mode==='person')return;
  if(mode==='signal'){for(let i=0;i<4;i++)if(pressed.has('Digit'+(i+1)))signalPress(i);return;}
  if(mode==='wardrobe')return;
  if(mode==='arcade'){updateArcade(dt,input);return;}
@@ -668,7 +683,7 @@ function update(dt){
   if(coach&&coach.demo.completed>coachWatched){coachWatched=coach.demo.completed;observeReward('coach',{completed:coachWatched});logActivity('coach',1);coachStatus.textContent='Nice! Try it at the heavy bag.';gameAudio.emit('ui');}
   return;
  }
- if(mode==='explore')coach?.update(dt,player.position,false);
+ if(mode==='explore'){coach?.update(dt,player.position,false);peopleTime+=dt;residents.update(peopleTime,player.position);}
  if(mode==='explore'||mode==='boxing'){
   const response=(axis)=>Math.sign(axis)*Math.abs(axis)**1.35;
   // Right stick controls the third-person camera orbit, not the facing direction.
@@ -742,21 +757,21 @@ function update(dt){
  }
 }
 function render(dt){
- renderRound();renderArcade();renderWardrobe();signalPanel.hidden=mode!=='signal';
+ renderRound();renderArcade();renderWardrobe();signalPanel.hidden=mode!=='signal';peoplePanel.hidden=mode!=='person';
  if(hudMode!==mode){
   hudMode=mode;
-  touchRoot.hidden=mode==='paused'||mode==='plan'||mode==='coach'||mode==='arcade'||mode==='wardrobe'||mode==='signal';
+  touchRoot.hidden=mode==='paused'||mode==='plan'||mode==='coach'||mode==='arcade'||mode==='wardrobe'||mode==='signal'||mode==='person';
   coachPanel.hidden=mode!=='coach';
   touchLook.hidden=mode!=='explore';
   for(const node of boxingTouch)node.hidden=mode!=='boxing';
   training.hidden=mode!=='boxing';
   paused.hidden=mode!=='paused'||journalOpen;
  }
- const leaving=nearExit(),talking=nearCoach(),playing=nearArcade(),dressing=nearWardrobe(),decoding=nearSignal();
- context.hidden=touchInteract.hidden=mode!=='explore'||!(nearBag||leaving||talking||playing||dressing||decoding);
+ const leaving=nearExit(),talking=nearCoach(),playing=nearArcade(),dressing=nearWardrobe(),decoding=nearSignal(),resident=nearPerson();
+ context.hidden=touchInteract.hidden=mode!=='explore'||!(nearBag||leaving||talking||playing||dressing||decoding||resident);
  if(!context.hidden){
-  const label=leaving?'Exit to HQ1':decoding?'Inspect':dressing?'Gear':playing?'Play':talking?'Talk':'Train';
-  context.textContent='E · '+(leaving||talking||playing||dressing||decoding?label:'Train at heavy bag');
+  const label=leaving?'Exit to HQ1':resident?'Talk to '+resident.person.name:decoding?'Inspect':dressing?'Gear':playing?'Play':talking?'Talk':'Train';
+  context.textContent='E · '+(leaving||talking||playing||dressing||decoding||resident?label:'Train at heavy bag');
   touchInteract.textContent=label;
  }
  contactShadow.position.copy(player.position);contactShadow.position.y+=.026;
@@ -839,7 +854,7 @@ const testMode=previewFlags.get('test')==='1';
 const manual=testMode&&previewFlags.get('manual')==='1';
 if(testMode){
  window.suiteReview={
-  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),round:bagRound.snapshot(),journal:journal.snapshot(),story:storyState(),rhythm:rhythm.snapshot(storyEvidence()),signal:signalTerminal?{position:signalTerminal.spot,near:nearSignal(),game:signal.state()}:null,collection:{...collection.snapshot(),placements:collectibles.items.map(i=>({id:i.token.id,...i.spot,visible:i.root.visible}))},progress:progress.snapshot(),gear:authored?.gearState(),wardrobe:wardrobe?{position:wardrobe.spot,near:nearWardrobe()}:null,arcade:spaceCabinet?{position:spaceCabinet.spot,near:nearArcade()==='space',game:spaceGame.state()}:null,runArcade:runCabinet?{position:runCabinet.spot,near:nearArcade()==='run',game:runGame.state()}:null,boxingArcade:boxingCabinet?{position:boxingCabinet.spot,near:nearArcade()==='boxing',game:boxingGame.state()}:null,coach:coach?{position:coach.spot,near:nearCoach(),lesson:coachLesson,demo:coach.demo.active,completed:coach.demo.completed}:null,footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),round:bagRound.snapshot(),journal:journal.snapshot(),people:residents.people.map(n=>({id:n.person.id,position:n.spot})),story:storyState(),rhythm:rhythm.snapshot(storyEvidence()),signal:signalTerminal?{position:signalTerminal.spot,near:nearSignal(),game:signal.state()}:null,collection:{...collection.snapshot(),placements:collectibles.items.map(i=>({id:i.token.id,...i.spot,visible:i.root.visible}))},progress:progress.snapshot(),gear:authored?.gearState(),wardrobe:wardrobe?{position:wardrobe.spot,near:nearWardrobe()}:null,arcade:spaceCabinet?{position:spaceCabinet.spot,near:nearArcade()==='space',game:spaceGame.state()}:null,runArcade:runCabinet?{position:runCabinet.spot,near:nearArcade()==='run',game:runGame.state()}:null,boxingArcade:boxingCabinet?{position:boxingCabinet.spot,near:nearArcade()==='boxing',game:boxingGame.state()}:null,coach:coach?{position:coach.spot,near:nearCoach(),lesson:coachLesson,demo:coach.demo.active,completed:coach.demo.completed}:null,footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
    speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
    camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
   step(frames=1){
