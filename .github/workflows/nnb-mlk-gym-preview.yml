@@ -166,13 +166,18 @@ jobs:
                   await page.keyboard.down('z');await page.keyboard.down('w');
                   try{
                     await page.waitForFunction(()=>suiteReview.state().gait?.weight>.65,{},{timeout:6000});
+                    const stepStart=await page.evaluate(()=>suiteReview.state().footstepCount);
                     const first=await page.evaluate(()=>suiteReview.state().gait);
                     await page.waitForFunction(p=>Math.abs(suiteReview.state().gait.phase-p)>.1,first.phase,{timeout:5000});
                     const second=await page.evaluate(()=>suiteReview.state().gait);
                     if(!second.feet.flat().every(Number.isFinite))throw new Error('Invalid gait joints');
+                    await page.waitForFunction(n=>suiteReview.state().footstepCount>n,stepStart,{timeout:5000});
                     await page.screenshot({path:'review/nnb-walk-gait-desktop.png'});
                   }finally{await page.keyboard.up('w');await page.keyboard.up('z');}
                   await page.waitForFunction(()=>suiteReview.state().gait?.weight<.05);
+                  const stopped=await page.evaluate(()=>suiteReview.state().footstepCount);
+                  await page.waitForTimeout(500);
+                  if(await page.evaluate(()=>suiteReview.state().footstepCount)!==stopped)throw new Error('Footsteps continued after stop');
                 }
                 if(await page.locator('#touchRun').count())throw new Error('Run button must be removed');
                 await page.evaluate(()=>suiteReview.place(0,7));

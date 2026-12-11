@@ -1,3 +1,4 @@
+import {treadHeight} from './besuto-gait.mjs';
 // Scene units are feet. The storefront faces +Z. Local +X points right when
 // looking in from the street (toward -Z). The ground slab at the facade is Y=0.
 export const suite2021 = Object.freeze({
@@ -412,8 +413,7 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
    const floor=floorAt(x,z,support,0);
    if(!floor)return null;
    if(support==='stair'&&Math.abs(x-stairStart.x)<2&&z>=stairEnd.z&&z<=stairStart.z){
-    const t=Math.max(0,Math.min(1,(stairStart.z-z)/stairRun));
-    return {y:deckY*Math.ceil(t*steps-1e-9)/steps,material:'wood'};
+    return {y:treadHeight(z,stairStart.z,stairEnd.z,deckY,steps),material:'wood'};
    }
    return {y:floor.y,material:floor.kind==='deck'?(z<flooringTransition?'carpet':'wood'):'concrete'};
   }

@@ -254,10 +254,15 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       // Restore animation values before mixing so an unchanged animation channel cannot retain our IK override.
       posedBones.forEach((bone,i)=>bone.quaternion.copy(animationQuaternions[i]));
       if(hips&&animationHip)hips.position.copy(animationHip);
+      const previousRunPhase=(actions[2].time/clips[2].duration)%1;
       mixer.update(dt);
+      const runPhase=(actions[2].time/clips[2].duration)%1;
       posedBones.forEach((bone,i)=>animationQuaternions[i].copy(bone.quaternion));
       if(hips)animationHip.copy(hips.position);
       poseWalk(dt,speed,training);
+      if(!training?.active&&speed>7.5&&walkWeight<=.35){
+        for(const side of contactSides(previousRunPhase,runPhase))stepContacts.push({side,speed});
+      }
       poseBoxing(dt,training);
     },
   };
