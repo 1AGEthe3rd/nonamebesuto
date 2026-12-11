@@ -38,5 +38,5 @@ export function upperBodyPose(phase,speed,turn=0){
 }
 export function treadHeight(z,start,end,height,steps){
  const ratio=clamp((start-z)/(start-end),0,1);
- return height*Math.ceil(ratio*steps-1e-9)/steps;
+ return height*Math.max(0,Math.ceil(ratio*steps-1e-9))/steps;
 }

@@ -37,7 +37,13 @@
   <button data-hold="guard">Guard</button><button data-hold="slip">Slip</button>
   <button data-action="exit">Exit</button>
  </div>
- <div id="paused" hidden><button data-action="resume">Resume</button></div>
+ <div id="paused" hidden><button data-action="resume">Resume</button>
+ <section id="musicPanel" aria-label="Soundtrack" style="display:grid;gap:8px;margin-top:10px">
+  <span data-music-status aria-live="polite"></span>
+  <button type="button" data-music-toggle aria-pressed="true">Music: On</button>
+  <button type="button" data-music-next>Next track</button>
+  <label>Music volume <input data-music-volume type="range" min="0" max="1" step=".05" value=".22"></label>
+ </section></div>
  <div id="touchControls" aria-label="Touch controls">
   <button type="button" class="stick" data-stick="move" aria-label="Move"><span></span></button>
   <button type="button" class="stick" data-stick="look" aria-label="Camera"><span></span></button>
@@ -97,6 +103,7 @@ import { createCharacter } from './suite-2021-character.mjs';
 import { createSuite2021Property } from './suite-2021-property.mjs';
 import { BESUTO_OUTFITS, DEFAULT_BESUTO_OUTFIT, besutoTravelState, hq1FromBesuto } from './shared/besuto-travel.mjs';
 import { addTrainingPresentation } from './suite-2021-presentation.mjs';
+import { createMusicPlayer } from './besuto-music.mjs';
 
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.09,400);
 camera.position.set(0,5.5,23);
@@ -193,6 +200,11 @@ const heldActions=new Set();
 const context=document.querySelector('#context');
 const training=document.querySelector('#training');
 const paused=document.querySelector('#paused');
+let musicStorage;try{musicStorage=localStorage;}catch{}
+const music=createMusicPlayer(document.querySelector('#musicPanel'),{storage:musicStorage});
+document.addEventListener('visibilitychange',()=>music.suspend(document.hidden||travelling));
+addEventListener('pagehide',()=>music.suspend(true));
+addEventListener('pageshow',()=>music.suspend(document.hidden));
 
 function unlockSound(){
  if(!audio&&window.AudioContext)audio=new AudioContext();
@@ -214,8 +226,8 @@ function footstepSound(material,speed){
  gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.0001,now+.10);
  source.connect(filter).connect(gain).connect(audio.destination);source.start(now);
 }
-addEventListener('pointerdown',unlockSound,{passive:true});
-addEventListener('keydown',unlockSound);
+addEventListener('pointerdown',()=>{unlockSound();music.gesture();},{passive:true});
+addEventListener('keydown',()=>{unlockSound();music.gesture();});
 function impactSound(strength){
  if(audio?.state!=='running')return;
  const tone=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime;
@@ -253,7 +265,8 @@ function interact(){
  if(mode==='boxing'){setMode('explore');nearBag=true;return;}
  if(nearExit()&&!travelling){
   travelling=true;velocity.set(0,0,0);touch.clear();
-  document.querySelector('#travelFade').hidden=false;
+  music.suspend(true);
+   document.querySelector('#travelFade').hidden=false;
   const outfit=artTest?.headwear??activeHeadwear??travelState.headwear;
   const destination=hq1FromBesuto(location,{...travelState,headwear:outfit});
   setTimeout(()=>location.assign(destination),matchMedia('(prefers-reduced-motion: reduce)').matches?0:150);
@@ -555,7 +568,7 @@ const testMode=previewFlags.get('test')==='1';
 const manual=testMode&&previewFlags.get('manual')==='1';
 if(testMode){
  window.suiteReview={
-  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
    speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
    camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
   step(frames=1){
@@ -578,6 +591,7 @@ if(startupReady){
   clearInteractionInput();
   clock.start();
   document.querySelector('#hud').hidden=false;
+   music.ready();
   if(manual)window.suiteReview.step();
   else tick();
  });
