@@ -43,7 +43,8 @@
   <button type="button" data-music-toggle aria-pressed="true">Music: On</button>
   <button type="button" data-music-next>Next track</button>
   <label>Music volume <input data-music-volume type="range" min="0" max="1" step=".05" value=".22"></label>
- </section></div>
+ </section>
+ <section id="sfxPanel" aria-label="Sound effects"><button type="button" id="sfxToggle" aria-pressed="true">Effects: On</button><label>Effects volume <input id="sfxVolume" type="range" min="0" max="1" step=".05" value=".65"></label></section></div>
  <div id="touchControls" aria-label="Touch controls">
   <button type="button" class="stick" data-stick="move" aria-label="Move"><span></span></button>
   <button type="button" class="stick" data-stick="look" aria-label="Camera"><span></span></button>
@@ -104,6 +105,7 @@ import { createSuite2021Property } from './suite-2021-property.mjs';
 import { BESUTO_OUTFITS, DEFAULT_BESUTO_OUTFIT, besutoTravelState, hq1FromBesuto } from './shared/besuto-travel.mjs';
 import { addTrainingPresentation } from './suite-2021-presentation.mjs';
 import { createMusicPlayer } from './besuto-music.mjs';
+import { createGameAudio } from './besuto-audio.mjs';
 
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.09,400);
 camera.position.set(0,5.5,23);
@@ -192,7 +194,7 @@ bracket.updateMatrixWorld();
 const bagCenter=new THREE.Vector3(), bagMotion=new THREE.Vector2();
 const glove=new THREE.Vector3(), previousGlove=new THREE.Vector3();
 
-let audio,footNoise,footstepCount=0,contactCount=0, previousStrike=null;
+let footstepCount=0,contactCount=0, previousStrike=null;
 let yaw=0,pitch=.22,support='ground',resumeMode='explore';
 let padStrikeArmed=false;
 const sensitivity=travelState.lookSensitivity;
@@ -206,36 +208,22 @@ document.addEventListener('visibilitychange',()=>music.suspend(document.hidden||
 addEventListener('pagehide',()=>music.suspend(true));
 addEventListener('pageshow',()=>music.suspend(document.hidden));
 
-function unlockSound(){
- if(!audio&&window.AudioContext)audio=new AudioContext();
- if(audio?.state==='suspended')audio.resume().catch(()=>{});
-}
-// Small synthesized heel/toe impulses; no music or downloaded sound assets.
-function footstepSound(material,speed){
- if(audio?.state!=='running')return;
- const now=audio.currentTime;
- if(!footNoise){
-  footNoise=audio.createBuffer(1,Math.ceil(audio.sampleRate*.12),audio.sampleRate);
-  const samples=footNoise.getChannelData(0);
-  for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*(1-i/samples.length);
- }
- const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();
- source.buffer=footNoise;filter.type='lowpass';
- filter.frequency.value=material==='carpet'?280:material==='wood'?1050:1650;
- const volume=(material==='carpet'?.028:material==='wood'?.065:.05)*Math.min(1.2,.65+speed/12);
- gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.0001,now+.10);
- source.connect(filter).connect(gain).connect(audio.destination);source.start(now);
-}
+const gameAudio=createGameAudio({storage:musicStorage});
+const sfxToggle=document.querySelector('#sfxToggle'),sfxVolume=document.querySelector('#sfxVolume');
+function refreshSfx(){const state=gameAudio.state();sfxToggle.textContent=state.enabled?'Effects: On':'Effects: Off';sfxToggle.setAttribute('aria-pressed',String(state.enabled));sfxVolume.value=String(state.volume);}
+refreshSfx();
+sfxToggle.addEventListener('click',()=>{gameAudio.setEnabled(!gameAudio.state().enabled);refreshSfx();});
+sfxVolume.addEventListener('input',()=>gameAudio.setVolume(sfxVolume.value));
+function unlockSound(){gameAudio.unlock();}
 addEventListener('pointerdown',()=>{unlockSound();music.gesture();},{passive:true});
 addEventListener('keydown',()=>{unlockSound();music.gesture();});
-function impactSound(strength){
- if(audio?.state!=='running')return;
- const tone=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime;
- tone.type='triangle';tone.frequency.setValueAtTime(109,t);
- tone.frequency.exponentialRampToValueAtTime(42,t+.12);
- gain.gain.setValueAtTime(strength*.011,t);
- gain.gain.exponentialRampToValueAtTime(.0001,t+.14);
- tone.connect(gain).connect(audio.destination);tone.start(t);tone.stop(t+.15);
+document.addEventListener('visibilitychange',()=>gameAudio.suspend(document.hidden||travelling));
+addEventListener('pagehide',()=>gameAudio.suspend(true));
+addEventListener('pageshow',()=>gameAudio.suspend(document.hidden));
+function footstepSound(material,speed){gameAudio.emit('step',{material,speed});}
+function bagAudio(name,strength){
+ const dx=bagCenter.x-player.position.x,dz=bagCenter.z-player.position.z;
+ gameAudio.emit(name,{strength,distance:Math.hypot(dx,dz),side:Math.max(-1,Math.min(1,(dx*Math.cos(yaw)-dz*Math.sin(yaw))/7))});
 }
 function clearInteractionInput(){
  touch.clear();controls.clear();heldActions.clear();
@@ -246,6 +234,8 @@ function setMode(next){
  clearInteractionInput();
  if(next==='explore'||next==='boxing'){boxing.reset();previousStrike=null;}
  mode=next;
+ if(next==='boxing')gameAudio.emit('bell');
+ else if(next==='paused'||next==='explore')gameAudio.emit('ui');
  if(next==='explore'||next==='boxing')renderer.domElement.focus({preventScroll:true});
 }
 function syncVisual(model){
@@ -265,7 +255,7 @@ function interact(){
  if(mode==='boxing'){setMode('explore');nearBag=true;return;}
  if(nearExit()&&!travelling){
   travelling=true;velocity.set(0,0,0);touch.clear();
-  music.suspend(true);
+  music.suspend(true);gameAudio.suspend(true);
    document.querySelector('#travelFade').hidden=false;
   const outfit=artTest?.headwear??activeHeadwear??travelState.headwear;
   const destination=hq1FromBesuto(location,{...travelState,headwear:outfit});
@@ -371,6 +361,7 @@ function updateBag(dt, strike){
  if(strike&&strike!==previousStrike){
   getGlove(strike.side,previousGlove);
   previousStrike=strike;
+  gameAudio.emit('swish',{strength:strike.strength});
  }
  if(strike){
   getGlove(strike.side,glove);
@@ -381,7 +372,8 @@ function updateBag(dt, strike){
    const dx=bagCenter.x-player.position.x,dz=bagCenter.z-player.position.z;
    const force=strike.strength/Math.max(.1,Math.hypot(dx,dz));
    bagMotion.x-=dz*force*.047;bagMotion.y+=dx*force*.047;
-   impactSound(strike.strength);
+   bagAudio('impact',strike.strength);
+   bagAudio('chain',strike.strength);
   }
   previousGlove.copy(glove);
  }else previousStrike=null;
@@ -394,6 +386,7 @@ const punchInputs=[['KeyJ',0,'jab'],['KeyK',1,'cross'],['KeyU',2,'hook'],['KeyI'
 const clock=new THREE.Clock();
 function update(dt){
  if(travelling)return;
+ gameAudio.ambience({inside:player.position.z<28.75,paused:mode==='paused'||mode==='plan'});
  if(artTest?.inspecting){
   const input=controls.sample(touch,navigator.getGamepads?.());
   if(input.pressed.has('Escape'))artTest.exitInspection();
@@ -568,7 +561,7 @@ const testMode=previewFlags.get('test')==='1';
 const manual=testMode&&previewFlags.get('manual')==='1';
 if(testMode){
  window.suiteReview={
-  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
    speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
    camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
   step(frames=1){
@@ -591,7 +584,7 @@ if(startupReady){
   clearInteractionInput();
   clock.start();
   document.querySelector('#hud').hidden=false;
-   music.ready();
+   music.ready();gameAudio.ready();
   if(manual)window.suiteReview.step();
   else tick();
  });

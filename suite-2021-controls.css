@@ -55,3 +55,8 @@ body.touch-active #training, body.touch-active #context { display: none; }
   #fightButtons button { min-height:40px; }
   #touchSlip { bottom:calc(var(--bottom) + 93px); }
 }
+
+#paused { width:min(280px,90vw);max-height:85dvh;overflow:auto;top:50%;transform:translate(-50%,-50%); }
+#sfxPanel { display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #ffffff25; }
+#paused label { display:grid;gap:4px; }
+#paused input[type=range] { width:100%;accent-color:#1bfd9c; }
