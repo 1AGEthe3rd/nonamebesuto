@@ -72,22 +72,21 @@ export function drawSpace(ctx,game){
   ctx.fillText('BEST '+game.best,w/2,121);ctx.textAlign='left';
  }
 }
-export function createSpaceCabinet(THREE,scene,floor){
- const candidates=[[-5,22],[-14,19],[-22,20]];
+export function createSpaceCabinet(THREE,scene,floor,{title='BESUTO SPACE',candidates=[[-5,22],[-14,19],[-22,20]],paint=drawSpace,game=new BesutoSpace(),accent=0x253356,avoid=[]}={}){
  let spot;
- for(const [x,z] of candidates){const f=floor(x,z,'ground',1.2,6);const approach=floor(x,z+2.7,'ground',.7,5.3);if(f&&approach&&f.kind==='ground'&&approach.kind==='ground'){spot={x,y:f.y,z};break;}}
+ for(const [x,z] of candidates){if(avoid.some(p=>Math.hypot(x-p.x,z-p.z)<5))continue;const f=floor(x,z,'ground',1.2,6);const approach=floor(x,z+2.7,'ground',.7,5.3);if(f&&approach&&f.kind==='ground'&&approach.kind==='ground'){spot={x,y:f.y,z};break;}}
  if(!spot)return null;
- const root=new THREE.Group();root.name='NNB Besuto Space arcade cabinet';root.position.set(spot.x,spot.y,spot.z);
+ const root=new THREE.Group();root.name='NNB '+title+' arcade cabinet';root.position.set(spot.x,spot.y,spot.z);
  const mat=color=>new THREE.MeshStandardMaterial({color,roughness:.72});
- const black=mat(0x10151d),green=mat(0x1bfd9c),navy=mat(0x253356),white=mat(0xe6e7df);
+ const black=mat(0x10151d),green=mat(0x1bfd9c),navy=mat(accent),white=mat(0xe6e7df);
  function box(w,h,d,x,y,z,m){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);root.add(mesh);return mesh;}
  box(2.05,4.9,1.65,0,2.45,0,black);box(.12,4.8,1.72,-1.0,2.45,0,navy);box(.12,4.8,1.72,1.0,2.45,0,navy);
  box(2.12,.13,1.75,0,4.92,0,green);box(1.82,.42,.18,0,4.50,.87,green);
- const marquee=document.createElement('canvas');marquee.width=256;marquee.height=64;let m=marquee.getContext('2d');m.fillStyle='#10151d';m.fillRect(0,0,256,64);m.fillStyle='#1bfd9c';m.font='bold 25px monospace';m.textAlign='center';m.fillText('BESUTO SPACE',128,39);
+ const marquee=document.createElement('canvas');marquee.width=256;marquee.height=64;let m=marquee.getContext('2d');m.fillStyle='#10151d';m.fillRect(0,0,256,64);m.fillStyle='#1bfd9c';m.font='bold 25px monospace';m.textAlign='center';m.fillText(title,128,39);
  const banner=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(marquee)});
  box(1.76,.40,.06,0,4.50,.99,banner);
  const screen=document.createElement('canvas');screen.width=SPACE_WIDTH;screen.height=SPACE_HEIGHT;
- drawSpace(screen.getContext('2d'),new BesutoSpace());
+ paint(screen.getContext('2d'),game);
  const texture=new THREE.CanvasTexture(screen);texture.magFilter=THREE.NearestFilter;
  box(1.7,1.28,.09,0,3.48,.88,new THREE.MeshBasicMaterial({map:texture}));
  box(2.08,.25,1.0,0,2.55,1.02,navy);

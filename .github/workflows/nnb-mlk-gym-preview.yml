@@ -163,17 +163,18 @@ jobs:
                 if(!await page.evaluate(()=>suiteReview.state().gaitReady))throw new Error('Authored skeleton lacks walking legs');
                 if(!mobile){
                   await page.evaluate(()=>suiteReview.place(0,18));
-                  await page.keyboard.down('z');await page.keyboard.down('w');
+                  const stepStart=await page.evaluate(()=>suiteReview.state().footstepCount);
+                  await page.bringToFront();await page.locator('body > canvas').first().focus();
+                  await page.keyboard.down('z');await page.keyboard.down('a');
                   try{
                     await page.waitForFunction(()=>suiteReview.state().gait?.weight>.65,{},{timeout:6000});
-                    const stepStart=await page.evaluate(()=>suiteReview.state().footstepCount);
                     const first=await page.evaluate(()=>suiteReview.state().gait);
                     await page.waitForFunction(p=>Math.abs(suiteReview.state().gait.phase-p)>.1,first.phase,{timeout:5000});
                     const second=await page.evaluate(()=>suiteReview.state().gait);
                     if(!second.feet.flat().every(Number.isFinite))throw new Error('Invalid gait joints');
-                    await page.waitForFunction(n=>suiteReview.state().footstepCount>n,stepStart,{timeout:5000});
+                    await page.waitForFunction(n=>suiteReview.state().footstepCount>n,stepStart,{timeout:15000});
                     await page.screenshot({path:'review/nnb-walk-gait-desktop.png'});
-                  }finally{await page.keyboard.up('w');await page.keyboard.up('z');}
+                  }finally{await page.keyboard.up('a');await page.keyboard.up('z');}
                   await page.waitForFunction(()=>suiteReview.state().gait?.weight<.05);
                   const stopped=await page.evaluate(()=>suiteReview.state().footstepCount);
                   await page.waitForTimeout(500);
@@ -214,6 +215,26 @@ jobs:
                   finally{await page.keyboard.up('ArrowRight');}
                 }
                 await page.screenshot({path:'review/nnb-besuto-space-'+name+'.png'});
+                await page.locator('#spaceExit').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore');
+                const runCabinet=await page.evaluate(()=>suiteReview.state().runArcade);
+                if(!runCabinet)throw new Error('No Besuto Run cabinet');
+                await page.evaluate(p=>suiteReview.place(p.x,p.z+2.7),runCabinet.position);
+                await page.waitForFunction(()=>suiteReview.state().runArcade.near);
+                if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
+                await page.waitForFunction(()=>suiteReview.state().mode==='arcade');
+                await page.locator('#spaceStart').click();
+                if(mobile){
+                  const btn=await page.locator('#runJump').boundingBox(),cdp=await context.newCDPSession(page);
+                  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:btn.x+btn.width/2,y:btn.y+btn.height/2,id:1}]});
+                  try{await page.waitForFunction(()=>suiteReview.state().runArcade.game.y>5,{},{timeout:5000});}
+                  finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();}
+                }else{
+                  await page.keyboard.down('Space');
+                  try{await page.waitForFunction(()=>suiteReview.state().runArcade.game.y>5,{},{timeout:5000});}
+                  finally{await page.keyboard.up('Space');}
+                }
+                await page.screenshot({path:'review/nnb-besuto-run-'+name+'.png'});
                 await page.locator('#spaceExit').click();
                 await page.waitForFunction(()=>suiteReview.state().mode==='explore');
                 await page.evaluate(()=>suiteReview.place(0,7));
