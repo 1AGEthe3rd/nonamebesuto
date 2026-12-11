@@ -9,7 +9,8 @@ export const REWARDS=Object.freeze([
  {id:'explorer',title:'Explorer Violet',description:'Find all five hidden NNB emblems.',color:0x7964a9},
  {id:'signal',title:'Signal Mint',description:'Decode all three Secret Signal patterns.',color:0x1c9d79},
  {id:'first-signal',title:'First Signal Ivory',description:'Complete the opening story chapter.',color:0xd9d5c5},
- {id:'rhythm',title:'Rhythm Copper',description:'Complete story chapter two.',color:0xb87550}
+ {id:'rhythm',title:'Rhythm Copper',description:'Complete story chapter two.',color:0xb87550},
+ {id:'archive',title:'Archive Teal',description:'Inspect all three secret archive stations.',color:0x287d79}
 ]);
 const known=new Set(REWARDS.map(r=>r.id));
 export class BesutoProgress {

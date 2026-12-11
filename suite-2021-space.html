@@ -40,7 +40,7 @@
  <section id="signalPanel" hidden aria-label="Secret Signal puzzle">
   <header><strong>ベスト · SECRET SIGNAL</strong><button type="button" id="signalClose">Leave</button></header>
   <p id="signalText" role="status"></p><div id="signalClue"></div>
-  <div id="signalKeys"></div><div id="signalActions"><button type="button" id="signalStart">Start</button><button type="button" id="signalReady" hidden>Ready</button><button type="button" id="signalReplay" hidden>See clue again</button></div>
+  <div id="signalKeys"></div><div id="signalActions"><button type="button" id="signalStart">Start</button><button type="button" id="signalReady" hidden>Ready</button><button type="button" id="signalReplay" hidden>See clue again</button><button type="button" id="archiveEnter" hidden>Secret Archive</button></div>
  </section>
  <section id="wardrobePanel" hidden aria-label="NNB wardrobe">
   <header><strong>ベスト · NNB GEAR</strong><button type="button" id="wardrobeClose">Leave</button></header>
@@ -150,6 +150,7 @@ import { BesutoBoxing, drawBoxing } from './besuto-boxing-arcade.mjs';
 import { BesutoProgress, REWARDS, createWardrobe } from './besuto-progress.mjs';
 import { NNBJournal } from './besuto-journal.mjs';
 import { NNBCollection, TOKENS, createCollectibles } from './besuto-collectibles.mjs';
+import { archiveUnlocked } from './besuto-archive.mjs';
 import { SecretSignal, SIGNALS, createSignalTerminal } from './besuto-signal.mjs';
 import { BesutoStory, CHAPTER, RhythmChapter, CHAPTER_TWO } from './besuto-story.mjs';
 
@@ -270,6 +271,7 @@ function openSignal(){if(!nearSignal())return;signal.reset();setMode('signal');r
 function closeSignal(){signal.reset();setMode('explore');}
 function renderSignal(){
  signalPanel.hidden=mode!=='signal';if(signalPanel.hidden)return;
+ document.querySelector('#archiveEnter').hidden=!archiveUnlocked(progress.snapshot().unlocked);
  const s=signal.state(),clue=document.querySelector('#signalClue');
  document.querySelector('#signalText').textContent=s.status==='intro'?'A hidden message. Remember the symbols in order.':s.status==='complete'?'Signal decoded! The NNB archive has recorded your discovery.':s.status==='clue'?(s.errors?'Try again. ':'')+'Pattern '+(s.stage+1)+' / 3 · Memorize the sequence.':'Pattern '+(s.stage+1)+' / 3 · '+s.index+' / '+s.length+' correct';
  clue.replaceChildren();
@@ -287,6 +289,7 @@ document.querySelector('#signalStart').onclick=()=>{signal.start();renderSignal(
 document.querySelector('#signalReady').onclick=()=>{signal.ready();renderSignal();};
 document.querySelector('#signalReplay').onclick=()=>{signal.replay();renderSignal();};
 document.querySelector('#signalClose').onclick=closeSignal;
+document.querySelector('#archiveEnter').onclick=()=>{if(mode!=='signal'||!archiveUnlocked(progress.snapshot().unlocked))return;const url=new URL('./besuto-archive.html',location.href);url.search=location.search;location.assign(url.href);};
 
 const journal=new NNBJournal({storage:musicStorage});
 const collection=new NNBCollection(musicStorage);
@@ -488,6 +491,7 @@ function reset(){
  player.position.set(artTest?artTest.stage.x:0,0,artTest?artTest.stage.z:18);player.rotation.y=Math.PI;
  support='ground';yaw=0;pitch=.22;followCamera.reset(9.5);setMode('explore');nearBag=false;
  if(!artTest&&arrivedFromHQ1)player.position.set(storefront.x,0,storefront.z-2.15);
+ if(!artTest&&routeParams.get('archiveReturn')==='1'&&signalTerminal){const p=signalTerminal.spot;player.position.set(p.x,p.y,p.z+2.7);support='deck';routeParams.delete('archiveReturn');history.replaceState(null,'',location.pathname+(routeParams.size?'?'+routeParams.toString():'')+location.hash);}
  clearInteractionInput();boxing.reset();previousStrike=null;
 }
 function interact(){
