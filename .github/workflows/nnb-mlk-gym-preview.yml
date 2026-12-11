@@ -189,6 +189,22 @@ jobs:
                 }
                 await page.waitForFunction(()=>suiteReview.state().collection.complete&&suiteReview.state().progress.unlocked.includes('explorer'));
                 if(await page.evaluate(()=>suiteReview.state().collection.placements.some(p=>p.visible)))throw new Error('Collected emblem still visible');
+                const terminal=await page.evaluate(()=>suiteReview.state().signal);
+                if(!terminal)throw new Error('No upstairs signal terminal');
+                await page.evaluate(p=>suiteReview.place(p.x,p.z+2.7,p.level),terminal.position);
+                await page.waitForFunction(()=>suiteReview.state().signal.near);
+                if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
+                await page.waitForFunction(()=>suiteReview.state().mode==='signal');
+                await page.locator('#signalStart').click();
+                for(let stage=0;stage<3;stage++){
+                  const pattern=await page.evaluate(()=>suiteReview.state().signal.game.pattern);
+                  await page.locator('#signalReady').click();
+                  for(const value of pattern)await page.locator('[data-signal-key="'+value+'"]').click();
+                }
+                await page.waitForFunction(()=>suiteReview.state().signal.game.status==='complete'&&suiteReview.state().progress.unlocked.includes('signal'));
+                await page.screenshot({path:'review/nnb-secret-signal-'+name+'.png'});
+                await page.locator('#signalClose').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore');
                 const coach=await page.evaluate(()=>suiteReview.state().coach);
                 if(!coach)throw new Error('No accessible coach position');
                 await page.evaluate(p=>suiteReview.place(p.x,p.z+2.5),coach.position);
