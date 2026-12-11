@@ -37,6 +37,11 @@
   <button data-hold="guard">Guard</button><button data-hold="slip">Slip</button>
   <button data-action="exit">Exit</button>
  </div>
+ <section id="wardrobePanel" hidden aria-label="NNB wardrobe">
+  <header><strong>ベスト · NNB GEAR</strong><button type="button" id="wardrobeClose">Leave</button></header>
+  <p id="wardrobeCount"></p><div id="wardrobeRewards"></div><p id="wardrobeStatus" role="status"></p>
+ </section>
+ <div id="rewardToast" hidden role="status"></div>
  <section id="spaceArcade" hidden aria-label="Besuto Space arcade">
   <header><strong id="spaceArcadeTitle">ベスト · BESUTO SPACE</strong><button type="button" id="spaceExit">Exit</button></header>
   <canvas id="spaceScreen" width="320" height="200" aria-label="Space adventure playfield"></canvas>
@@ -135,6 +140,7 @@ import { createTrainer, LESSONS } from './besuto-trainer.mjs';
 import { BesutoSpace, drawSpace, createSpaceCabinet } from './besuto-space-arcade.mjs';
 import { BesutoRun, drawRun } from './besuto-run-arcade.mjs';
 import { BesutoBoxing, drawBoxing } from './besuto-boxing-arcade.mjs';
+import { BesutoProgress, REWARDS, createWardrobe } from './besuto-progress.mjs';
 
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.09,400);
 camera.position.set(0,5.5,23);
@@ -189,6 +195,7 @@ const coach=createTrainer(THREE,scene,walkableFloor);
 const spaceCabinet=createSpaceCabinet(THREE,scene,walkableFloor);
 const runCabinet=createSpaceCabinet(THREE,scene,walkableFloor,{title:'BESUTO RUN',candidates:[[-11,22],[-20,22],[-26,20]],paint:drawRun,game:new BesutoRun(),accent:0x455c35,avoid:[spaceCabinet?.spot,coach?.spot].filter(Boolean)});
 const boxingCabinet=createSpaceCabinet(THREE,scene,walkableFloor,{title:'BESUTO BOXING',candidates:[[-17,22],[-28,22],[-32,20],[-5,14]],paint:drawBoxing,game:new BesutoBoxing(),accent:0x703e43,avoid:[spaceCabinet?.spot,runCabinet?.spot,coach?.spot].filter(Boolean)});
+const wardrobe=createWardrobe(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,coach?.spot].filter(Boolean));
 scene.add(player);
 const shadowSurface=document.createElement('canvas');
 shadowSurface.width=shadowSurface.height=64;
@@ -242,6 +249,34 @@ addEventListener('pagehide',()=>music.suspend(true));
 addEventListener('pageshow',()=>music.suspend(document.hidden));
 
 const gameAudio=createGameAudio({storage:musicStorage});
+const progress=new BesutoProgress(musicStorage);
+const wardrobePanel=document.querySelector('#wardrobePanel'),rewardToast=document.querySelector('#rewardToast');
+let rewardTime=0;
+function observeReward(event,stats){
+ const reward=progress.observe(event,stats);if(!reward)return;
+ rewardToast.textContent='GEAR UNLOCKED · '+reward.title;rewardToast.hidden=false;rewardTime=4;gameAudio.emit('bell');
+}
+function applyGear(){return authored?.setGloveColor(progress.reward()?.color)??0;}
+function nearWardrobe(){return !artTest&&mode==='explore'&&!!wardrobe?.near(player.position,support);}
+function renderWardrobe(){
+ wardrobePanel.hidden=mode!=='wardrobe';
+}
+function refreshWardrobe(){
+ const list=document.querySelector('#wardrobeRewards');list.replaceChildren();
+ document.querySelector('#wardrobeCount').textContent=progress.unlocked.size+' / '+REWARDS.length+' gear colors unlocked';
+ for(const reward of REWARDS){
+  const button=document.createElement('button');button.type='button';button.dataset.reward=reward.id;
+  button.disabled=!progress.unlocked.has(reward.id);button.setAttribute('aria-pressed',String(progress.equipped===reward.id));
+  const swatch=document.createElement('span');swatch.className='gearSwatch';swatch.style.background=reward.color===null?'#172026':'#'+reward.color.toString(16).padStart(6,'0');
+  const text=document.createElement('span');const name=document.createElement('strong');name.textContent=reward.title+(progress.equipped===reward.id?' · Equipped':'');const detail=document.createElement('small');detail.textContent=reward.description;text.append(name,detail);button.append(swatch,text);
+  button.onclick=()=>{if(mode!=='wardrobe'||!progress.equip(reward.id))return;const count=applyGear();document.querySelector('#wardrobeStatus').textContent=count?'Glove color equipped.':'Color saved; this outfit does not expose a glove material.';refreshWardrobe();gameAudio.emit('ui');};
+  list.append(button);
+ }
+}
+function openWardrobe(){if(!nearWardrobe())return;setMode('wardrobe');document.querySelector('#wardrobeStatus').textContent='Choose a glove color.';refreshWardrobe();gameAudio.emit('ui');}
+function closeWardrobe(){setMode('explore');}
+document.querySelector('#wardrobeClose').onclick=closeWardrobe;
+
 const spaceGame=new BesutoSpace({storage:musicStorage}),runGame=new BesutoRun({storage:musicStorage}),boxingGame=new BesutoBoxing({storage:musicStorage});
 let arcadeId='space';
 const currentArcade=()=>arcadeId==='boxing'?boxingGame:arcadeId==='run'?runGame:spaceGame;
@@ -266,6 +301,7 @@ function updateArcade(dt,input){
  const y=Math.max(-1,Math.min(1,input.move.y+key('ArrowDown')-key('ArrowUp')+has('down')-has('up')));
  const events=arcadeId==='boxing'?boxingGame.tick(dt,{dodge:x,punch:!!(key('Space')||key('KeyJ')||has('punch')||input.buttons[0]),guard:!!(key('KeyK')||key('ShiftLeft')||has('guard')||input.buttons[1])}):arcadeId==='run'?runGame.tick(dt,{jump:!!(key('Space')||key('ArrowUp')||key('KeyW')||has('jump')||input.buttons[0])}):spaceGame.tick(dt,{x,y});
  for(const event of events)gameAudio.emit(['over','win','knockout','round'].includes(event)?'bell':['hit','damage'].includes(event)?'impact':'ui');
+ if(events.length)observeReward(arcadeId,currentArcade().state());
 }
 function renderArcade(){
  spacePanel.hidden=mode!=='arcade';if(spacePanel.hidden)return;
@@ -367,6 +403,7 @@ function reset(){
  clearInteractionInput();boxing.reset();previousStrike=null;
 }
 function interact(){
+ if(mode==='wardrobe'){closeWardrobe();return;}
  if(mode==='arcade'){closeArcade();return;}
  if(mode==='coach'){closeCoach();return;}
  if(mode==='boxing'){setMode('explore');nearBag=true;return;}
@@ -379,6 +416,7 @@ function interact(){
   setTimeout(()=>location.assign(destination),matchMedia('(prefers-reduced-motion: reduce)').matches?0:150);
   return;
  }
+ if(nearWardrobe()){openWardrobe();return;}
  if(nearArcade()){openArcade();return;}
  if(nearCoach()){openCoach();return;}
  if(mode!=='explore'||!nearBag)return;
@@ -395,6 +433,7 @@ function interact(){
  setMode('boxing');
 }
 function togglePause(){
+ if(mode==='wardrobe'){closeWardrobe();return;}
  if(mode==='arcade'){closeArcade();return;}
  if(mode==='coach'){closeCoach();return;}
  if(mode==='paused'){setMode(resumeMode);return;}
@@ -433,7 +472,7 @@ for(const eventName of ['pointerup','pointercancel','lostpointercapture']){
  });
 }
 renderer.domElement.addEventListener('pointermove',event=>{
- if(event.pointerId!==dragPointer||mode==='paused'||mode==='plan'||mode==='coach'||mode==='arcade')return;
+ if(event.pointerId!==dragPointer||mode==='paused'||mode==='plan'||mode==='coach'||mode==='arcade'||mode==='wardrobe')return;
  const factor=(event.pointerType==='touch'?.0054:.0035)*sensitivity;
  yaw-=(event.clientX-lastDragX)*factor;
  pitch=THREE.MathUtils.clamp(pitch+(event.clientY-lastDragY)*factor,-.38,.78);
@@ -450,7 +489,7 @@ function moveAxis(x,z){
  if(!floor)return;
  // A swinging bag can overlap the player after a hit. Permit movement out of
  // an existing overlap, but never permit movement deeper into the bag.
- if(floor.y<1)for(const cabinet of [spaceCabinet,runCabinet,boxingCabinet]){if(!cabinet)continue;const p=cabinet.spot;const before=Math.hypot(player.position.x-p.x,player.position.z-p.z),after=Math.hypot(x-p.x,z-p.z);if(after<1.65&&after<=before)return;}
+ if(floor.y<1)for(const cabinet of [spaceCabinet,runCabinet,boxingCabinet,wardrobe]){if(!cabinet)continue;const p=cabinet.spot;const before=Math.hypot(player.position.x-p.x,player.position.z-p.z),after=Math.hypot(x-p.x,z-p.z);if(after<1.65&&after<=before)return;}
  if(floor.y<1&&coach){const before=Math.hypot(player.position.x-coach.spot.x,player.position.z-coach.spot.z),after=Math.hypot(x-coach.spot.x,z-coach.spot.z);if(after<1.5&&after<=before)return;}
  if(floor.y<1){
   const before=Math.hypot(player.position.x-bagCenter.x,player.position.z-bagCenter.z);
@@ -510,6 +549,7 @@ const punchInputs=[['KeyJ',0,'jab'],['KeyK',1,'cross'],['KeyU',2,'hook'],['KeyI'
 const clock=new THREE.Clock();
 function update(dt){
  if(travelling)return;
+ if(rewardTime>0){rewardTime-=dt;if(rewardTime<=0)rewardToast.hidden=true;}
  gameAudio.ambience({inside:player.position.z<28.75,paused:mode==='paused'||mode==='plan'});
  if(artTest?.inspecting){
   const input=controls.sample(touch,navigator.getGamepads?.());
@@ -523,10 +563,11 @@ function update(dt){
  if(pressed.has('KeyG')||edges.includes(8))grid.visible=!grid.visible;
  if(pressed.has('KeyR')){reset();return;}
  if(pressed.has('KeyE')||edges.includes(5)){interact();return;}
+ if(mode==='wardrobe')return;
  if(mode==='arcade'){updateArcade(dt,input);return;}
  if(mode==='coach'){
   coach?.update(dt,player.position,true);
-  if(coach&&coach.demo.completed>coachWatched){coachWatched=coach.demo.completed;coachStatus.textContent='Nice! Try it at the heavy bag.';gameAudio.emit('ui');}
+  if(coach&&coach.demo.completed>coachWatched){coachWatched=coach.demo.completed;observeReward('coach',{completed:coachWatched});coachStatus.textContent='Nice! Try it at the heavy bag.';gameAudio.emit('ui');}
   return;
  }
  if(mode==='explore')coach?.update(dt,player.position,false);
@@ -595,25 +636,25 @@ function update(dt){
    }
   }
   updateBag(dt,boxing.strike);
-  if(trainingActive&&bagRound.advance(dt))gameAudio.emit('bell');
+  if(trainingActive&&bagRound.advance(dt)){gameAudio.emit('bell');observeReward('bag',bagRound.snapshot());}
  }
 }
 function render(dt){
- renderRound();renderArcade();
+ renderRound();renderArcade();renderWardrobe();
  if(hudMode!==mode){
   hudMode=mode;
-  touchRoot.hidden=mode==='paused'||mode==='plan'||mode==='coach'||mode==='arcade';
+  touchRoot.hidden=mode==='paused'||mode==='plan'||mode==='coach'||mode==='arcade'||mode==='wardrobe';
   coachPanel.hidden=mode!=='coach';
   touchLook.hidden=mode!=='explore';
   for(const node of boxingTouch)node.hidden=mode!=='boxing';
   training.hidden=mode!=='boxing';
   paused.hidden=mode!=='paused';
  }
- const leaving=nearExit(),talking=nearCoach(),playing=nearArcade();
- context.hidden=touchInteract.hidden=mode!=='explore'||!(nearBag||leaving||talking||playing);
+ const leaving=nearExit(),talking=nearCoach(),playing=nearArcade(),dressing=nearWardrobe();
+ context.hidden=touchInteract.hidden=mode!=='explore'||!(nearBag||leaving||talking||playing||dressing);
  if(!context.hidden){
-  const label=leaving?'Exit to HQ1':playing?'Play':talking?'Talk':'Train';
-  context.textContent='E · '+(leaving||talking||playing?label:'Train at heavy bag');
+  const label=leaving?'Exit to HQ1':dressing?'Gear':playing?'Play':talking?'Talk':'Train';
+  context.textContent='E · '+(leaving||talking||playing||dressing?label:'Train at heavy bag');
   touchInteract.textContent=label;
  }
  contactShadow.position.copy(player.position);contactShadow.position.y+=.026;
@@ -689,13 +730,14 @@ if(!artTest){
   window.nnbStartup.fail();
  }
 }
+if(authored)applyGear();
 const startupReady=!!(authored||artTest);
 travelReady=startupReady;
 const testMode=previewFlags.get('test')==='1';
 const manual=testMode&&previewFlags.get('manual')==='1';
 if(testMode){
  window.suiteReview={
-  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),round:bagRound.snapshot(),arcade:spaceCabinet?{position:spaceCabinet.spot,near:nearArcade()==='space',game:spaceGame.state()}:null,runArcade:runCabinet?{position:runCabinet.spot,near:nearArcade()==='run',game:runGame.state()}:null,boxingArcade:boxingCabinet?{position:boxingCabinet.spot,near:nearArcade()==='boxing',game:boxingGame.state()}:null,coach:coach?{position:coach.spot,near:nearCoach(),lesson:coachLesson,demo:coach.demo.active,completed:coach.demo.completed}:null,footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),round:bagRound.snapshot(),progress:progress.snapshot(),gear:authored?.gearState(),wardrobe:wardrobe?{position:wardrobe.spot,near:nearWardrobe()}:null,arcade:spaceCabinet?{position:spaceCabinet.spot,near:nearArcade()==='space',game:spaceGame.state()}:null,runArcade:runCabinet?{position:runCabinet.spot,near:nearArcade()==='run',game:runGame.state()}:null,boxingArcade:boxingCabinet?{position:boxingCabinet.spot,near:nearArcade()==='boxing',game:boxingGame.state()}:null,coach:coach?{position:coach.spot,near:nearCoach(),lesson:coachLesson,demo:coach.demo.active,completed:coach.demo.completed}:null,footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
    speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
    camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
   step(frames=1){

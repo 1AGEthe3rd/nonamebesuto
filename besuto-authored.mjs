@@ -37,6 +37,8 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     throw new Error('Export in meters, with the sole of the boots at Y=0.');
   }
 
+  const gloveMaterials=new Map();
+  for(const mesh of meshes)for(const material of [mesh.material].flat())if(material?.color&&/glove.*leather/i.test(material.name))gloveMaterials.set(material,material.color.clone());
   const root = new THREE.Group();
   root.add(gltf.scene);
   root.scale.setScalar(unitsPerMeter);
@@ -208,6 +210,8 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
   actions.forEach((action, i) => action.play().setEffectiveWeight(weights[i]));
   return {
     root, boxingReady, gaitReady,
+    setGloveColor(color){for(const [material,original] of gloveMaterials){if(color==null)material.color.copy(original);else material.color.setHex(color);}return gloveMaterials.size;},
+    gearState(){return {materials:gloveMaterials.size,colors:[...gloveMaterials.keys()].map(m=>m.color.getHex())};},
     takeFootsteps(){return stepContacts.splice(0);},
     resetGait(){phase=0;walkWeight=0;stepContacts=[];turnLean=0;},
     gaitState(){return {phase,weight:walkWeight,feet:legs.map(leg=>leg.hand?root.worldToLocal(worldPos(leg.hand)).toArray():null)};},
