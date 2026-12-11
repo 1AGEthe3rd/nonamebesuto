@@ -74,7 +74,7 @@
   <button type="button" id="bagRoundStart">Start 60s round</button>
   <div id="bagRoundResults" role="status" hidden></div>
  </section>
- <div id="paused" hidden><button data-action="resume">Resume</button> <button type="button" id="journalOpen">Records</button> <button type="button" id="filmOpen">Film Studio</button>
+ <div id="paused" hidden><button data-action="resume">Resume</button> <button type="button" id="journalOpen">Records</button> <button type="button" id="filmOpen">Film Studio</button> <button type="button" id="opportunityOpen">Opportunities</button>
  <section id="musicPanel" aria-label="Soundtrack" style="display:grid;gap:8px;margin-top:10px">
   <span data-music-status aria-live="polite"></span>
   <button type="button" data-music-toggle aria-pressed="true">Music: On</button>
@@ -336,6 +336,7 @@ function showJournal(){
  for(const [label,value] of entries){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;list.append(dt,dd);}
 }
 function closeJournal(){journalOpen=false;journalPanel.hidden=true;if(mode==='paused')paused.hidden=false;}
+document.querySelector('#opportunityOpen').onclick=()=>{if(mode!=='paused'||travelling)return;const url=new URL('./besuto-opportunities.html',location.href);url.search=location.search;url.searchParams.set('headwear',activeHeadwear??travelState.headwear);url.searchParams.set('lookSensitivity',String(sensitivity));music.suspend(true);gameAudio.suspend(true);location.assign(url.href);};
 document.querySelector('#filmOpen').onclick=()=>{if(mode!=='paused'||travelling)return;const url=new URL('./besuto-film.html',location.href);url.search=location.search;url.searchParams.set('headwear',activeHeadwear??travelState.headwear);url.searchParams.set('lookSensitivity',String(sensitivity));music.suspend(true);gameAudio.suspend(true);location.assign(url.href);};
 document.querySelector('#journalOpen').onclick=()=>{if(mode!=='paused')return;journalOpen=true;showJournal();paused.hidden=true;journalPanel.hidden=false;gameAudio.emit('ui');};
 document.querySelector('#journalClose').onclick=closeJournal;
