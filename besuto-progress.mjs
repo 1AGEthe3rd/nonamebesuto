@@ -10,6 +10,8 @@ export const REWARDS=Object.freeze([
  {id:'signal',title:'Signal Mint',description:'Decode all three Secret Signal patterns.',color:0x1c9d79},
  {id:'first-signal',title:'First Signal Ivory',description:'Complete the opening story chapter.',color:0xd9d5c5},
  {id:'rhythm',title:'Rhythm Copper',description:'Complete story chapter two.',color:0xb87550},
+ {id:'reflex',title:'Reflex Jade',description:'Finish a Reflex round with ten correct reactions.',color:0x459c83},
+ {id:'beyond',title:'Beyond Midnight',description:'Complete story chapter three.',color:0x35405e},
  {id:'archive',title:'Archive Teal',description:'Inspect all three secret archive stations.',color:0x287d79}
 ]);
 const known=new Set(REWARDS.map(r=>r.id));
@@ -29,6 +31,8 @@ export class BesutoProgress {
   if(event==='collection'&&stats.complete===true)return this.award('explorer');
   if(event==='signal'&&stats.status==='complete')return this.award('signal');
   if(event==='story'&&stats.complete===true)return this.award('first-signal');
+  if(event==='reflex'&&stats.status==='over'&&stats.hits>=10)return this.award('reflex');
+  if(event==='beyond'&&stats.complete===true)return this.award('beyond');
   if(event==='rhythm'&&stats.complete===true)return this.award('rhythm');
   return null;
  }

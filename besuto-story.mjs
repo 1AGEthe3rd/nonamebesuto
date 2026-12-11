@@ -19,3 +19,13 @@ export class RhythmChapter{
  snapshot({unlocked=[]}={}){const objectives=[{title:'Train with purpose',description:'Earn Gym Red by landing ten hits in a completed timed round.',done:unlocked.includes('bag')},{title:'Explore every corner',description:'Discover all five emblems.',done:unlocked.includes('explorer')},{title:'Become champion',description:'Defeat all three arcade boxing opponents.',done:unlocked.includes('champion')}];return {started:this.started,complete:this.complete,ready:this.started&&!this.complete&&objectives.every(o=>o.done),objectives};}
  finish(evidence){if(!this.snapshot(evidence).ready)return false;this.complete=true;this.save();return true;}
 }
+
+export const CHAPTER_THREE={title:'Chapter 03 — Beyond the Ring',opening:'A gym is more than its champions. Meet Mika and Ren, explore the archive, and sharpen your reactions at Reflex.',ending:'You have found your place here. Keep exploring, keep learning, and help others find theirs.'};
+export class BeyondChapter{
+ constructor(storage=null){this.storage=storage;this.started=false;this.complete=false;this.met=new Set();try{const v=JSON.parse(storage?.getItem('nnb.story.beyond.v1')??'null');this.started=v?.started===true;this.complete=this.started&&v?.complete===true;if(this.started&&Array.isArray(v.met))for(const id of v.met)if(['mika','ren'].includes(id))this.met.add(id);}catch{}}
+ save(){try{this.storage?.setItem('nnb.story.beyond.v1',JSON.stringify({started:this.started,complete:this.complete,met:[...this.met]}));}catch{}}
+ start(previous){if(!previous||this.started)return false;this.started=true;this.save();return true;}
+ meet(id){if(!this.started||this.complete||!['mika','ren'].includes(id)||this.met.has(id))return false;this.met.add(id);this.save();return true;}
+ snapshot({unlocked=[]}={}){const objectives=[{title:'Meet Mika',description:'Finish a conversation with the arcade keeper.',done:this.met.has('mika')},{title:'Meet Ren',description:'Finish a conversation with the explorer.',done:this.met.has('ren')},{title:'Discover the archive',description:'Inspect all three archive stations.',done:unlocked.includes('archive')},{title:'Sharpen your reflexes',description:'Land ten correct reactions in a completed Reflex round.',done:unlocked.includes('reflex')}];return {started:this.started,complete:this.complete,ready:this.started&&!this.complete&&objectives.every(o=>o.done),objectives};}
+ finish(evidence){if(!this.snapshot(evidence).ready)return false;this.complete=true;this.save();return true;}
+}
