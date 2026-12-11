@@ -109,7 +109,7 @@ renderer.toneMappingExposure=1.05;
 renderer.domElement.tabIndex=0;
 document.body.prepend(renderer.domElement);
 
-const {scene,cameraObstacles,walkableFloor,deckY}=createSuite2021Property(THREE,{
+const {scene,cameraObstacles,walkableFloor,footSurface,deckY}=createSuite2021Property(THREE,{
  maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),
 });
 const grid=new THREE.GridHelper(100,100,0x8cff32,0x52615a);grid.position.y=.012;grid.scale.set(1,1,.575);grid.visible=false;scene.add(grid);
@@ -185,7 +185,7 @@ bracket.updateMatrixWorld();
 const bagCenter=new THREE.Vector3(), bagMotion=new THREE.Vector2();
 const glove=new THREE.Vector3(), previousGlove=new THREE.Vector3();
 
-let audio,contactCount=0, previousStrike=null;
+let audio,footNoise,footstepCount=0,contactCount=0, previousStrike=null;
 let yaw=0,pitch=.22,support='ground',resumeMode='explore';
 let padStrikeArmed=false;
 const sensitivity=travelState.lookSensitivity;
@@ -198,6 +198,24 @@ function unlockSound(){
  if(!audio&&window.AudioContext)audio=new AudioContext();
  if(audio?.state==='suspended')audio.resume().catch(()=>{});
 }
+// Small synthesized heel/toe impulses; no music or downloaded sound assets.
+function footstepSound(material,speed){
+ if(audio?.state!=='running')return;
+ const now=audio.currentTime;
+ if(!footNoise){
+  footNoise=audio.createBuffer(1,Math.ceil(audio.sampleRate*.12),audio.sampleRate);
+  const samples=footNoise.getChannelData(0);
+  for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*(1-i/samples.length);
+ }
+ const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();
+ source.buffer=footNoise;filter.type='lowpass';
+ filter.frequency.value=material==='carpet'?280:material==='wood'?1050:1650;
+ const volume=(material==='carpet'?.028:material==='wood'?.065:.05)*Math.min(1.2,.65+speed/12);
+ gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.0001,now+.10);
+ source.connect(filter).connect(gain).connect(audio.destination);source.start(now);
+}
+addEventListener('pointerdown',unlockSound,{passive:true});
+addEventListener('keydown',unlockSound);
 function impactSound(strength){
  if(audio?.state!=='running')return;
  const tone=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime;
@@ -225,6 +243,7 @@ function syncVisual(model){
  model.root.updateMatrixWorld(true);
 }
 function reset(){
+ (authored??artTest?.model)?.resetGait?.();
  player.position.set(artTest?artTest.stage.x:0,0,artTest?artTest.stage.z:18);player.rotation.y=Math.PI;
  support='ground';yaw=0;pitch=.22;followCamera.reset(9.5);setMode('explore');nearBag=false;
  if(!artTest&&arrivedFromHQ1)player.position.set(storefront.x,0,storefront.z-2.15);
@@ -398,10 +417,11 @@ function update(dt){
   nearBag=support==='ground'&&distance<5.7;
   if(isBoxing&&distance>10){interact();return;}
   const trainingActive=mode==='boxing';
+  const priorHeading=player.rotation.y;
   if(trainingActive||moving>.08){
    const target=trainingActive?Math.atan2(bagCenter.x-player.position.x,bagCenter.z-player.position.z):
     Math.atan2(player.position.x-oldX,player.position.z-oldZ);
-   player.rotation.y=turnToward(player.rotation.y,target,dt,trainingActive?17:15);
+   player.rotation.y=turnToward(player.rotation.y,target,dt,trainingActive?17:9+Math.min(moving,10)*.35);
   }
   if(trainingActive){
    if(pressed.has('KeyT')&&!boxing.strike)boxing.stance=boxing.stance==='orthodox'?'southpaw':'orthodox';
@@ -426,7 +446,18 @@ function update(dt){
    boxing.stance,support==='stair',trainingActive&&lz>0);
   const visual=authored??artTest?.model;
   syncVisual(visual);
-  visual?.animate(dt,moving,{active:trainingActive,strike:boxing.strike,guard,slip:slip?(lx<0?-1:1):0,stance:boxing.stance,stairs:support==='stair'});
+  const turnRate=Math.atan2(Math.sin(player.rotation.y-priorHeading),Math.cos(player.rotation.y-priorHeading))/Math.max(dt,.001);
+  visual?.animate(dt,moving,{active:trainingActive,strike:boxing.strike,guard,slip:slip?(lx<0?-1:1):0,
+   stance:boxing.stance,stairs:support==='stair',turnRate,
+   sampleFloor:(x,z)=>footSurface(x,z,support)?.y});
+  if(!trainingActive){
+   const contacts=visual?.takeFootsteps?.()??[];
+   for(const contact of contacts){
+    footstepCount++;
+    footstepSound(footSurface(player.position.x,player.position.z,support)?.material??'concrete',contact.speed);
+   }
+   // Faster running uses the authored run clip; maintain a separate distance-based cadence below.
+  }
   updateBag(dt,boxing.strike);
  }
 }
@@ -525,7 +556,7 @@ const testMode=previewFlags.get('test')==='1';
 const manual=testMode&&previewFlags.get('manual')==='1';
 if(testMode){
  window.suiteReview={
-  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),footstepCount,queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
    speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
    camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
   step(frames=1){

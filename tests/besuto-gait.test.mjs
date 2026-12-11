@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {walkCycle,advanceWalk,footStep} from '../besuto-gait.mjs';
+import {walkCycle,advanceWalk,footStep,contactSides,upperBodyPose,treadHeight} from '../besuto-gait.mjs';
 test('walk gait has continuous contact and swing with alternating feet',()=>{
  const c=walkCycle(1.5),a=footStep(.2,c),b=footStep(.7,c);
  assert.ok(a.planted&&!b.planted);
@@ -23,4 +23,21 @@ test('walk cycle adapts to speed and remains finite',()=>{
    assert.ok(Number.isFinite(f.forward)&&f.lift>=0&&f.lift<=c.lift);
   }
  }
+});
+
+test('contacts alternate and survive phase wrap',()=>{
+ assert.deepEqual(contactSides(.45,.55),[1]);
+ assert.deepEqual(contactSides(.96,.04),[0]);
+ assert.deepEqual(contactSides(.2,.25),[]);
+ assert.deepEqual(contactSides(.5,.5),[]);
+});
+test('body motion is bounded and turn lean changes direction',()=>{
+ const a=upperBodyPose(.25,1.5,2),b=upperBodyPose(.75,1.5,-2);
+ assert.ok(a.chestYaw>0&&b.chestYaw<0);
+ assert.ok(a.turnLean>0&&b.turnLean<0);
+});
+test('stair samples follow the modeled tread surfaces',()=>{
+ assert.equal(treadHeight(-2,-2,-17,10.5,15),0);
+ assert.equal(treadHeight(-2.5,-2,-17,10.5,15),.7);
+ assert.equal(treadHeight(-17,-2,-17,10.5,15),10.5);
 });

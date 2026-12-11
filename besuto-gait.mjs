@@ -19,3 +19,24 @@ export function footStep(phase,cycle){
  const t=(p-cycle.stance)/(1-cycle.stance);
  return {forward:span*(smooth(t)-.5),lift:cycle.lift*Math.sin(Math.PI*t)**2,roll:-.20*(1-smooth(t))+.18*smooth(t),planted:false};
 }
+
+// Foot contacts are derived from the actual cycle, not a repeating audio timer.
+export function contactSides(phase,next){
+ const distance=(next-phase+1)%1;
+ if(distance<1e-8||distance>.25)return [];
+ return [0,.5].flatMap((contact,side)=>{
+  const d=(contact-phase+1)%1;
+  return d>0&&d<=distance+1e-9?[side]:[];
+ });
+}
+export function upperBodyPose(phase,speed,turn=0){
+ const angle=phase*2*Math.PI, swing=Math.sin(angle);
+ const pace=smooth(speed/1.5);
+ return {chestYaw:.115*swing*pace, chestRoll:.035*Math.cos(angle)*pace,
+  chestPitch:.035*pace+.025*Math.cos(angle*2)*pace,headYaw:-.055*swing*pace,
+  turnLean:clamp(turn,-2.5,2.5)*.023,armSwing:.18*pace};
+}
+export function treadHeight(z,start,end,height,steps){
+ const ratio=clamp((start-z)/(start-end),0,1);
+ return height*Math.ceil(ratio*steps-1e-9)/steps;
+}

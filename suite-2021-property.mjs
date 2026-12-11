@@ -408,5 +408,14 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
    }
   }
 
-  return {scene,cameraObstacles:cameraMeshes,walkableFloor,deckY};
+  function footSurface(x,z,support){
+   const floor=floorAt(x,z,support,0);
+   if(!floor)return null;
+   if(support==='stair'&&Math.abs(x-stairStart.x)<2&&z>=stairEnd.z&&z<=stairStart.z){
+    const t=Math.max(0,Math.min(1,(stairStart.z-z)/stairRun));
+    return {y:deckY*Math.ceil(t*steps-1e-9)/steps,material:'wood'};
+   }
+   return {y:floor.y,material:floor.kind==='deck'?(z<flooringTransition?'carpet':'wood'):'concrete'};
+  }
+  return {scene,cameraObstacles:cameraMeshes,walkableFloor,footSurface,deckY};
 }
