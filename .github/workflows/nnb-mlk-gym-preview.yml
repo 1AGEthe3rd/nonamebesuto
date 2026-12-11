@@ -194,6 +194,28 @@ jobs:
                 if(await page.evaluate(()=>suiteReview.state().coach.lesson)!==1)throw new Error('Coach next lesson failed');
                 await page.locator('#coachClose').click();
                 await page.waitForFunction(()=>suiteReview.state().mode==='explore');
+                const cabinet=await page.evaluate(()=>suiteReview.state().arcade);
+                if(!cabinet)throw new Error('No arcade cabinet placement');
+                await page.evaluate(p=>suiteReview.place(p.x,p.z+2.7),cabinet.position);
+                await page.waitForFunction(()=>suiteReview.state().arcade.near);
+                if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
+                await page.waitForFunction(()=>suiteReview.state().mode==='arcade');
+                await page.locator('#spaceStart').click();
+                await page.waitForFunction(()=>suiteReview.state().arcade.game.status==='playing');
+                const initialX=await page.evaluate(()=>suiteReview.state().arcade.game.x);
+                if(mobile){
+                  const btn=await page.locator('[data-space-dir="right"]').boundingBox(),cdp=await context.newCDPSession(page);
+                  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:btn.x+btn.width/2,y:btn.y+btn.height/2,id:1}]});
+                  try{await page.waitForFunction(x=>suiteReview.state().arcade.game.x>x+8,initialX,{timeout:5000});}
+                  finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();}
+                }else{
+                  await page.keyboard.down('ArrowRight');
+                  try{await page.waitForFunction(x=>suiteReview.state().arcade.game.x>x+8,initialX,{timeout:5000});}
+                  finally{await page.keyboard.up('ArrowRight');}
+                }
+                await page.screenshot({path:'review/nnb-besuto-space-'+name+'.png'});
+                await page.locator('#spaceExit').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore');
                 await page.evaluate(()=>suiteReview.place(0,7));
                 await page.waitForFunction(()=>suiteReview.state().nearBag);
                 if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
