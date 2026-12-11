@@ -2,12 +2,25 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101718"><title>NNB · Suite 2021</title>
+<meta name="theme-color" content="#101718"><title>No Name ベスト</title>
 <link rel="icon" href="./favicon-brand.svg">
 <link rel="stylesheet" href="./suite-2021-controls.css">
 </head>
 <body>
-<div id="hud">
+<div id="startup" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#101718;color:#f4f3ee;font:500 14px system-ui,sans-serif">
+ <strong style="font-size:clamp(20px,6vw,34px);letter-spacing:.12em">NO NAME ベスト</strong>
+ <p id="startupMessage">Loading Besuto…</p>
+ <button type="button" id="startupRetry" hidden>Retry</button>
+</div>
+<script>
+ document.querySelector('#startupRetry').addEventListener('click',()=>location.reload());
+ setTimeout(()=>{
+  if(document.querySelector('#startup').hidden)return;
+  document.querySelector('#startupMessage').textContent='Still loading Besuto. You can retry.';
+  document.querySelector('#startupRetry').hidden=false;
+ },30000);
+</script>
+<div id="hud" hidden>
  <div id="topbar" hidden>
  <div id="actions"><button id="planBtn">PLAN</button><button id="gridBtn">GRID</button><button id="resetBtn">RESET</button></div></div>
 
@@ -125,6 +138,7 @@ let hudMode;
 const controls=new PlayerControls();
 const fighter=createCharacter(THREE);
 const player=fighter.root;
+player.visible=false;
 const velocity=new THREE.Vector3();
 const boxing=new Boxing();
 scene.add(player);
@@ -433,6 +447,8 @@ function render(dt){
   authored.root.visible=player.visible;
   if(authored.root.visible)player.visible=false;
  }
+ // Never draw the procedural contact rig in public gameplay.
+ if(!artTest)player.visible=false;
  const reviewCamera=artTest?.present(camera,true,dt);
  renderer.render(scene,reviewCamera??camera);
 }
@@ -472,9 +488,9 @@ if(previewFlags.get('artTest')==='1'){
   support='ground';
  });
 }
-travelReady=true;
 if(!artTest){
- import('./besuto-authored.mjs').then(async ({loadAuthoredBesuto})=>{
+ try{
+  const {loadAuthoredBesuto}=await import('./besuto-authored.mjs');
   const loadOutfit=async headwear=>{
    const response=await fetch('./assets/besuto/'+BESUTO_OUTFITS[headwear]);
    if(!response.ok)throw Error('Besuto asset could not load');
@@ -490,13 +506,19 @@ if(!artTest){
    console.warn('Selected Besuto outfit unavailable; loading rainwear:',error.message);
    authored=await loadOutfit(DEFAULT_BESUTO_OUTFIT);
   }
- }).catch(error=>console.warn('Using existing training avatar:',error.message));
+ }catch(error){
+  console.error('Besuto startup failed:',error);
+  document.querySelector('#startupMessage').textContent='Besuto could not load. Please retry.';
+  document.querySelector('#startupRetry').hidden=false;
+ }
 }
+const startupReady=!!(authored||artTest);
+travelReady=startupReady;
 const testMode=previewFlags.get('test')==='1';
 const manual=testMode&&previewFlags.get('manual')==='1';
 if(testMode){
  window.suiteReview={
-  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,boxingReady:!!authored?.boxingReady,queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
    speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
    camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
   step(frames=1){
@@ -511,7 +533,14 @@ if(testMode){
   }
  };
 }
-if(manual)window.suiteReview.step();
-else tick();
+if(startupReady){
+ clearInteractionInput();
+ clock.start();
+ render(1/60);
+ document.querySelector('#hud').hidden=false;
+ document.querySelector('#startup').hidden=true;
+ if(manual)window.suiteReview.step();
+ else tick();
+}
 </script>
 </body></html>

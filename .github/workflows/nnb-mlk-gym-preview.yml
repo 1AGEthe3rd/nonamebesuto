@@ -45,7 +45,7 @@ jobs:
               const page=await context.newPage();
               const errors=[];page.on('pageerror',error=>errors.push(error.message));
               try{
-                await page.goto('http://127.0.0.1:4173/?preview=1',{waitUntil:'domcontentloaded',timeout:30000});
+                await page.goto('http://127.0.0.1:4173/legacy-gym.html?preview=1',{waitUntil:'domcontentloaded',timeout:30000});
                 await page.waitForTimeout(4500);
                 const state=await page.evaluate(()=>{
                   const canvas=document.querySelector('body > canvas');
@@ -63,7 +63,7 @@ jobs:
             const page=await context.newPage();
             const errors=[];page.on('pageerror',e=>errors.push(e.message));
             try{
-              await page.goto('http://127.0.0.1:4173/?test=1',{waitUntil:'domcontentloaded',timeout:30000});
+              await page.goto('http://127.0.0.1:4173/legacy-gym.html?test=1',{waitUntil:'domcontentloaded',timeout:30000});
               await page.bringToFront();
               await page.evaluate(()=>window.focus());
               await page.waitForTimeout(1200);
@@ -118,8 +118,11 @@ jobs:
               const context=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
               const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
               try{
-                await page.goto('http://127.0.0.1:4173/suite-2021-space.html?tools=1&test=1',{waitUntil:'domcontentloaded',timeout:30000});
-                await page.waitForFunction(()=>window.suiteReview?.state().authored);
+                await page.goto('http://127.0.0.1:4173/?tools=1&test=1',{waitUntil:'domcontentloaded',timeout:30000});
+                await page.waitForURL(url=>url.pathname==='/suite-2021-space.html'&&url.searchParams.get('test')==='1');
+                await page.waitForFunction(()=>window.suiteReview?.state().authoredVisible);
+                if(await page.locator('#startup').isVisible())throw new Error('Startup overlay did not clear');
+                if(await page.evaluate(()=>suiteReview.state().legacyVisible))throw new Error('Legacy rig visible in public game');
                 const outfit=await page.evaluate(()=>suiteReview.state().headwear);
                 if(outfit!=='rainwear')throw new Error('Default outfit must be hooded rainwear: '+outfit);
                 await page.waitForFunction(()=>suiteReview.state().authoredVisible);
@@ -186,6 +189,54 @@ jobs:
               await context.close();
             }
             await browser.close();if(failed)process.exitCode=1;
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
+      - name: Check delayed model and failed asset recovery
+        run: |
+          node <<'NODE'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+            try {
+              const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+              let releaseAsset;
+              const gate=new Promise(resolve=>{releaseAsset=resolve});
+              let requested=false;
+              const asset='**/assets/besuto/besuto-rainwear.glb';
+              await page.route(asset,async route=>{requested=true;await gate;await route.continue()});
+              const legacyRequests=[];
+              page.on('request',req=>{if(/legacy-gym\.html|mlk-gym-environment\.mjs/.test(req.url()))legacyRequests.push(req.url())});
+              await page.goto('http://127.0.0.1:4173/?test=1&from=hq1&venue=hq1-nnb-gym&headwear=rainwear&lookSensitivity=1.2',{waitUntil:'commit'});
+              await page.waitForURL(url=>url.pathname==='/suite-2021-space.html',{waitUntil:'commit'});
+              for(let i=0;i<100&&!requested;i++)await page.waitForTimeout(100);
+              assert.ok(requested);
+              assert.ok(await page.locator('#startup').isVisible());
+              assert.equal(await page.locator('#hud').isVisible(),false);
+              assert.equal(await page.evaluate(()=>!!window.suiteReview),false);
+              await page.screenshot({path:'review/nnb-startup-loading.png'});
+              releaseAsset();
+              await page.waitForFunction(()=>window.suiteReview?.state().authoredVisible&&document.querySelector('#startup').hidden);
+              const state=await page.evaluate(()=>suiteReview.state());
+              assert.equal(state.headwear,'rainwear');
+              assert.equal(state.legacyVisible,false);
+              assert.ok(Math.abs(state.position[0]-19)<.3&&Math.abs(state.position[2]-26.6)<.3);
+              assert.equal(new URL(page.url()).searchParams.get('lookSensitivity'),'1.2');
+              assert.deepEqual(legacyRequests,[]);
+              await page.screenshot({path:'review/nnb-startup-ready.png'});
+              await page.unroute(asset);
+              await page.route(asset,route=>route.fulfill({status:503,body:'Test failure'}));
+              await page.goto('http://127.0.0.1:4173/suite-2021-space.html?test=1',{waitUntil:'domcontentloaded'});
+              await page.locator('#startupRetry').waitFor({state:'visible'});
+              assert.ok(await page.locator('#startup').isVisible());
+              assert.equal(await page.locator('#hud').isVisible(),false);
+              assert.equal(await page.evaluate(()=>suiteReview.state().startupReady),false);
+              await page.unroute(asset);
+              await page.locator('#startupRetry').click();
+              await page.waitForFunction(()=>window.suiteReview?.state().authoredVisible);
+              assert.equal(await page.evaluate(()=>suiteReview.state().legacyVisible),false);
+              assert.equal(await page.locator('#startup').isVisible(),false);
+            }finally{await browser.close()}
           })().catch(e=>{console.error(e);process.exitCode=1});
           NODE
       - name: Upload actual draft renders
