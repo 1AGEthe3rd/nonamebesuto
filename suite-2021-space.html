@@ -42,6 +42,7 @@
   <p id="wardrobeCount"></p><div id="wardrobeRewards"></div><p id="wardrobeStatus" role="status"></p>
  </section>
  <div id="rewardToast" hidden role="status"></div>
+ <section id="journalPanel" hidden aria-label="NNB record book"><header><strong>ベスト · RECORD BOOK</strong><button type="button" id="journalClose">Back</button></header><h3>Daily challenge</h3><strong id="dailyTitle"></strong><p id="dailyDescription"></p><progress id="dailyProgress" value="0" max="1"></progress><p id="dailyCount"></p><h3>Personal records</h3><dl id="journalRecords"></dl><p class="journalNote">Saved on this device.</p></section>
  <section id="spaceArcade" hidden aria-label="Besuto Space arcade">
   <header><strong id="spaceArcadeTitle">ベスト · BESUTO SPACE</strong><button type="button" id="spaceExit">Exit</button></header>
   <canvas id="spaceScreen" width="320" height="200" aria-label="Space adventure playfield"></canvas>
@@ -66,7 +67,7 @@
   <button type="button" id="bagRoundStart">Start 60s round</button>
   <div id="bagRoundResults" role="status" hidden></div>
  </section>
- <div id="paused" hidden><button data-action="resume">Resume</button>
+ <div id="paused" hidden><button data-action="resume">Resume</button> <button type="button" id="journalOpen">Records</button>
  <section id="musicPanel" aria-label="Soundtrack" style="display:grid;gap:8px;margin-top:10px">
   <span data-music-status aria-live="polite"></span>
   <button type="button" data-music-toggle aria-pressed="true">Music: On</button>
@@ -141,6 +142,7 @@ import { BesutoSpace, drawSpace, createSpaceCabinet } from './besuto-space-arcad
 import { BesutoRun, drawRun } from './besuto-run-arcade.mjs';
 import { BesutoBoxing, drawBoxing } from './besuto-boxing-arcade.mjs';
 import { BesutoProgress, REWARDS, createWardrobe } from './besuto-progress.mjs';
+import { NNBJournal } from './besuto-journal.mjs';
 
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.09,400);
 camera.position.set(0,5.5,23);
@@ -250,6 +252,26 @@ addEventListener('pageshow',()=>music.suspend(document.hidden));
 
 const gameAudio=createGameAudio({storage:musicStorage});
 const progress=new BesutoProgress(musicStorage);
+const journal=new NNBJournal({storage:musicStorage});
+const journalPanel=document.querySelector('#journalPanel');
+let journalOpen=false;
+function showJournal(){
+ const {totals,daily}=journal.snapshot();
+ document.querySelector('#dailyTitle').textContent=daily.mission.title;
+ document.querySelector('#dailyDescription').textContent=daily.mission.description;
+ const meter=document.querySelector('#dailyProgress');meter.max=daily.mission.target;meter.value=daily.count;
+ document.querySelector('#dailyCount').textContent=(daily.complete?'COMPLETE · ': '')+daily.count+' / '+daily.mission.target+' · '+daily.date;
+ const list=document.querySelector('#journalRecords');list.replaceChildren();
+ const entries=[['Coach lessons',totals.lessons],['Timed rounds',totals.rounds],['Bag hits',totals.bagHits],['Stars collected',totals.stars],['Coins collected',totals.coins],['Arcade boxing hits',totals.arcadeHits],['Championships',totals.championships],['Daily badges',totals.dailyCompleted],['Bag best',bagRound.best],['Space best',spaceGame.best],['Run best',runGame.best],['Boxing best',boxingGame.best],['Gear unlocked',progress.unlocked.size+' / '+REWARDS.length]];
+ for(const [label,value] of entries){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;list.append(dt,dd);}
+}
+function closeJournal(){journalOpen=false;journalPanel.hidden=true;if(mode==='paused')paused.hidden=false;}
+document.querySelector('#journalOpen').onclick=()=>{if(mode!=='paused')return;journalOpen=true;showJournal();paused.hidden=true;journalPanel.hidden=false;gameAudio.emit('ui');};
+document.querySelector('#journalClose').onclick=closeJournal;
+function logActivity(id,count,stats){
+ if(journal.record(id,count,stats)){rewardToast.textContent='DAILY CHALLENGE COMPLETE';rewardToast.hidden=false;rewardTime=4;gameAudio.emit('bell');}
+}
+
 const wardrobePanel=document.querySelector('#wardrobePanel'),rewardToast=document.querySelector('#rewardToast');
 let rewardTime=0;
 function observeReward(event,stats){
@@ -301,7 +323,14 @@ function updateArcade(dt,input){
  const y=Math.max(-1,Math.min(1,input.move.y+key('ArrowDown')-key('ArrowUp')+has('down')-has('up')));
  const events=arcadeId==='boxing'?boxingGame.tick(dt,{dodge:x,punch:!!(key('Space')||key('KeyJ')||has('punch')||input.buttons[0]),guard:!!(key('KeyK')||key('ShiftLeft')||has('guard')||input.buttons[1])}):arcadeId==='run'?runGame.tick(dt,{jump:!!(key('Space')||key('ArrowUp')||key('KeyW')||has('jump')||input.buttons[0])}):spaceGame.tick(dt,{x,y});
  for(const event of events)gameAudio.emit(['over','win','knockout','round'].includes(event)?'bell':['hit','damage'].includes(event)?'impact':'ui');
- if(events.length)observeReward(arcadeId,currentArcade().state());
+ if(events.length){
+  observeReward(arcadeId,currentArcade().state());
+  for(const event of events){
+   if(event==='collect'&&(arcadeId==='space'||arcadeId==='run'))logActivity(arcadeId,1);
+   if(event==='hit'&&arcadeId==='boxing')logActivity('boxing',1);
+   if(event==='win'&&arcadeId==='boxing')logActivity('champion',1);
+  }
+ }
 }
 function renderArcade(){
  spacePanel.hidden=mode!=='arcade';if(spacePanel.hidden)return;
@@ -380,6 +409,7 @@ function clearInteractionInput(){
 }
 function setMode(next){
  if(mode===next)return;
+ if(journalOpen)closeJournal();
  if(next==='explore'){bagRound.clear();coach?.demo.stop();}
  clearInteractionInput();
  if(next==='explore'||next==='boxing'){boxing.reset();previousStrike=null;}
@@ -433,6 +463,7 @@ function interact(){
  setMode('boxing');
 }
 function togglePause(){
+ if(journalOpen){closeJournal();return;}
  if(mode==='wardrobe'){closeWardrobe();return;}
  if(mode==='arcade'){closeArcade();return;}
  if(mode==='coach'){closeCoach();return;}
@@ -567,7 +598,7 @@ function update(dt){
  if(mode==='arcade'){updateArcade(dt,input);return;}
  if(mode==='coach'){
   coach?.update(dt,player.position,true);
-  if(coach&&coach.demo.completed>coachWatched){coachWatched=coach.demo.completed;observeReward('coach',{completed:coachWatched});coachStatus.textContent='Nice! Try it at the heavy bag.';gameAudio.emit('ui');}
+  if(coach&&coach.demo.completed>coachWatched){coachWatched=coach.demo.completed;observeReward('coach',{completed:coachWatched});logActivity('coach',1);coachStatus.textContent='Nice! Try it at the heavy bag.';gameAudio.emit('ui');}
   return;
  }
  if(mode==='explore')coach?.update(dt,player.position,false);
@@ -636,7 +667,7 @@ function update(dt){
    }
   }
   updateBag(dt,boxing.strike);
-  if(trainingActive&&bagRound.advance(dt)){gameAudio.emit('bell');observeReward('bag',bagRound.snapshot());}
+  if(trainingActive&&bagRound.advance(dt)){gameAudio.emit('bell');observeReward('bag',bagRound.snapshot());logActivity('bag',bagRound.hits,bagRound.snapshot());}
  }
 }
 function render(dt){
@@ -648,7 +679,7 @@ function render(dt){
   touchLook.hidden=mode!=='explore';
   for(const node of boxingTouch)node.hidden=mode!=='boxing';
   training.hidden=mode!=='boxing';
-  paused.hidden=mode!=='paused';
+  paused.hidden=mode!=='paused'||journalOpen;
  }
  const leaving=nearExit(),talking=nearCoach(),playing=nearArcade(),dressing=nearWardrobe();
  context.hidden=touchInteract.hidden=mode!=='explore'||!(nearBag||leaving||talking||playing||dressing);
@@ -737,7 +768,7 @@ const testMode=previewFlags.get('test')==='1';
 const manual=testMode&&previewFlags.get('manual')==='1';
 if(testMode){
  window.suiteReview={
-  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),round:bagRound.snapshot(),progress:progress.snapshot(),gear:authored?.gearState(),wardrobe:wardrobe?{position:wardrobe.spot,near:nearWardrobe()}:null,arcade:spaceCabinet?{position:spaceCabinet.spot,near:nearArcade()==='space',game:spaceGame.state()}:null,runArcade:runCabinet?{position:runCabinet.spot,near:nearArcade()==='run',game:runGame.state()}:null,boxingArcade:boxingCabinet?{position:boxingCabinet.spot,near:nearArcade()==='boxing',game:boxingGame.state()}:null,coach:coach?{position:coach.spot,near:nearCoach(),lesson:coachLesson,demo:coach.demo.active,completed:coach.demo.completed}:null,footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),round:bagRound.snapshot(),journal:journal.snapshot(),progress:progress.snapshot(),gear:authored?.gearState(),wardrobe:wardrobe?{position:wardrobe.spot,near:nearWardrobe()}:null,arcade:spaceCabinet?{position:spaceCabinet.spot,near:nearArcade()==='space',game:spaceGame.state()}:null,runArcade:runCabinet?{position:runCabinet.spot,near:nearArcade()==='run',game:runGame.state()}:null,boxingArcade:boxingCabinet?{position:boxingCabinet.spot,near:nearArcade()==='boxing',game:boxingGame.state()}:null,coach:coach?{position:coach.spot,near:nearCoach(),lesson:coachLesson,demo:coach.demo.active,completed:coach.demo.completed}:null,footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
    speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
    camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
   step(frames=1){

@@ -292,6 +292,13 @@ jobs:
                 if(mobile)await page.locator('#touchPause').tap();else await page.keyboard.press('Escape');
                 await page.waitForFunction(()=>suiteReview.state().mode==='paused');
                 const pausedTime=await page.evaluate(()=>suiteReview.state().round.remaining);
+                await page.locator('#journalOpen').click();
+                await page.waitForFunction(()=>!document.querySelector('#journalPanel').hidden);
+                const journal=await page.evaluate(()=>suiteReview.state().journal);
+                if(journal.totals.lessons<1||journal.totals.arcadeHits<1||!journal.daily.mission)throw new Error('Journal records missing');
+                await page.screenshot({path:'review/nnb-record-book-'+name+'.png'});
+                await page.locator('#journalClose').click();
+                await page.waitForFunction(()=>!document.querySelector('#paused').hidden);
                 await page.waitForTimeout(350);
                 if(await page.evaluate(()=>suiteReview.state().round.remaining)!==pausedTime)throw new Error('Round timer did not pause');
                 await page.locator('#paused [data-action="resume"]').click();
