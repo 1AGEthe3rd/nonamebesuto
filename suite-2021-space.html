@@ -47,7 +47,7 @@
   <p id="wardrobeCount"></p><div id="wardrobeRewards"></div><p id="wardrobeStatus" role="status"></p>
  </section>
  <div id="rewardToast" hidden role="status"></div>
- <section id="journalPanel" hidden aria-label="NNB record book"><header><strong>ベスト · RECORD BOOK</strong><button type="button" id="journalClose">Back</button></header><h3>Daily challenge</h3><strong id="dailyTitle"></strong><p id="dailyDescription"></p><progress id="dailyProgress" value="0" max="1"></progress><p id="dailyCount"></p><h3>Hidden emblems</h3><div id="collectionAlbum"></div><h3>Personal records</h3><dl id="journalRecords"></dl><p class="journalNote">Saved on this device.</p></section>
+ <section id="journalPanel" hidden aria-label="NNB record book"><header><strong>ベスト · RECORD BOOK</strong><button type="button" id="journalClose">Back</button></header><h3>Daily challenge</h3><strong id="dailyTitle"></strong><p id="dailyDescription"></p><progress id="dailyProgress" value="0" max="1"></progress><p id="dailyCount"></p><h3>Story</h3><p id="journalStory"></p><h3>Hidden emblems</h3><div id="collectionAlbum"></div><h3>Personal records</h3><dl id="journalRecords"></dl><p class="journalNote">Saved on this device.</p></section>
  <section id="spaceArcade" hidden aria-label="Besuto Space arcade">
   <header><strong id="spaceArcadeTitle">ベスト · BESUTO SPACE</strong><button type="button" id="spaceExit">Exit</button></header>
   <canvas id="spaceScreen" width="320" height="200" aria-label="Space adventure playfield"></canvas>
@@ -64,8 +64,9 @@
  </section>
  <section id="coachPanel" hidden aria-label="Boxing coach">
   <header>NNB · COACH</header><strong id="coachTitle"></strong><p id="coachText"></p>
-  <div id="coachActions"><button type="button" id="coachDemo">Watch</button><button type="button" id="coachNext">Next lesson</button><button type="button" id="coachClose">Leave</button></div>
+  <div id="coachActions"><button type="button" id="coachDemo">Watch</button><button type="button" id="coachNext">Next lesson</button><button type="button" id="coachStory">Story</button><button type="button" id="coachClose">Leave</button></div>
   <span id="coachStatus" role="status"></span>
+   <section id="coachStoryPanel" hidden aria-label="Besuto story"><strong id="storyTitle"></strong><p id="storyDialogue"></p><ul id="storyObjectives"></ul><button type="button" id="storyAction"></button><button type="button" id="storyBack">Back to lessons</button></section>
  </section>
  <section id="bagChallenge" hidden aria-label="Heavy bag challenge">
   <div id="bagRoundStats" aria-live="off"><span id="bagRoundClock">1:00</span><span id="bagRoundScore">0 pts</span><span id="bagRoundHits">0 hits</span></div>
@@ -150,6 +151,7 @@ import { BesutoProgress, REWARDS, createWardrobe } from './besuto-progress.mjs';
 import { NNBJournal } from './besuto-journal.mjs';
 import { NNBCollection, TOKENS, createCollectibles } from './besuto-collectibles.mjs';
 import { SecretSignal, SIGNALS, createSignalTerminal } from './besuto-signal.mjs';
+import { BesutoStory, CHAPTER } from './besuto-story.mjs';
 
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.09,400);
 camera.position.set(0,5.5,23);
@@ -288,12 +290,17 @@ document.querySelector('#signalClose').onclick=closeSignal;
 
 const journal=new NNBJournal({storage:musicStorage});
 const collection=new NNBCollection(musicStorage);
+const story=new BesutoStory(musicStorage);
+function storyEvidence(){return {totals:journal.snapshot().totals,found:collection.snapshot().found,unlocked:progress.snapshot().unlocked};}
+function storyState(){return story.snapshot(storyEvidence());}
+if(story.complete)progress.observe('story',{complete:true});
 collectibles.sync(collection);
 if(collection.snapshot().complete)progress.observe('collection',collection.snapshot());
 const journalPanel=document.querySelector('#journalPanel');
 let journalOpen=false;
 function showJournal(){
  const {totals,daily}=journal.snapshot();
+ const chapter=storyState();document.querySelector('#journalStory').textContent=CHAPTER.title+' · '+(chapter.complete?'Complete':chapter.started?chapter.objectives.filter(o=>o.done).length+' / '+chapter.objectives.length+' objectives'+(chapter.ready?' · Return to coach':''):'Talk to the coach to begin');
  document.querySelector('#dailyTitle').textContent=daily.mission.title;
  document.querySelector('#dailyDescription').textContent=daily.mission.description;
  const meter=document.querySelector('#dailyProgress');meter.max=daily.mission.target;meter.value=daily.count;
@@ -385,7 +392,14 @@ function renderArcade(){
 }
 const coachPanel=document.querySelector('#coachPanel'),coachTitle=document.querySelector('#coachTitle'),coachText=document.querySelector('#coachText'),coachStatus=document.querySelector('#coachStatus');
 let coachLesson=0,coachWatched=0;
+const coachStoryPanel=document.querySelector('#coachStoryPanel'),coachActions=document.querySelector('#coachActions'),storyAction=document.querySelector('#storyAction');
+function renderStory(){const chapter=storyState();document.querySelector('#storyTitle').textContent=CHAPTER.title;document.querySelector('#storyDialogue').textContent=chapter.complete?CHAPTER.ending:chapter.ready?'You found what I asked for. Ready to report back?':CHAPTER.opening;const list=document.querySelector('#storyObjectives');list.replaceChildren();for(const o of chapter.objectives){const li=document.createElement('li');li.textContent=(o.done?'✓ ':'○ ')+o.title+' — '+o.description;li.className=o.done?'done':'';list.append(li);}list.hidden=!chapter.started;storyAction.hidden=chapter.complete||(chapter.started&&!chapter.ready);storyAction.textContent=chapter.ready?'Report back':'Begin chapter';}
+function hideStory(){coachStoryPanel.hidden=true;coachActions.hidden=false;coachTitle.hidden=coachText.hidden=coachStatus.hidden=false;}
+document.querySelector('#coachStory').onclick=()=>{coach?.demo.stop();coachActions.hidden=true;coachTitle.hidden=coachText.hidden=coachStatus.hidden=true;coachStoryPanel.hidden=false;renderStory();gameAudio.emit('ui');};
+document.querySelector('#storyBack').onclick=()=>{hideStory();showCoachLesson();};
+storyAction.onclick=()=>{if(mode!=='coach')return;if(!story.started)story.start();else if(story.finish(storyEvidence())){observeReward('story',storyState());gameAudio.emit('bell');}renderStory();};
 function showCoachLesson(){
+ hideStory();
  const lesson=LESSONS[coachLesson];coachTitle.textContent=lesson.title;coachText.textContent=lesson.text;coachStatus.textContent='';
 }
 showCoachLesson();
@@ -816,7 +830,7 @@ const testMode=previewFlags.get('test')==='1';
 const manual=testMode&&previewFlags.get('manual')==='1';
 if(testMode){
  window.suiteReview={
-  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),round:bagRound.snapshot(),journal:journal.snapshot(),signal:signalTerminal?{position:signalTerminal.spot,near:nearSignal(),game:signal.state()}:null,collection:{...collection.snapshot(),placements:collectibles.items.map(i=>({id:i.token.id,...i.spot,visible:i.root.visible}))},progress:progress.snapshot(),gear:authored?.gearState(),wardrobe:wardrobe?{position:wardrobe.spot,near:nearWardrobe()}:null,arcade:spaceCabinet?{position:spaceCabinet.spot,near:nearArcade()==='space',game:spaceGame.state()}:null,runArcade:runCabinet?{position:runCabinet.spot,near:nearArcade()==='run',game:runGame.state()}:null,boxingArcade:boxingCabinet?{position:boxingCabinet.spot,near:nearArcade()==='boxing',game:boxingGame.state()}:null,coach:coach?{position:coach.spot,near:nearCoach(),lesson:coachLesson,demo:coach.demo.active,completed:coach.demo.completed}:null,footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),round:bagRound.snapshot(),journal:journal.snapshot(),story:storyState(),signal:signalTerminal?{position:signalTerminal.spot,near:nearSignal(),game:signal.state()}:null,collection:{...collection.snapshot(),placements:collectibles.items.map(i=>({id:i.token.id,...i.spot,visible:i.root.visible}))},progress:progress.snapshot(),gear:authored?.gearState(),wardrobe:wardrobe?{position:wardrobe.spot,near:nearWardrobe()}:null,arcade:spaceCabinet?{position:spaceCabinet.spot,near:nearArcade()==='space',game:spaceGame.state()}:null,runArcade:runCabinet?{position:runCabinet.spot,near:nearArcade()==='run',game:runGame.state()}:null,boxingArcade:boxingCabinet?{position:boxingCabinet.spot,near:nearArcade()==='boxing',game:boxingGame.state()}:null,coach:coach?{position:coach.spot,near:nearCoach(),lesson:coachLesson,demo:coach.demo.active,completed:coach.demo.completed}:null,footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
    speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
    camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
   step(frames=1){

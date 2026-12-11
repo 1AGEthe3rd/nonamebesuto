@@ -7,7 +7,8 @@ export const REWARDS=Object.freeze([
  {id:'run',title:'Trail Green',description:'Collect 5 coins in one Besuto Run game.',color:0x588649},
  {id:'champion',title:'Champion Gold',description:'Defeat all three Besuto Boxing opponents.',color:0xb58a3d},
  {id:'explorer',title:'Explorer Violet',description:'Find all five hidden NNB emblems.',color:0x7964a9},
- {id:'signal',title:'Signal Mint',description:'Decode all three Secret Signal patterns.',color:0x1c9d79}
+ {id:'signal',title:'Signal Mint',description:'Decode all three Secret Signal patterns.',color:0x1c9d79},
+ {id:'first-signal',title:'First Signal Ivory',description:'Complete the opening story chapter.',color:0xd9d5c5}
 ]);
 const known=new Set(REWARDS.map(r=>r.id));
 export class BesutoProgress {
@@ -25,6 +26,7 @@ export class BesutoProgress {
   if(event==='boxing'&&stats.status==='won')return this.award('champion');
   if(event==='collection'&&stats.complete===true)return this.award('explorer');
   if(event==='signal'&&stats.status==='complete')return this.award('signal');
+  if(event==='story'&&stats.complete===true)return this.award('first-signal');
   return null;
  }
  equip(id){if(!this.unlocked.has(id))return false;this.equipped=id;this.save();return true;}

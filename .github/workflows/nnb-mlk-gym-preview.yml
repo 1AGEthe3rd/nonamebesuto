@@ -211,6 +211,10 @@ jobs:
                 await page.waitForFunction(()=>suiteReview.state().coach.near);
                 if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
                 await page.waitForFunction(()=>suiteReview.state().mode==='coach');
+                await page.locator('#coachStory').click();
+                await page.locator('#storyAction').click();
+                await page.waitForFunction(()=>suiteReview.state().story.started);
+                await page.locator('#storyBack').click();
                 await page.locator('#coachDemo').click();
                 await page.waitForFunction(()=>suiteReview.state().coach.demo);
                 await page.screenshot({path:'review/nnb-coach-'+name+'.png'});
@@ -294,6 +298,17 @@ jobs:
                 }
                 await page.screenshot({path:'review/nnb-besuto-boxing-'+name+'.png'});
                 await page.locator('#spaceExit').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore');
+                await page.evaluate(p=>suiteReview.place(p.x,p.z+2.5),coach.position);
+                await page.waitForFunction(()=>suiteReview.state().coach.near&&suiteReview.state().story.ready);
+                if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
+                await page.waitForFunction(()=>suiteReview.state().mode==='coach');
+                await page.locator('#coachStory').click();
+                await page.locator('#storyAction').click();
+                await page.waitForFunction(()=>suiteReview.state().story.complete&&suiteReview.state().progress.unlocked.includes('first-signal'));
+                await page.screenshot({path:'review/nnb-story-chapter-'+name+'.png'});
+                await page.locator('#storyBack').click();
+                await page.locator('#coachClose').click();
                 await page.waitForFunction(()=>suiteReview.state().mode==='explore');
                 await page.evaluate(()=>suiteReview.place(0,7));
                 await page.waitForFunction(()=>suiteReview.state().nearBag);
