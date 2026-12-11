@@ -147,6 +147,7 @@ import { BagRound } from './besuto-round.mjs';
 import { createTrainer, LESSONS } from './besuto-trainer.mjs';
 import { BesutoSpace, drawSpace, createSpaceCabinet } from './besuto-space-arcade.mjs';
 import { BesutoRun, drawRun } from './besuto-run-arcade.mjs';
+import { BesutoReflex, drawReflex } from './besuto-reflex.mjs';
 import { BesutoBoxing, drawBoxing } from './besuto-boxing-arcade.mjs';
 import { BesutoProgress, REWARDS, createWardrobe } from './besuto-progress.mjs';
 import { NNBJournal } from './besuto-journal.mjs';
@@ -210,10 +211,11 @@ const coach=createTrainer(THREE,scene,walkableFloor);
 const spaceCabinet=createSpaceCabinet(THREE,scene,walkableFloor);
 const runCabinet=createSpaceCabinet(THREE,scene,walkableFloor,{title:'BESUTO RUN',candidates:[[-11,22],[-20,22],[-26,20]],paint:drawRun,game:new BesutoRun(),accent:0x455c35,avoid:[spaceCabinet?.spot,coach?.spot].filter(Boolean)});
 const boxingCabinet=createSpaceCabinet(THREE,scene,walkableFloor,{title:'BESUTO BOXING',candidates:[[-17,22],[-28,22],[-32,20],[-5,14]],paint:drawBoxing,game:new BesutoBoxing(),accent:0x703e43,avoid:[spaceCabinet?.spot,runCabinet?.spot,coach?.spot].filter(Boolean)});
-const wardrobe=createWardrobe(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,coach?.spot].filter(Boolean));
-const collectibles=createCollectibles(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,coach?.spot,wardrobe?.spot,{x:0,z:4},{x:19,z:28.75},{x:0,z:18}].filter(Boolean));
+const reflexCabinet=createSpaceCabinet(THREE,scene,walkableFloor,{title:'BESUTO REFLEX',candidates:[[25,18],[34,22],[-40,23],[13,-15],[34,-18]],paint:drawReflex,game:new BesutoReflex(),accent:0x367b72,avoid:[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,coach?.spot,{x:19,z:28.75},{x:0,z:18}].filter(Boolean)});
+const wardrobe=createWardrobe(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,reflexCabinet?.spot,coach?.spot].filter(Boolean));
+const collectibles=createCollectibles(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,reflexCabinet?.spot,coach?.spot,wardrobe?.spot,{x:0,z:4},{x:19,z:28.75},{x:0,z:18}].filter(Boolean));
 const signalTerminal=createSignalTerminal(THREE,scene,walkableFloor,collectibles.items.map(i=>i.spot));
-const residents=createPeople(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,coach?.spot,wardrobe?.spot,{x:0,z:4},{x:19,z:28.75},{x:0,z:18},...collectibles.items.filter(i=>i.spot.level==='ground').map(i=>i.spot)].filter(Boolean));
+const residents=createPeople(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,reflexCabinet?.spot,coach?.spot,wardrobe?.spot,{x:0,z:4},{x:19,z:28.75},{x:0,z:18},...collectibles.items.filter(i=>i.spot.level==='ground').map(i=>i.spot)].filter(Boolean));
 scene.add(player);
 const shadowSurface=document.createElement('canvas');
 shadowSurface.width=shadowSurface.height=64;
@@ -367,12 +369,13 @@ function closeWardrobe(){fashionSession++;setMode('explore');}
 document.querySelector('#wardrobeClose').onclick=closeWardrobe;
 
 const spaceGame=new BesutoSpace({storage:musicStorage}),runGame=new BesutoRun({storage:musicStorage}),boxingGame=new BesutoBoxing({storage:musicStorage});
+const reflexGame=new BesutoReflex({storage:musicStorage});
 let arcadeId='space';
-const currentArcade=()=>arcadeId==='boxing'?boxingGame:arcadeId==='run'?runGame:spaceGame;
+const currentArcade=()=>arcadeId==='reflex'?reflexGame:arcadeId==='boxing'?boxingGame:arcadeId==='run'?runGame:spaceGame;
 const spacePanel=document.querySelector('#spaceArcade'),spaceCtx=document.querySelector('#spaceScreen').getContext('2d');
 const spaceStart=document.querySelector('#spaceStart'),spaceStatus=document.querySelector('#spaceStatus');
 const spaceHeld=new Map();
-function nearArcade(){if(artTest||mode!=='explore')return null;if(spaceCabinet?.near(player.position,support))return 'space';if(runCabinet?.near(player.position,support))return 'run';if(boxingCabinet?.near(player.position,support))return 'boxing';return null;}
+function nearArcade(){if(artTest||mode!=='explore')return null;if(spaceCabinet?.near(player.position,support))return 'space';if(runCabinet?.near(player.position,support))return 'run';if(boxingCabinet?.near(player.position,support))return 'boxing';if(reflexCabinet?.near(player.position,support))return 'reflex';return null;}
 function openArcade(){const id=nearArcade();if(!id)return;arcadeId=id;currentArcade().reset();spaceHeld.clear();setMode('arcade');gameAudio.emit('ui');renderArcade();}
 function closeArcade(){spaceHeld.clear();currentArcade().reset();setMode('explore');}
 document.querySelector('#spaceExit').onclick=closeArcade;
@@ -388,7 +391,7 @@ function updateArcade(dt,input){
  const key=k=>Number(controls.keys.has(k)),has=d=>Number([...spaceHeld.values()].includes(d));
  const x=Math.max(-1,Math.min(1,input.move.x+key('ArrowRight')-key('ArrowLeft')+has('right')-has('left')));
  const y=Math.max(-1,Math.min(1,input.move.y+key('ArrowDown')-key('ArrowUp')+has('down')-has('up')));
- const events=arcadeId==='boxing'?boxingGame.tick(dt,{dodge:x,punch:!!(key('Space')||key('KeyJ')||has('punch')||input.buttons[0]),guard:!!(key('KeyK')||key('ShiftLeft')||has('guard')||input.buttons[1])}):arcadeId==='run'?runGame.tick(dt,{jump:!!(key('Space')||key('ArrowUp')||key('KeyW')||has('jump')||input.buttons[0])}):spaceGame.tick(dt,{x,y});
+ const events=arcadeId==='reflex'?reflexGame.tick(dt,[!!(key('ArrowUp')||key('KeyW')||has('up')),!!(key('ArrowLeft')||key('KeyA')||has('left')),!!(key('ArrowDown')||key('KeyS')||has('down')),!!(key('ArrowRight')||key('KeyD')||has('right'))]):arcadeId==='boxing'?boxingGame.tick(dt,{dodge:x,punch:!!(key('Space')||key('KeyJ')||has('punch')||input.buttons[0]),guard:!!(key('KeyK')||key('ShiftLeft')||has('guard')||input.buttons[1])}):arcadeId==='run'?runGame.tick(dt,{jump:!!(key('Space')||key('ArrowUp')||key('KeyW')||has('jump')||input.buttons[0])}):spaceGame.tick(dt,{x,y});
  for(const event of events)gameAudio.emit(['over','win','knockout','round'].includes(event)?'bell':['hit','damage'].includes(event)?'impact':'ui');
  if(events.length){
   observeReward(arcadeId,currentArcade().state());
@@ -401,14 +404,14 @@ function updateArcade(dt,input){
 }
 function renderArcade(){
  spacePanel.hidden=mode!=='arcade';if(spacePanel.hidden)return;
- const run=arcadeId==='run',fight=arcadeId==='boxing',game=currentArcade();
+ const run=arcadeId==='run',fight=arcadeId==='boxing',reflex=arcadeId==='reflex',game=currentArcade();
  spacePanel.dataset.game=arcadeId;
- document.querySelector('#spaceArcadeTitle').textContent=fight?'ベスト · BESUTO BOXING':run?'ベスト · BESUTO RUN':'ベスト · BESUTO SPACE';
+ document.querySelector('#spaceArcadeTitle').textContent=reflex?'ベスト · BESUTO REFLEX':fight?'ベスト · BESUTO BOXING':run?'ベスト · BESUTO RUN':'ベスト · BESUTO SPACE';
  for(const btn of document.querySelectorAll('[data-space-dir]'))btn.hidden=!(fight?['left','right','punch','guard']:run?['jump']:['up','left','down','right']).includes(btn.dataset.spaceDir);
- (fight?drawBoxing:run?drawRun:drawSpace)(spaceCtx,game);
+ (reflex?drawReflex:fight?drawBoxing:run?drawRun:drawSpace)(spaceCtx,game);
  spaceStart.hidden=game.status==='playing';
  spaceStart.textContent=['over','won'].includes(game.status)?'Play again':'Start game';
- const status=['over','won'].includes(game.status)?'Final score: '+game.score+' · Best: '+game.best:fight?'Dodge ← / → · Punch Space/J · Guard K.':run?'Jump over crates and collect coins. Space / ↑ / Jump.':game.status==='playing'?'Collect stars. Dodge rocks.':'Move with arrows, WASD or touch.';
+ const status=['over','won'].includes(game.status)?'Final score: '+game.score+' · Best: '+game.best:reflex?'Match the lit arrow · 30 seconds':fight?'Dodge ← / → · Punch Space/J · Guard K.':run?'Jump over crates and collect coins. Space / ↑ / Jump.':game.status==='playing'?'Collect stars. Dodge rocks.':'Move with arrows, WASD or touch.';
  if(spaceStatus.textContent!==status)spaceStatus.textContent=status;
 }
 const coachPanel=document.querySelector('#coachPanel'),coachTitle=document.querySelector('#coachTitle'),coachText=document.querySelector('#coachText'),coachStatus=document.querySelector('#coachStatus');
@@ -605,7 +608,7 @@ function moveAxis(x,z){
  if(floor.kind==='deck'&&signalTerminal){const p=signalTerminal.spot;const before=Math.hypot(player.position.x-p.x,player.position.z-p.z),after=Math.hypot(x-p.x,z-p.z);if(after<1.25&&after<=before)return;}
  // A swinging bag can overlap the player after a hit. Permit movement out of
  // an existing overlap, but never permit movement deeper into the bag.
- if(floor.y<1)for(const cabinet of [spaceCabinet,runCabinet,boxingCabinet,wardrobe]){if(!cabinet)continue;const p=cabinet.spot;const before=Math.hypot(player.position.x-p.x,player.position.z-p.z),after=Math.hypot(x-p.x,z-p.z);if(after<1.65&&after<=before)return;}
+ if(floor.y<1)for(const cabinet of [spaceCabinet,runCabinet,boxingCabinet,reflexCabinet,wardrobe]){if(!cabinet)continue;const p=cabinet.spot;const before=Math.hypot(player.position.x-p.x,player.position.z-p.z),after=Math.hypot(x-p.x,z-p.z);if(after<1.65&&after<=before)return;}
  if(floor.y<1&&coach){const before=Math.hypot(player.position.x-coach.spot.x,player.position.z-coach.spot.z),after=Math.hypot(x-coach.spot.x,z-coach.spot.z);if(after<1.5&&after<=before)return;}
  if(floor.y<1){
   const before=Math.hypot(player.position.x-bagCenter.x,player.position.z-bagCenter.z);
@@ -859,7 +862,7 @@ const testMode=previewFlags.get('test')==='1';
 const manual=testMode&&previewFlags.get('manual')==='1';
 if(testMode){
  window.suiteReview={
-  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),round:bagRound.snapshot(),journal:journal.snapshot(),people:residents.people.map(n=>({id:n.person.id,position:n.spot})),story:storyState(),rhythm:rhythm.snapshot(storyEvidence()),signal:signalTerminal?{position:signalTerminal.spot,near:nearSignal(),game:signal.state()}:null,collection:{...collection.snapshot(),placements:collectibles.items.map(i=>({id:i.token.id,...i.spot,visible:i.root.visible}))},progress:progress.snapshot(),gear:authored?.gearState(),wardrobe:wardrobe?{position:wardrobe.spot,near:nearWardrobe()}:null,arcade:spaceCabinet?{position:spaceCabinet.spot,near:nearArcade()==='space',game:spaceGame.state()}:null,runArcade:runCabinet?{position:runCabinet.spot,near:nearArcade()==='run',game:runGame.state()}:null,boxingArcade:boxingCabinet?{position:boxingCabinet.spot,near:nearArcade()==='boxing',game:boxingGame.state()}:null,coach:coach?{position:coach.spot,near:nearCoach(),lesson:coachLesson,demo:coach.demo.active,completed:coach.demo.completed}:null,footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),round:bagRound.snapshot(),journal:journal.snapshot(),people:residents.people.map(n=>({id:n.person.id,position:n.spot})),story:storyState(),rhythm:rhythm.snapshot(storyEvidence()),signal:signalTerminal?{position:signalTerminal.spot,near:nearSignal(),game:signal.state()}:null,collection:{...collection.snapshot(),placements:collectibles.items.map(i=>({id:i.token.id,...i.spot,visible:i.root.visible}))},progress:progress.snapshot(),gear:authored?.gearState(),wardrobe:wardrobe?{position:wardrobe.spot,near:nearWardrobe()}:null,arcade:spaceCabinet?{position:spaceCabinet.spot,near:nearArcade()==='space',game:spaceGame.state()}:null,runArcade:runCabinet?{position:runCabinet.spot,near:nearArcade()==='run',game:runGame.state()}:null,reflexArcade:reflexCabinet?{position:reflexCabinet.spot,near:nearArcade()==='reflex',game:reflexGame.state()}:null,boxingArcade:boxingCabinet?{position:boxingCabinet.spot,near:nearArcade()==='boxing',game:boxingGame.state()}:null,coach:coach?{position:coach.spot,near:nearCoach(),lesson:coachLesson,demo:coach.demo.active,completed:coach.demo.completed}:null,footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
    speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
    camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
   step(frames=1){
