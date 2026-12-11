@@ -299,7 +299,7 @@ document.querySelector('#signalStart').onclick=()=>{signal.start();renderSignal(
 document.querySelector('#signalReady').onclick=()=>{signal.ready();renderSignal();};
 document.querySelector('#signalReplay').onclick=()=>{signal.replay();renderSignal();};
 document.querySelector('#signalClose').onclick=closeSignal;
-document.querySelector('#archiveEnter').onclick=()=>{if(mode!=='signal'||!archiveUnlocked(progress.snapshot().unlocked))return;const url=new URL('./besuto-archive.html',location.href);url.search=location.search;location.assign(url.href);};
+document.querySelector('#archiveEnter').onclick=()=>{if(mode!=='signal'||!archiveUnlocked(progress.snapshot().unlocked))return;const url=new URL('./besuto-archive.html',location.href);url.search=location.search;url.searchParams.set('headwear',activeHeadwear??travelState.headwear);url.searchParams.set('lookSensitivity',String(sensitivity));music.suspend(true);gameAudio.suspend(true);location.assign(url.href);};
 
 const journal=new NNBJournal({storage:musicStorage});
 const collection=new NNBCollection(musicStorage);
