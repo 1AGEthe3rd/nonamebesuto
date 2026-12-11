@@ -235,6 +235,10 @@ document.querySelector('#coachDemo').onclick=()=>{coach?.demo.start(coachLesson)
 function nearCoach(){return !artTest&&mode==='explore'&&!!coach?.near(player.position,support);}
 function openCoach(){
  if(!nearCoach())return;
+ // Align the player and third-person camera toward the coach, regardless of approach angle.
+ const dx=coach.spot.x-player.position.x,dz=coach.spot.z-player.position.z;
+ player.rotation.y=Math.atan2(dx,dz);yaw=player.rotation.y+Math.PI;pitch=.18;
+ followCamera.reset(9.5);
  setMode('coach');showCoachLesson();gameAudio.emit('ui');
 }
 
