@@ -136,6 +136,29 @@ jobs:
                 await page.locator('#planBtn').click();
                 await page.waitForFunction(()=>suiteReview.state().mode==='explore');
                 await page.screenshot({path:'review/nnb-suite-shell-'+name+'.png',timeout:15000});
+                if(mobile){
+                  const stick=await page.locator('[data-stick="look"]').boundingBox();
+                  const cdp=await context.newCDPSession(page);
+                  const x=stick.x+stick.width/2,y=stick.y+stick.height/2;
+                  async function dragLook(dx,dy,check){
+                    const before=await page.evaluate(()=>suiteReview.state());
+                    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+                    try{
+                      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx,y:y+dy,id:1}]});
+                      await page.waitForFunction(check,before,{timeout:5000});
+                    }finally{
+                      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+                    }
+                    const after=await page.evaluate(()=>suiteReview.state());
+                    if(Math.hypot(after.position[0]-before.position[0],after.position[2]-before.position[2])>.05)throw new Error('Right stick moved player');
+                  }
+                  const delta=stick.width*.28;
+                  await dragLook(delta,0,before=>suiteReview.state().yaw>before.yaw+.04);
+                  await dragLook(-delta,0,before=>suiteReview.state().yaw<before.yaw-.04);
+                  await dragLook(0,-delta,before=>suiteReview.state().pitch>before.pitch+.04);
+                  await dragLook(0,delta,before=>suiteReview.state().pitch<before.pitch-.04);
+                  await cdp.detach();
+                }
                 if(!await page.evaluate(()=>suiteReview.state().boxingReady))throw new Error('Authored skeleton lacks mapped boxing arms');
                 if(await page.locator('#touchRun').count())throw new Error('Run button must be removed');
                 await page.evaluate(()=>suiteReview.place(0,7));

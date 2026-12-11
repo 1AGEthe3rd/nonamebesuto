@@ -376,8 +376,10 @@ function update(dt){
  if(pressed.has('KeyE')||edges.includes(5)){interact();return;}
  if(mode==='explore'||mode==='boxing'){
   const response=(axis)=>Math.sign(axis)*Math.abs(axis)**1.35;
-  yaw-=response(look.x)*2.65*sensitivity*dt;
-  pitch=THREE.MathUtils.clamp(pitch+response(look.y)*1.85*sensitivity*dt,-.38,.78);
+  // Right stick controls the third-person camera orbit, not the facing direction.
+  // Positive X moves the camera right; negative Y raises it.
+  yaw+=response(look.x)*2.65*sensitivity*dt;
+  pitch=THREE.MathUtils.clamp(pitch-response(look.y)*1.85*sensitivity*dt,-.38,.78);
   const isBoxing=mode==='boxing';
   bag.getWorldPosition(bagCenter);
   const lx=move.x,lz=move.y;
