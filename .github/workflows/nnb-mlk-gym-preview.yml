@@ -120,7 +120,7 @@ jobs:
               try{
                 await page.goto('http://127.0.0.1:4173/?tools=1&test=1',{waitUntil:'domcontentloaded',timeout:30000});
                 await page.waitForURL(url=>url.pathname==='/suite-2021-space.html'&&url.searchParams.get('test')==='1');
-                await page.waitForFunction(()=>window.suiteReview?.state().authoredVisible);
+                await page.waitForFunction(()=>window.suiteReview?.state().authoredVisible&&document.querySelector('#startup').hidden);
                 if(await page.locator('#startup').isVisible())throw new Error('Startup overlay did not clear');
                 if(await page.evaluate(()=>suiteReview.state().legacyVisible))throw new Error('Legacy rig visible in public game');
                 const outfit=await page.evaluate(()=>suiteReview.state().headwear);
@@ -175,7 +175,7 @@ jobs:
                 console.log('movement-after-training',name,{initial,moved,state:await page.evaluate(()=>suiteReview.state())});
                 if(moved<.15)throw new Error('Movement did not recover after training');
                 await page.goto('http://127.0.0.1:4173/suite-2021-space.html?artTest=1',{waitUntil:'domcontentloaded',timeout:30000});
-                await page.waitForFunction(()=>document.querySelector('#artTest output').textContent.includes('Military rain gear is active'));
+                await page.waitForFunction(()=>document.querySelector('#artTest output').textContent.includes('Military rain gear is active')&&document.querySelector('#startup').hidden);
                 if(await page.locator('#besutoHeadwear').inputValue()!=='rainwear')throw new Error('Review outfit differs from gameplay');
                 await page.locator('#artTest [data-angle="0"]').click();
                 await page.waitForTimeout(500);
@@ -212,8 +212,14 @@ jobs:
               for(let i=0;i<100&&!requested;i++)await page.waitForTimeout(100);
               assert.ok(requested);
               assert.ok(await page.locator('#startup').isVisible());
+              assert.equal(await page.locator('#startup').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(0, 0, 0)');
+              assert.equal(await page.locator('#introRunnerHead').getAttribute('fill'),'#1BFD9C');
+              assert.ok(await page.locator('#introRunnerHead').evaluate(e=>e.parentNode.contains(document.querySelector('#introRunnerBody'))));
               assert.equal(await page.locator('#hud').isVisible(),false);
               assert.equal(await page.evaluate(()=>!!window.suiteReview),false);
+              await page.waitForTimeout(2500);
+              assert.ok(await page.locator('#startup').isVisible());
+              assert.equal(await page.locator('#startup').getAttribute('data-phase'),'intro');
               await page.screenshot({path:'review/nnb-startup-loading.png'});
               releaseAsset();
               await page.waitForFunction(()=>window.suiteReview?.state().authoredVisible&&document.querySelector('#startup').hidden);
@@ -233,7 +239,7 @@ jobs:
               assert.equal(await page.evaluate(()=>suiteReview.state().startupReady),false);
               await page.unroute(asset);
               await page.locator('#startupRetry').click();
-              await page.waitForFunction(()=>window.suiteReview?.state().authoredVisible);
+              await page.waitForFunction(()=>window.suiteReview?.state().authoredVisible&&document.querySelector('#startup').hidden);
               assert.equal(await page.evaluate(()=>suiteReview.state().legacyVisible),false);
               assert.equal(await page.locator('#startup').isVisible(),false);
             }finally{await browser.close()}

@@ -1,0 +1,25 @@
+/* The white central glyph and green head use the published favicon geometry. */
+#startup { position:fixed;inset:0;z-index:30;display:grid;place-items:center;overflow:hidden;background:#000;color:#fff;font-family:system-ui,sans-serif; }
+#startup[hidden] { display:none !important; }
+#introLockup { width:min(76vw,430px,65vh); text-align:center; }
+#introLockup svg { display:block;width:100%;height:auto;overflow:visible; }
+#introTop,#introBottom { font-size:clamp(16px,5vw,34px); font-weight:800; letter-spacing:.23em; line-height:1.3; }
+#introTop { margin:0 0 13px; animation:wordIn .35s 1.15s both; }
+#introBottom { margin:13px 0 0; animation:wordIn .35s 1.15s both; }
+#introRunner { animation:runnerEnter 1.15s cubic-bezier(.17,.76,.32,1) both; }
+#introRunPose { transform-box:fill-box; transform-origin:50% 75%; animation:runnerStride .23s ease-in-out 5; }
+#introLeft { animation:slideLeft .48s 1.1s both; }
+#introRight { animation:slideRight .48s 1.1s both; }
+#startup[data-phase="fade"] #introLockup { animation:logoOut .45s ease both; }
+#startup[data-phase="reveal"] { animation:screenOut .32s ease both; pointer-events:none; }
+#startupMessage { position:absolute;bottom:max(12%,env(safe-area-inset-bottom));left:12px;right:12px;text-align:center;font:500 13px system-ui;color:#b4b4b4;margin:0; }
+#startupMessage:empty { display:none; }
+#startupRetry { position:absolute;bottom:max(5%,env(safe-area-inset-bottom));border:1px solid #666;border-radius:7px;background:#111;color:white;padding:10px 24px;font:600 14px system-ui; }
+@keyframes runnerEnter { 0%{transform:translateX(-130vw);opacity:1} 100%{transform:translateX(0);opacity:1} }
+@keyframes runnerStride { 0%,100%{transform:translateY(0) rotate(0)} 25%{transform:translateY(-6px) rotate(-5deg)} 75%{transform:translateY(2px) rotate(4deg)} }
+@keyframes slideLeft { from{transform:translateX(-65px);opacity:0}to{transform:translateX(0);opacity:1} }
+@keyframes slideRight { from{transform:translateX(65px);opacity:0}to{transform:translateX(0);opacity:1} }
+@keyframes wordIn { from{opacity:0}to{opacity:1} }
+@keyframes logoOut { to{opacity:0} }
+@keyframes screenOut { to{opacity:0} }
+@media(prefers-reduced-motion:reduce){#introTop,#introBottom,#introRunner,#introRunPose,#introLeft,#introRight,#startup[data-phase="fade"] #introLockup,#startup[data-phase="reveal"]{animation:none}}

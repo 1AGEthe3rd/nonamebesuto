@@ -2,24 +2,30 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101718"><title>No Name ベスト</title>
+<meta name="theme-color" content="#000000"><title>No Name ベスト</title>
 <link rel="icon" href="./favicon-brand.svg">
 <link rel="stylesheet" href="./suite-2021-controls.css">
+<link rel="stylesheet" href="./besuto-startup.css">
+<style>html,body{background:#000}</style>
 </head>
 <body>
-<div id="startup" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#101718;color:#f4f3ee;font:500 14px system-ui,sans-serif">
- <strong style="font-size:clamp(20px,6vw,34px);letter-spacing:.12em">NO NAME ベスト</strong>
- <p id="startupMessage">Loading Besuto…</p>
+<div id="startup" role="status" aria-label="No Name Besuto startup" data-phase="intro">
+ <div id="introLockup" aria-hidden="true">
+  <div id="introTop">NO NAME</div>
+  <svg viewBox="0 0 540 145" xmlns="http://www.w3.org/2000/svg">
+   <g id="introLeft"><text x="89" y="111" fill="white" font-size="120" font-weight="900" text-anchor="middle" font-family="system-ui, sans-serif">ベ</text></g>
+   <g id="introRunner"><g id="introRunPose"><g transform="translate(270 72.5) scale(.43) translate(-700 -606)">
+    <path id="introRunnerBody" d="M552 523 H747 L761 521 L782 538 C759 590 736 630 710 658 L818 759 L789 784 L689 683 C649 726 599 757 550 783 L526 757 C625 702 704 631 741 558 H552 Z" fill="#fff"/>
+    <circle id="introRunnerHead" cx="824" cy="479" r="50" fill="#1BFD9C"/>
+   </g></g></g>
+   <g id="introRight"><text x="451" y="111" fill="white" font-size="120" font-weight="900" text-anchor="middle" font-family="system-ui, sans-serif">ト</text></g>
+  </svg>
+  <div id="introBottom">BESUTO</div>
+ </div>
+ <p id="startupMessage" aria-live="polite"></p>
  <button type="button" id="startupRetry" hidden>Retry</button>
 </div>
-<script>
- document.querySelector('#startupRetry').addEventListener('click',()=>location.reload());
- setTimeout(()=>{
-  if(document.querySelector('#startup').hidden)return;
-  document.querySelector('#startupMessage').textContent='Still loading Besuto. You can retry.';
-  document.querySelector('#startupRetry').hidden=false;
- },30000);
-</script>
+<script src="./besuto-startup.js"></script>
 <div id="hud" hidden>
  <div id="topbar" hidden>
  <div id="actions"><button id="planBtn">PLAN</button><button id="gridBtn">GRID</button><button id="resetBtn">RESET</button></div></div>
@@ -508,8 +514,7 @@ if(!artTest){
   }
  }catch(error){
   console.error('Besuto startup failed:',error);
-  document.querySelector('#startupMessage').textContent='Besuto could not load. Please retry.';
-  document.querySelector('#startupRetry').hidden=false;
+  window.nnbStartup.fail();
  }
 }
 const startupReady=!!(authored||artTest);
@@ -537,10 +542,13 @@ if(startupReady){
  clearInteractionInput();
  clock.start();
  render(1/60);
- document.querySelector('#hud').hidden=false;
- document.querySelector('#startup').hidden=true;
- if(manual)window.suiteReview.step();
- else tick();
+ await window.nnbStartup.reveal(()=>{
+  clearInteractionInput();
+  clock.start();
+  document.querySelector('#hud').hidden=false;
+  if(manual)window.suiteReview.step();
+  else tick();
+ });
 }
 </script>
 </body></html>
