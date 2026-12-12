@@ -47,7 +47,7 @@ export function createPeople(THREE,scene,floor,avoid=[]){
   const x=n.home.x+offset,z=n.home.z;
   const ground=floor(x,z,'ground',.9,5.4);
   if(ground?.kind==='ground'&&Math.abs(ground.y-n.home.y)<.1&&Math.hypot(p.x-x,p.z-z)>2.2&&![...avoid,...people.filter(o=>o!==n).map(o=>o.spot)].some(o=>Math.hypot(o.x-x,o.z-z)<3.6)){
-   distance=Math.hypot(x-n.spot.x,z-n.spot.z);if(distance>1e-5){const target=Math.atan2(x-n.spot.x,z-n.spot.z),delta=Math.atan2(Math.sin(target-n.root.rotation.y),Math.cos(target-n.root.rotation.y));n.root.rotation.y+=Math.max(-dt*2,Math.min(dt*2,delta));}
+   distance=Math.hypot(x-n.spot.x,z-n.spot.z);if(distance>1e-5){const target=Math.atan2(x-n.spot.x,z-n.spot.z),delta=Math.atan2(Math.sin(target-n.root.rotation.y),Math.cos(target-n.root.rotation.y));n.root.rotation.y+=Math.max(-dt*2,Math.min(dt*2,delta));if(Math.abs(delta)>.25){distance=0;continue;}}
    n.travel=next;n.spot.x=x;n.spot.z=z;n.root.position.set(x,ground.y,z);
   }
  }else{const target=Math.atan2(p.x-n.spot.x,p.z-n.spot.z),delta=Math.atan2(Math.sin(target-n.root.rotation.y),Math.cos(target-n.root.rotation.y));n.root.rotation.y+=Math.max(-dt*2,Math.min(dt*2,delta));}
