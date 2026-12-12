@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {TrainerDemo,LESSONS} from '../besuto-trainer.mjs';
+test('all coach lessons demonstrate real punch sequences and stop',()=>{for(let i=0;i<LESSONS.length;i++){const d=new TrainerDemo();d.start(i);let strikes=new Set();for(let t=0;t<300;t++){d.tick(1/60);if(d.boxing.strike)strikes.add(d.boxing.strike);}assert.equal(strikes.size,LESSONS[i].sequence.length);assert.equal(d.active,false);assert.equal(d.completed,1);}});
+test('leaving cancels the demonstration',()=>{const d=new TrainerDemo();d.start(2);for(let i=0;i<50;i++)d.tick(1/60);d.stop();assert.equal(d.boxing.strike,null);assert.equal(d.active,false);});

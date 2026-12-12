@@ -1,3 +1,4 @@
+import {walkCycle,advanceWalk,footStep,contactSides,upperBodyPose} from './besuto-gait.mjs';
 // The authored model is an optional visual layer over the existing gameplay actor.
 export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .3048, loaderUrl =
     'https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/loaders/GLTFLoader.js' } = {}) {
@@ -36,6 +37,8 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     throw new Error('Export in meters, with the sole of the boots at Y=0.');
   }
 
+  const gloveMaterials=new Map();
+  for(const mesh of meshes)for(const material of [mesh.material].flat())if(material?.color&&/glove.*leather/i.test(material.name))gloveMaterials.set(material,material.color.clone());
   const root = new THREE.Group();
   root.add(gltf.scene);
   root.scale.setScalar(unitsPerMeter);
@@ -49,6 +52,13 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     hand: bones.get(boneKey('Hand.'+suffix)),
   }));
   const boxingReady = arms.every(arm => arm.upper && arm.fore && arm.hand);
+  const legs=['L','R'].map(suffix=>({
+    upper:bones.get(boneKey('Thigh.'+suffix)),
+    fore:bones.get(boneKey('Shin.'+suffix)),
+    hand:bones.get(boneKey('Boot.'+suffix)),
+  }));
+  const hips=bones.get('hips'), chest=bones.get('chest'), head=bones.get('head');
+  const gaitReady=!!hips&&legs.every(leg=>leg.upper&&leg.fore&&leg.hand);
   const vec = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
   const worldPos = bone => bone.getWorldPosition(vec());
   function aimBone(bone, child, target) {
@@ -80,8 +90,139 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     aimBone(arm.upper,arm.fore,elbow);
     aimBone(arm.fore,arm.hand,wrist);
   }
-  const posedBones = boxingReady ? arms.flatMap(arm=>[arm.upper,arm.fore]) : [];
-  const animationQuaternions = posedBones.map(bone=>bone.quaternion.clone());
+  const posedBones=[...new Set([
+   ...(boxingReady?arms.flatMap(arm=>[arm.upper,arm.fore]):[]),
+   ...(gaitReady?legs.flatMap(leg=>[leg.upper,leg.fore,leg.hand]):[]),
+   chest,head
+  ].filter(Boolean))];
+  const animationQuaternions=posedBones.map(bone=>bone.quaternion.clone());
+  root.updateMatrixWorld(true);
+  const restFeet=gaitReady?legs.map(leg=>({
+    position:root.worldToLocal(worldPos(leg.hand)),
+    rotation:root.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(leg.hand.getWorldQuaternion(new THREE.Quaternion()))
+  })):[];
+  let animationHip=hips?.position.clone();
+  let phase=0,walkWeight=0,stepContacts=[],turnLean=0;
+  const restArms=boxingReady?arms.map(arm=>root.worldToLocal(worldPos(arm.hand))):[];
+  function poseWalk(dt,speed,state){
+    if(!gaitReady)return;
+    const meters=Math.max(0,speed)*.3048;
+    const active=!state?.active;
+    const desired=active?THREE.MathUtils.smoothstep(speed,.15,1.3)*(1-THREE.MathUtils.smoothstep(speed,5.0,8.0)):0;
+    walkWeight+=(desired-walkWeight)*(1-Math.exp(-dt*12));
+    if(walkWeight<.002)return;
+    const cycle=walkCycle(meters);
+    if(state?.stairs){cycle.length*=.82;cycle.lift+=.075;}
+    const previous=phase;
+    phase=advanceWalk(phase,meters*dt,cycle);
+    if(active&&speed>.7&&walkWeight>.35){
+      for(const side of contactSides(previous,phase))stepContacts.push({side,speed});
+    }
+    const upper=upperBodyPose(phase,meters,state?.turnRate??0);
+    turnLean+=(upper.turnLean-turnLean)*(1-Math.exp(-dt*10));
+    // Counter-rotate the torso with the step while stabilizing the oversized hood.
+    function localOffset(bone,x,y,z,weight){
+      if(!bone)return;
+      const axes=root.getWorldQuaternion(new THREE.Quaternion());
+      const rotation=new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'YXZ'));
+      const worldDelta=axes.clone().multiply(rotation).multiply(axes.invert());
+      const parent=bone.parent.getWorldQuaternion(new THREE.Quaternion());
+      const relative=parent.clone().invert().multiply(worldDelta).multiply(parent);
+      bone.quaternion.premultiply(new THREE.Quaternion().slerp(relative,weight));
+      bone.updateMatrixWorld(true);
+    }
+    localOffset(chest,upper.chestPitch,upper.chestYaw,upper.chestRoll+turnLean,walkWeight);
+    localOffset(head,-upper.chestPitch*.55,upper.headYaw,-upper.chestRoll*.7-turnLean*.5,walkWeight);
+    // Hands move opposite to the forward leg, with elbows remaining relaxed.
+    if(boxingReady&&active){
+      for(let i=0;i<arms.length;i++){
+        const rest=restArms[i],side=i===0?-1:1;
+        const swing=Math.cos((phase+i*.5)*Math.PI*2);
+        const target=rest.clone();target.z-=swing*upper.armSwing;
+        target.y+=.035+.028*Math.abs(swing);
+        const world=root.localToWorld(target).lerp(worldPos(arms[i].hand),1-walkWeight*.78);
+        poseArm(arms[i],world,root.localToWorld(vec(side*.58,1.0,-.16)));
+      }
+    }
+    // Lower the pelvis slightly and shift toward the supporting leg.
+    // Move in world axes, then convert to the hip parent space.
+    const shift=vec(.023*Math.sin(phase*Math.PI*2),-.052-.012*Math.cos(phase*Math.PI*4),0);
+    const hipWorld=worldPos(hips);
+    const delta=root.localToWorld(shift).sub(root.localToWorld(vec())).multiplyScalar(walkWeight);
+    hips.position.copy(hips.parent.worldToLocal(hipWorld.add(delta)));
+    hips.updateMatrixWorld(true);
+    const orientation=root.getWorldQuaternion(new THREE.Quaternion());
+    for(let i=0;i<legs.length;i++){
+      const leg=legs[i],rest=restFeet[i];
+      const step=footStep(phase+i*.5,cycle);
+      const target=rest.position.clone();
+      target.z+=step.forward;
+      target.y+=step.lift;
+      const worldTarget=root.localToWorld(target);
+      if(state?.sampleFloor){
+        const floor=state.sampleFloor(worldTarget.x,worldTarget.z);
+        if(Number.isFinite(floor)){
+          // Existing player collision stays on its continuous ramp; visual boots use actual tread heights.
+          const delta=THREE.MathUtils.clamp(floor-root.position.y,-.25*unitsPerMeter,.25*unitsPerMeter);
+          worldTarget.y+=delta;
+        }
+      }
+      const world=worldTarget.lerp(worldPos(leg.hand),1-walkWeight);
+      // Knees bend forward. Reuse the stable two-bone solver used for gloves.
+      const pole=root.localToWorld(vec(rest.position.x,.48,.65));
+      poseArm(leg,world,pole);
+      const roll=new THREE.Quaternion().setFromAxisAngle(vec(1,0,0),step.roll);
+      const wanted=orientation.clone().multiply(roll).multiply(rest.rotation);
+      const local=leg.hand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(wanted);
+      leg.hand.quaternion.slerp(local,walkWeight);
+      leg.hand.updateMatrixWorld(true);
+    }
+  }
+  const phone=new THREE.Group();phone.name='Besuto idle phone preview';
+  const phoneBody=new THREE.Mesh(new THREE.BoxGeometry(.073,.148,.009),new THREE.MeshStandardMaterial({color:0x202729,roughness:.55}));
+  const phoneScreen=new THREE.Mesh(new THREE.PlaneGeometry(.064,.132),new THREE.MeshBasicMaterial({color:0x9db9aa}));
+  phoneScreen.position.z=.005;phone.add(phoneBody,phoneScreen);phone.visible=false;root.add(phone);
+  let idleTime=0,idleWeight=0;
+  function poseSignatureIdle(dt,speed,state){
+    const eligible=speed<.12&&!state?.active&&!state?.strike;
+    idleTime=eligible?idleTime+dt:0;
+    idleWeight+=((eligible&&idleTime>2?1:0)-idleWeight)*(1-Math.exp(-dt*5));
+    phone.visible=false;
+    if(idleWeight<.002)return;
+    const t=idleTime%24, sway=Math.sin(idleTime*.55);
+    const glance=Math.sin(Math.PI*Math.max(0,Math.min(1,(t-8)/5)));
+    function offset(bone,x,y,z){
+      if(!bone)return;
+      const axes=root.getWorldQuaternion(new THREE.Quaternion());
+      const delta=axes.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'YXZ'))).multiply(axes.invert());
+      const parent=bone.parent.getWorldQuaternion(new THREE.Quaternion());
+      bone.quaternion.premultiply(new THREE.Quaternion().slerp(parent.clone().invert().multiply(delta).multiply(parent),idleWeight));
+      bone.updateMatrixWorld(true);
+    }
+    const check=eligible&&boxingReady?Math.max(0,Math.min(1,(t-15)/.8,(21-t)/.8)):0;
+    // Alternate relaxed fashion poses, with soft transitions and no root displacement.
+    const pocket=(1-check)*Math.sin(Math.PI*Math.max(0,Math.min(1,(t-3)/10)));
+    const asym=Math.sin(idleTime*.19);
+    // Alternate a brief cuff adjustment with a collar-level gesture.
+    const gesture=eligible?Math.sin(Math.PI*Math.max(0,Math.min(1,(t-13)/2))):0;
+    const collar=Math.floor(idleTime/24)%2===1;
+    offset(chest,.012+.035*check-.018*pocket,.045*sway+.055*pocket*asym,.035*sway+.025*pocket*asym);
+    offset(head,-.018+.20*check,.24*glance-.035*sway,-.018*sway);
+    // Relaxed asymmetric arms; no pocket insertion until garment fit is verified.
+    if(boxingReady&&eligible){
+      root.updateMatrixWorld(true);
+      for(let i=0;i<arms.length;i++){
+        const arm=arms[i],side=i===0?-1:1;
+        const target=root.localToWorld(vec(side*(.19+i*.035),.91+i*.045,.055+i*.035));
+        target.lerp(root.localToWorld(vec(side*.16,.96,.13)),pocket*(i===0?.85:.55));
+        if(i===0)target.lerp(root.localToWorld(collar?vec(-.17,1.43,.18):vec(.04,1.12,.22)),gesture);
+        if(i===1){target.lerp(root.localToWorld(vec(.18,1.10,.23)),collar?0:gesture*.8);target.lerp(root.localToWorld(vec(.18,1.24,.30)),check);}
+        target.lerp(worldPos(arm.hand),1-idleWeight*(i===1?.65+.35*check:.65));
+        poseArm(arm,target,root.localToWorld(vec(side*.45,1.05,.02)));
+        if(i===1&&check>.85){phone.position.copy(root.worldToLocal(worldPos(arm.hand))).add(vec(0,.055,.025));phone.rotation.set(-.65,Math.PI,0);phone.visible=true;}
+      }
+    }
+  }
   let trainingBlend = 0;
   let gaitSpeed = 0;
   function poseBoxing(dt, state) {
@@ -113,7 +254,12 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
   const weights = [1, 0, 0];
   actions.forEach((action, i) => action.play().setEffectiveWeight(weights[i]));
   return {
-    root, boxingReady,
+    root, boxingReady, gaitReady,
+    setGloveColor(color){for(const [material,original] of gloveMaterials){if(color==null)material.color.copy(original);else material.color.setHex(color);}return gloveMaterials.size;},
+    gearState(){return {materials:gloveMaterials.size,colors:[...gloveMaterials.keys()].map(m=>m.color.getHex())};},
+    takeFootsteps(){return stepContacts.splice(0);},
+    resetGait(){phase=0;walkWeight=0;stepContacts=[];turnLean=0;},
+    gaitState(){return {phase,weight:walkWeight,feet:legs.map(leg=>leg.hand?root.worldToLocal(worldPos(leg.hand)).toArray():null)};},
     glovePosition(side, target) {
       const arm=arms[side];
       if (!boxingReady || !arm) return false;
@@ -142,6 +288,7 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       for (const resource of resources) resource.dispose();
     },
     animate(dt, speed, training) {
+      stepContacts.length=0;
       gaitSpeed += (Math.max(0,speed)-gaitSpeed)*(1-Math.exp(-dt*10));
       const walk = Math.min(gaitSpeed / 3.8, 1);
       const run = training?.active ? 0 : THREE.MathUtils.smoothstep(gaitSpeed, 5.5, 12.5);
@@ -155,8 +302,17 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       actions[2].setEffectiveTimeScale(THREE.MathUtils.clamp(gaitSpeed / 12.5, .65, 1.3));
       // Restore animation values before mixing so an unchanged animation channel cannot retain our IK override.
       posedBones.forEach((bone,i)=>bone.quaternion.copy(animationQuaternions[i]));
+      if(hips&&animationHip)hips.position.copy(animationHip);
+      const previousRunPhase=(actions[2].time/clips[2].duration)%1;
       mixer.update(dt);
+      const runPhase=(actions[2].time/clips[2].duration)%1;
       posedBones.forEach((bone,i)=>animationQuaternions[i].copy(bone.quaternion));
+      if(hips)animationHip.copy(hips.position);
+      poseWalk(dt,speed,training);
+      if(!training?.active&&speed>7.5&&walkWeight<=.35){
+        for(const side of contactSides(previousRunPhase,runPhase))stepContacts.push({side,speed});
+      }
+      poseSignatureIdle(dt,speed,training);
       poseBoxing(dt,training);
     },
   };

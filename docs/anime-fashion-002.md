@@ -1,0 +1,2 @@
+# Anime Fashion 002
+Material-specific cel lighting: matte, technical and glossy bands inferred from authored roughness, not asserted fabric composition. Retain base color, maps, normals, ambient occlusion and vertex colors. Preserve original geometry and glove reward materials. No invented logos, garment details or new outfits. Actual folds, silhouette linework and visual fidelity remain subject to browser review. No production change.

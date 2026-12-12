@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {RhythmChapter} from '../besuto-story.mjs';
+test('chapter two is gated by chapter one and requires all three earned rewards',()=>{const g=new RhythmChapter();assert.equal(g.start(false),false);assert.ok(g.start(true));assert.equal(g.finish({unlocked:['bag','explorer']}),false);assert.ok(g.finish({unlocked:['bag','explorer','champion']}));assert.equal(g.finish({unlocked:['bag','explorer','champion']}),false);});

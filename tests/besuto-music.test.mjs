@@ -1,0 +1,16 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {NNB_TRACKS,createMusicPlayer} from '../besuto-music.mjs';
+const eventTarget=()=>({events:{},textContent:'',value:'',addEventListener(n,fn){this.events[n]=fn;},setAttribute(){},fire(n){this.events[n]?.();}});
+test('soundtrack waits for readiness and gesture, advances, mutes and skips missing tracks',()=>{
+ const controls=Object.fromEntries(['toggle','next','volume','status'].map(x=>[x,eventTarget()]));
+ const root={querySelector(s){return controls[s.match(/data-music-(\w+)/)[1]];}};
+ const audio=Object.assign(eventTarget(),{paused:true,volume:1,src:'',getAttribute(){return this.src;},play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true;}});
+ const p=createMusicPlayer(root,{audio});
+ p.ready();assert.ok(audio.paused);p.gesture();assert.equal(audio.src,NNB_TRACKS[0].file);assert.ok(!audio.paused);
+ audio.fire('ended');assert.equal(audio.src,NNB_TRACKS[1].file);
+ controls.toggle.fire('click');assert.ok(audio.paused);controls.toggle.fire('click');assert.ok(!audio.paused);
+ p.suspend(true);assert.ok(audio.paused);p.suspend(false);assert.ok(!audio.paused);
+ audio.fire('error');audio.fire('error');assert.equal(p.state().missing,2);
+ assert.equal(controls.status.textContent,'Soundtrack files unavailable');
+});
