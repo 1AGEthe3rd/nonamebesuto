@@ -74,7 +74,7 @@
   <button type="button" id="bagRoundStart">Start 60s round</button>
   <div id="bagRoundResults" role="status" hidden></div>
  </section>
- <div id="paused" hidden><button data-action="resume">Resume</button> <button type="button" id="journalOpen">Records</button> <button type="button" id="filmOpen">Film Studio</button> <button type="button" id="opportunityOpen">Opportunities</button>
+ <div id="paused" hidden><button data-action="resume">Resume</button> <button type="button" id="journalOpen">Records</button> <button type="button" id="filmOpen">Film Studio</button> <button type="button" id="opportunityOpen">Opportunities</button> <label>Art style <select id="artStyle"><option value="original">Original</option><option value="vivid">Vivid</option><option value="electric">Electric</option><option value="ink">Ink</option><option value="besuto">Besuto</option></select></label>
  <section id="musicPanel" aria-label="Soundtrack" style="display:grid;gap:8px;margin-top:10px">
   <span data-music-status aria-live="polite"></span>
   <button type="button" data-music-toggle aria-pressed="true">Music: On</button>
@@ -138,6 +138,7 @@ import { steer, turnToward } from './shared/player-locomotion.mjs';
 import { ThirdPersonCamera } from './shared/third-person-camera.mjs';
 import { Boxing, gloveContact } from './suite-2021-boxing.mjs';
 import { createCharacter } from './suite-2021-character.mjs';
+import { createArtStyles, ART_STYLES } from './besuto-art-styles.mjs';
 import { createSuite2021Property } from './suite-2021-property.mjs';
 import { BESUTO_OUTFITS, DEFAULT_BESUTO_OUTFIT, besutoTravelState, hq1FromBesuto } from './shared/besuto-travel.mjs';
 import { addTrainingPresentation } from './suite-2021-presentation.mjs';
@@ -173,6 +174,8 @@ document.body.prepend(renderer.domElement);
 const {scene,cameraObstacles,walkableFloor,footSurface,deckY}=createSuite2021Property(THREE,{
  maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),
 });
+const artStyles=createArtStyles(THREE,scene,renderer);const artSelect=document.querySelector('#artStyle');let savedArt='original';try{savedArt=localStorage.getItem('nnb.art.style.v1')||'original';}catch{}if(!ART_STYLES.includes(savedArt))savedArt='original';artSelect.value=savedArt;artStyles.apply(savedArt);artSelect.onchange=()=>{if(artStyles.apply(artSelect.value)){try{localStorage.setItem('nnb.art.style.v1',artSelect.value);}catch{}}};
+
 const grid=new THREE.GridHelper(100,100,0x8cff32,0x52615a);grid.position.y=.012;grid.scale.set(1,1,.575);grid.visible=false;scene.add(grid);
 let mode='explore',nearBag=false;
 let artTest, authored, activeHeadwear, travelling=false, travelReady=false;
@@ -869,7 +872,7 @@ const testMode=previewFlags.get('test')==='1';
 const manual=testMode&&previewFlags.get('manual')==='1';
 if(testMode){
  window.suiteReview={
-  state:()=>({schedule:gymSchedule(),mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),round:bagRound.snapshot(),journal:journal.snapshot(),people:residents.people.map(n=>({id:n.person.id,position:n.spot})),story:storyState(),rhythm:rhythm.snapshot(storyEvidence()),beyond:beyond.snapshot(storyEvidence()),signal:signalTerminal?{position:signalTerminal.spot,near:nearSignal(),game:signal.state()}:null,collection:{...collection.snapshot(),placements:collectibles.items.map(i=>({id:i.token.id,...i.spot,visible:i.root.visible}))},progress:progress.snapshot(),gear:authored?.gearState(),wardrobe:wardrobe?{position:wardrobe.spot,near:nearWardrobe()}:null,arcade:spaceCabinet?{position:spaceCabinet.spot,near:nearArcade()==='space',game:spaceGame.state()}:null,runArcade:runCabinet?{position:runCabinet.spot,near:nearArcade()==='run',game:runGame.state()}:null,reflexArcade:reflexCabinet?{position:reflexCabinet.spot,near:nearArcade()==='reflex',game:reflexGame.state()}:null,boxingArcade:boxingCabinet?{position:boxingCabinet.spot,near:nearArcade()==='boxing',game:boxingGame.state()}:null,coach:coach?{position:coach.spot,near:nearCoach(),lesson:coachLesson,demo:coach.demo.active,completed:coach.demo.completed}:null,footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+  state:()=>({artStyle:artStyles.current,schedule:gymSchedule(),mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),round:bagRound.snapshot(),journal:journal.snapshot(),people:residents.people.map(n=>({id:n.person.id,position:n.spot})),story:storyState(),rhythm:rhythm.snapshot(storyEvidence()),beyond:beyond.snapshot(storyEvidence()),signal:signalTerminal?{position:signalTerminal.spot,near:nearSignal(),game:signal.state()}:null,collection:{...collection.snapshot(),placements:collectibles.items.map(i=>({id:i.token.id,...i.spot,visible:i.root.visible}))},progress:progress.snapshot(),gear:authored?.gearState(),wardrobe:wardrobe?{position:wardrobe.spot,near:nearWardrobe()}:null,arcade:spaceCabinet?{position:spaceCabinet.spot,near:nearArcade()==='space',game:spaceGame.state()}:null,runArcade:runCabinet?{position:runCabinet.spot,near:nearArcade()==='run',game:runGame.state()}:null,reflexArcade:reflexCabinet?{position:reflexCabinet.spot,near:nearArcade()==='reflex',game:reflexGame.state()}:null,boxingArcade:boxingCabinet?{position:boxingCabinet.spot,near:nearArcade()==='boxing',game:boxingGame.state()}:null,coach:coach?{position:coach.spot,near:nearCoach(),lesson:coachLesson,demo:coach.demo.active,completed:coach.demo.completed}:null,footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
    speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
    camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
   step(frames=1){
