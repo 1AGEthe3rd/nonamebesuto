@@ -1,0 +1,2 @@
+# Anime 005
+NNB signature mythical walk: longer distance-driven strides, quieter torso pitch and roll, restrained arms, counter-rotating head. Preserve foot contact logic and existing movement speed. Shared authored character gait only; NPC locomotion and fabric simulation pending. Anime exterior rain uses longer, softer illustrated streaks; not live weather. No changes to NLC. Visual and foot sliding review required before release.
