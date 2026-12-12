@@ -74,7 +74,7 @@
   <button type="button" id="bagRoundStart">Start 60s round</button>
   <div id="bagRoundResults" role="status" hidden></div>
  </section>
- <div id="paused" hidden><button data-action="resume">Resume</button> <button type="button" id="journalOpen">Records</button> <button type="button" id="filmOpen">Film Studio</button> <button type="button" id="opportunityOpen">Opportunities</button> <label>Art style <select id="artStyle"><option value="original">Original</option><option value="vivid">Vivid</option><option value="electric">Electric</option><option value="ink">Ink</option><option value="besuto">Besuto</option></select></label>
+ <div id="paused" hidden><button data-action="resume">Resume</button> <button type="button" id="journalOpen">Records</button> <button type="button" id="filmOpen">Film Studio</button> <button type="button" id="opportunityOpen">Opportunities</button> <label>Art style <select id="artStyle"><option value="original">Original</option><option value="vivid">Vivid</option><option value="electric">Electric</option><option value="ink">Ink</option><option value="besuto">Besuto</option></select></label> <label><input type="checkbox" id="artRain"> Illustrated rain</label>
  <section id="musicPanel" aria-label="Soundtrack" style="display:grid;gap:8px;margin-top:10px">
   <span data-music-status aria-live="polite"></span>
   <button type="button" data-music-toggle aria-pressed="true">Music: On</button>
@@ -138,6 +138,7 @@ import { steer, turnToward } from './shared/player-locomotion.mjs';
 import { ThirdPersonCamera } from './shared/third-person-camera.mjs';
 import { Boxing, gloveContact } from './suite-2021-boxing.mjs';
 import { createCharacter } from './suite-2021-character.mjs';
+import { createWeatherArt } from './besuto-weather-art.mjs';
 import { createBrandArt } from './besuto-brand-art.mjs';
 import { createCombatArt } from './besuto-combat-art.mjs';
 import { createArtStyles, ART_STYLES } from './besuto-art-styles.mjs';
@@ -179,6 +180,7 @@ const {scene,cameraObstacles,walkableFloor,footSurface,deckY}=createSuite2021Pro
 const artStyles=createArtStyles(THREE,scene,renderer);const artSelect=document.querySelector('#artStyle');let savedArt='original';try{savedArt=localStorage.getItem('nnb.art.style.v1')||'original';}catch{}if(!ART_STYLES.includes(savedArt))savedArt='original';artSelect.value=savedArt;artStyles.apply(savedArt);artSelect.onchange=()=>{if(artStyles.apply(artSelect.value)){try{localStorage.setItem('nnb.art.style.v1',artSelect.value);}catch{}}};
 
 const combatArt=createCombatArt(THREE,scene);
+const weatherArt=createWeatherArt(THREE,scene);const rainToggle=document.querySelector('#artRain');try{rainToggle.checked=localStorage.getItem('nnb.art.rain.v1')==='1';}catch{}rainToggle.onchange=()=>{try{localStorage.setItem('nnb.art.rain.v1',rainToggle.checked?'1':'0');}catch{}};
 const brandArt=createBrandArt(THREE,scene);let lastBrandStyle=null;
 const grid=new THREE.GridHelper(100,100,0x8cff32,0x52615a);grid.position.y=.012;grid.scale.set(1,1,.575);grid.visible=false;scene.add(grid);
 let mode='explore',nearBag=false;
@@ -809,6 +811,7 @@ function render(dt){
  if(!artTest)player.visible=false;
  const reviewCamera=artTest?.present(camera,true,dt);
  if(lastBrandStyle!==artStyles.current){lastBrandStyle=artStyles.current;brandArt.apply(lastBrandStyle);}
+ weatherArt.update(mode==='paused'?0:dt,artStyles.current,rainToggle.checked);
  combatArt.update(dt,artStyles.current);
  renderer.render(scene,reviewCamera??camera);
 }
