@@ -38,6 +38,7 @@ export class BesutoSpace {
  }
  state(){return {status:this.status,x:this.x,y:this.y,score:this.score,lives:this.lives,best:this.best,collected:this.collected,elapsed:this.elapsed};}
 }
+import { animeArcade } from './besuto-anime-arcade.mjs';
 export function drawSpace(ctx,game){
  const {width:w,height:h}=ctx.canvas;
  ctx.fillStyle='#080d20';ctx.fillRect(0,0,w,h);
@@ -94,5 +95,5 @@ export function createSpaceCabinet(THREE,scene,floor,{title='BESUTO SPACE',candi
  const knob=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),green);knob.position.set(-.50,2.99,1.14);root.add(knob);
  for(let i=0;i<2;i++){const n=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.06,12),i?green:white);n.position.set(.35+i*.28,2.71,1.15);root.add(n);}
  box(.32,.10,.05,0,1.75,.85,white);scene.add(root);
- return {root,spot,near(p,support){return support==='ground'&&Math.hypot(p.x-spot.x,p.z-spot.z)<3.8&&p.z>spot.z+.5;}};
+ return {root,spot,redraw(style){animeArcade(screen.getContext('2d'),game,title.endsWith('RUN')?'run':title.endsWith('BOXING')?'boxing':title.endsWith('REFLEX')?'reflex':'space',paint,style);texture.needsUpdate=true;},near(p,support){return support==='ground'&&Math.hypot(p.x-spot.x,p.z-spot.z)<3.8&&p.z>spot.z+.5;}};
 }

@@ -149,6 +149,7 @@ import { createMusicPlayer } from './besuto-music.mjs';
 import { createGameAudio } from './besuto-audio.mjs';
 import { BagRound } from './besuto-round.mjs';
 import { createTrainer, LESSONS } from './besuto-trainer.mjs';
+import { animeArcade } from './besuto-anime-arcade.mjs';
 import { BesutoSpace, drawSpace, createSpaceCabinet } from './besuto-space-arcade.mjs';
 import { BesutoRun, drawRun } from './besuto-run-arcade.mjs';
 import { BesutoReflex, drawReflex } from './besuto-reflex.mjs';
@@ -424,7 +425,7 @@ function renderArcade(){
  spacePanel.dataset.game=arcadeId;
  document.querySelector('#spaceArcadeTitle').textContent=reflex?'ベスト · BESUTO REFLEX':fight?'ベスト · BESUTO BOXING':run?'ベスト · BESUTO RUN':'ベスト · BESUTO SPACE';
  for(const btn of document.querySelectorAll('[data-space-dir]'))btn.hidden=!(fight?['left','right','punch','guard']:run?['jump']:['up','left','down','right']).includes(btn.dataset.spaceDir);
- (reflex?drawReflex:fight?drawBoxing:run?drawRun:drawSpace)(spaceCtx,game);
+ animeArcade(spaceCtx,game,reflex?'reflex':fight?'boxing':run?'run':'space',reflex?drawReflex:fight?drawBoxing:run?drawRun:drawSpace,artStyles.current);
  spaceStart.hidden=game.status==='playing';
  spaceStart.textContent=['over','won'].includes(game.status)?'Play again':'Start game';
  const status=['over','won'].includes(game.status)?'Final score: '+game.score+' · Best: '+game.best:reflex?'Match the lit arrow · 30 seconds':fight?'Dodge ← / → · Punch Space/J · Guard K.':run?'Jump over crates and collect coins. Space / ↑ / Jump.':game.status==='playing'?'Collect stars. Dodge rocks.':'Move with arrows, WASD or touch.';
@@ -811,7 +812,7 @@ function render(dt){
  // Never draw the procedural contact rig in public gameplay.
  if(!artTest)player.visible=false;
  const reviewCamera=artTest?.present(camera,true,dt);
- if(lastBrandStyle!==artStyles.current){lastBrandStyle=artStyles.current;brandArt.apply(lastBrandStyle);}
+ if(lastBrandStyle!==artStyles.current){lastBrandStyle=artStyles.current;brandArt.apply(lastBrandStyle);for(const cabinet of [spaceCabinet,runCabinet,boxingCabinet,reflexCabinet])cabinet?.redraw(lastBrandStyle);}
  weatherArt.update(mode==='paused'?0:dt,artStyles.current,rainToggle.checked);
  combatArt.update(dt,artStyles.current);
  renderer.render(scene,reviewCamera??camera);
