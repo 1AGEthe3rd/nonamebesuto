@@ -26,7 +26,14 @@ const animeMaps=new Map(),architectureInk=[];
     if(!o.visible||o.geometry?.type!=='BoxGeometry')continue;
     if(!geos.has(o.geometry))geos.set(o.geometry,new THREE.EdgesGeometry(o.geometry,35));
     const geometry=geos.get(o.geometry);
-    if(o.isInstancedMesh){const matrix=new THREE.Matrix4();for(let i=0;i<o.count&&count<240;i++){o.getMatrixAt(i,matrix);const e=new THREE.LineSegments(geometry,material);e.matrix.copy(matrix);e.matrixAutoUpdate=false;o.add(e);architectureInk.push(e);count++;}}
+    if(o.isInstancedMesh){
+     // Batch the same selected architectural edges in parent-local coordinates.
+     const matrix=new THREE.Matrix4(),v=new THREE.Vector3(),source=geometry.attributes.position,positions=[];
+     for(let i=0;i<o.count&&count<240;i++){
+      o.getMatrixAt(i,matrix);for(let j=0;j<source.count;j++){v.fromBufferAttribute(source,j).applyMatrix4(matrix);positions.push(v.x,v.y,v.z);}count++;
+     }
+     if(positions.length){const batch=new THREE.BufferGeometry();batch.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));batch.computeBoundingSphere();const e=new THREE.LineSegments(batch,material);o.add(e);architectureInk.push(e);}
+    }
     else if(count<240){const e=new THREE.LineSegments(geometry,material);o.add(e);architectureInk.push(e);count++;}
     if(count>=240)break;
    }
