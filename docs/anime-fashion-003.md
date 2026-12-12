@@ -1,0 +1,2 @@
+# NPC Fashion 003
+Founder designs clothing. Separate character identity, body proportions and wardrobe slots. Mika and Ren use distinct provisional profiles and tagged outerwear, bottoms and footwear meshes. Preview IDs are not products or approved designs. Future authored garment assets replace placeholders without changing NPC identity, dialogue or placement. Coach remains existing model pending rig-compatible wardrobe integration. No production publication.
