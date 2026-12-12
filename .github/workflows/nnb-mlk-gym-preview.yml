@@ -449,6 +449,29 @@ jobs:
             }finally{await browser.close()}
           })().catch(e=>{console.error(e);process.exitCode=1});
           NODE
+      - name: Capture five matched art style comparisons
+        if: always()
+        run: |
+          node <<'NODE'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+            try{
+              const page=await browser.newPage({viewport:{width:1280,height:720}});
+              await page.goto('http://127.0.0.1:4173/suite-2021-space.html?test=1&manual=1',{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>window.suiteReview?.state().authoredVisible&&document.querySelector('#startup').hidden);
+              await page.evaluate(()=>{suiteReview.place(0,18);suiteReview.step(60);});
+              const before=await page.evaluate(()=>suiteReview.state().position);
+              for(const style of ['original','vivid','electric','ink','besuto','original']){
+                await page.evaluate(id=>{if(!suiteReview.setArtStyle(id))throw Error('style rejected');suiteReview.step(1);},style);
+                const state=await page.evaluate(()=>suiteReview.state());
+                assert.equal(state.artStyle,style);assert.deepEqual(state.position,before);assert.equal(state.authoredVisible,true);
+                await page.screenshot({path:'review/nnb-art-'+style+'.png'});
+              }
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
       - name: Upload actual draft renders
         if: always()
         uses: actions/upload-artifact@v4
