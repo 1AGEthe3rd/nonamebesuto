@@ -74,7 +74,7 @@
   <button type="button" id="bagRoundStart">Start 60s round</button>
   <div id="bagRoundResults" role="status" hidden></div>
  </section>
- <div id="paused" hidden><button data-action="resume">Resume</button> <button type="button" id="journalOpen">Records</button> <button type="button" id="filmOpen">Film Studio</button> <button type="button" id="opportunityOpen">Opportunities</button> <label>Art style <select id="artStyle"><option value="original">Original</option><option value="vivid">Vivid</option><option value="electric">Electric</option><option value="ink">Ink</option><option value="besuto">Besuto</option></select></label> <label><input type="checkbox" id="artRain"> Illustrated rain</label>
+ <div id="paused" hidden><button data-action="resume">Resume</button> <button type="button" id="journalOpen">Records</button> <button type="button" id="filmOpen">Film Studio</button> <button type="button" id="opportunityOpen">Opportunities</button> <label>Art style <select id="artStyle"><option value="original">Original</option><option value="vivid">Vivid</option><option value="electric">Electric</option><option value="ink">Ink</option><option value="besuto">Besuto</option><option value="anime">Anime development</option></select></label> <label><input type="checkbox" id="artRain"> Illustrated rain</label>
  <section id="musicPanel" aria-label="Soundtrack" style="display:grid;gap:8px;margin-top:10px">
   <span data-music-status aria-live="polite"></span>
   <button type="button" data-music-toggle aria-pressed="true">Music: On</button>
@@ -430,6 +430,7 @@ function renderArcade(){
  const status=['over','won'].includes(game.status)?'Final score: '+game.score+' · Best: '+game.best:reflex?'Match the lit arrow · 30 seconds':fight?'Dodge ← / → · Punch Space/J · Guard K.':run?'Jump over crates and collect coins. Space / ↑ / Jump.':game.status==='playing'?'Collect stars. Dodge rocks.':'Move with arrows, WASD or touch.';
  if(spaceStatus.textContent!==status)spaceStatus.textContent=status;
 }
+for(const root of [coach?.root,...residents.people.map(n=>n.root)])artStyles.registerFashion(root);
 const coachPanel=document.querySelector('#coachPanel'),coachTitle=document.querySelector('#coachTitle'),coachText=document.querySelector('#coachText'),coachStatus=document.querySelector('#coachStatus');
 let coachLesson=0,coachWatched=0;
 const coachStoryPanel=document.querySelector('#coachStoryPanel'),coachActions=document.querySelector('#coachActions'),storyAction=document.querySelector('#storyAction');
