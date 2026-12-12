@@ -449,7 +449,7 @@ jobs:
             }finally{await browser.close()}
           })().catch(e=>{console.error(e);process.exitCode=1});
           NODE
-      - name: Capture five matched art style comparisons
+      - name: Capture matched art style comparisons
         if: always()
         run: |
           node <<'NODE'
@@ -463,11 +463,45 @@ jobs:
               await page.waitForFunction(()=>window.suiteReview?.state().authoredVisible&&document.querySelector('#startup').hidden);
               await page.evaluate(()=>{suiteReview.place(0,18);suiteReview.step(60);});
               const before=await page.evaluate(()=>suiteReview.state().position);
-              for(const style of ['original','vivid','electric','ink','besuto','original']){
+              for(const style of ['original','vivid','electric','ink','besuto','anime','original']){
                 await page.evaluate(id=>{if(!suiteReview.setArtStyle(id))throw Error('style rejected');suiteReview.step(1);},style);
                 const state=await page.evaluate(()=>suiteReview.state());
                 assert.equal(state.artStyle,style);assert.deepEqual(state.position,before);assert.equal(state.authoredVisible,true);
                 await page.screenshot({path:'review/nnb-art-'+style+'.png'});
+              }
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
+      - name: Validate anime Film Studio and Collection 001
+        if: always()
+        run: |
+          node <<'NODE'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+            try{
+              for(const viewport of [{width:1280,height:720},{width:390,height:844}]){
+                const page=await browser.newPage({viewport});
+                const errors=[];page.on('pageerror',e=>errors.push(e.message));
+                await page.goto('http://127.0.0.1:4173/besuto-film.html',{waitUntil:'domcontentloaded'});
+                await page.waitForFunction(()=>document.querySelector('#actorStatus').textContent.includes('ready'),{},{timeout:60000});
+                await page.locator('#filmArt').selectOption('anime');
+                await page.locator('#fashionMode').click();
+                await page.locator('#fashionModel').selectOption('nn24');
+                await page.locator('#fashionTitle').fill('Collection 001 review');
+                await page.locator('#fashionSave').click();
+                assert.match(await page.locator('#fashionStatus').textContent(),/Saved/);
+                await page.screenshot({path:'review/nnb-fashion-'+viewport.width+'.png'});
+                await page.reload({waitUntil:'domcontentloaded'});
+                await page.waitForFunction(()=>document.querySelector('#actorStatus').textContent.includes('ready'),{},{timeout:60000});
+                await page.locator('#fashionMode').click();
+                assert.equal(await page.locator('#fashionModel').inputValue(),'nn24');
+                assert.equal(await page.locator('#fashionTitle').inputValue(),'Collection 001 review');
+                await page.locator('#fashionClose').click();
+                await page.screenshot({path:'review/nnb-film-anime-'+viewport.width+'.png'});
+                assert.deepEqual(errors,[]);
+                await page.close();
               }
             }finally{await browser.close();}
           })().catch(e=>{console.error(e);process.exitCode=1});
