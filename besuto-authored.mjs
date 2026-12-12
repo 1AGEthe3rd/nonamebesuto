@@ -200,7 +200,10 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       bone.updateMatrixWorld(true);
     }
     const check=eligible&&boxingReady?Math.max(0,Math.min(1,(t-15)/.8,(21-t)/.8)):0;
-    offset(chest,.012+.035*check,.045*sway,.035*sway);
+    // Alternate relaxed fashion poses, with soft transitions and no root displacement.
+    const pocket=(1-check)*Math.sin(Math.PI*Math.max(0,Math.min(1,(t-3)/10)));
+    const asym=Math.sin(idleTime*.19);
+    offset(chest,.012+.035*check-.018*pocket,.045*sway+.055*pocket*asym,.035*sway+.025*pocket*asym);
     offset(head,-.018+.20*check,.24*glance-.035*sway,-.018*sway);
     // Relaxed asymmetric arms; no pocket insertion until garment fit is verified.
     if(boxingReady&&eligible){
@@ -208,6 +211,7 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       for(let i=0;i<arms.length;i++){
         const arm=arms[i],side=i===0?-1:1;
         const target=root.localToWorld(vec(side*(.19+i*.035),.91+i*.045,.055+i*.035));
+        target.lerp(root.localToWorld(vec(side*.16,.96,.13)),pocket*(i===0?.85:.55));
         if(i===1)target.lerp(root.localToWorld(vec(.18,1.24,.30)),check);
         target.lerp(worldPos(arm.hand),1-idleWeight*(i===1?.65+.35*check:.65));
         poseArm(arm,target,root.localToWorld(vec(side*.45,1.05,.02)));
