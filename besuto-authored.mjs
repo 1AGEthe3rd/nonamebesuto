@@ -178,6 +178,35 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       leg.hand.updateMatrixWorld(true);
     }
   }
+  let idleTime=0,idleWeight=0;
+  function poseSignatureIdle(dt,speed,state){
+    const eligible=speed<.12&&!state?.active&&!state?.strike;
+    idleTime=eligible?idleTime+dt:0;
+    idleWeight+=((eligible&&idleTime>2?1:0)-idleWeight)*(1-Math.exp(-dt*5));
+    if(idleWeight<.002)return;
+    const t=idleTime%24, sway=Math.sin(idleTime*.55);
+    const glance=Math.sin(Math.PI*Math.max(0,Math.min(1,(t-8)/5)));
+    function offset(bone,x,y,z){
+      if(!bone)return;
+      const axes=root.getWorldQuaternion(new THREE.Quaternion());
+      const delta=axes.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'YXZ'))).multiply(axes.invert());
+      const parent=bone.parent.getWorldQuaternion(new THREE.Quaternion());
+      bone.quaternion.premultiply(new THREE.Quaternion().slerp(parent.clone().invert().multiply(delta).multiply(parent),idleWeight));
+      bone.updateMatrixWorld(true);
+    }
+    offset(chest,.012,.045*sway,.035*sway);
+    offset(head,-.018,.24*glance-.035*sway,-.018*sway);
+    // Relaxed asymmetric arms; no pocket insertion until garment fit is verified.
+    if(boxingReady&&eligible){
+      root.updateMatrixWorld(true);
+      for(let i=0;i<arms.length;i++){
+        const arm=arms[i],side=i===0?-1:1;
+        const target=root.localToWorld(vec(side*(.19+i*.035),.91+i*.045,.055+i*.035));
+        target.lerp(worldPos(arm.hand),1-idleWeight*.65);
+        poseArm(arm,target,root.localToWorld(vec(side*.45,1.05,.02)));
+      }
+    }
+  }
   let trainingBlend = 0;
   let gaitSpeed = 0;
   function poseBoxing(dt, state) {
@@ -267,6 +296,7 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       if(!training?.active&&speed>7.5&&walkWeight<=.35){
         for(const side of contactSides(previousRunPhase,runPhase))stepContacts.push({side,speed});
       }
+      poseSignatureIdle(dt,speed,training);
       poseBoxing(dt,training);
     },
   };
