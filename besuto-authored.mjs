@@ -203,6 +203,9 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     // Alternate relaxed fashion poses, with soft transitions and no root displacement.
     const pocket=(1-check)*Math.sin(Math.PI*Math.max(0,Math.min(1,(t-3)/10)));
     const asym=Math.sin(idleTime*.19);
+    // Alternate a brief cuff adjustment with a collar-level gesture.
+    const gesture=eligible?Math.sin(Math.PI*Math.max(0,Math.min(1,(t-13)/2))):0;
+    const collar=Math.floor(idleTime/24)%2===1;
     offset(chest,.012+.035*check-.018*pocket,.045*sway+.055*pocket*asym,.035*sway+.025*pocket*asym);
     offset(head,-.018+.20*check,.24*glance-.035*sway,-.018*sway);
     // Relaxed asymmetric arms; no pocket insertion until garment fit is verified.
@@ -212,7 +215,8 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
         const arm=arms[i],side=i===0?-1:1;
         const target=root.localToWorld(vec(side*(.19+i*.035),.91+i*.045,.055+i*.035));
         target.lerp(root.localToWorld(vec(side*.16,.96,.13)),pocket*(i===0?.85:.55));
-        if(i===1)target.lerp(root.localToWorld(vec(.18,1.24,.30)),check);
+        if(i===0)target.lerp(root.localToWorld(collar?vec(-.17,1.43,.18):vec(.04,1.12,.22)),gesture);
+        if(i===1){target.lerp(root.localToWorld(vec(.18,1.10,.23)),collar?0:gesture*.8);target.lerp(root.localToWorld(vec(.18,1.24,.30)),check);}
         target.lerp(worldPos(arm.hand),1-idleWeight*(i===1?.65+.35*check:.65));
         poseArm(arm,target,root.localToWorld(vec(side*.45,1.05,.02)));
         if(i===1&&check>.85){phone.position.copy(root.worldToLocal(worldPos(arm.hand))).add(vec(0,.055,.025));phone.rotation.set(-.65,Math.PI,0);phone.visible=true;}
