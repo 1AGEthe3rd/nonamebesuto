@@ -7,13 +7,39 @@ export function createArtStyles(THREE,scene,renderer,{preserveLighting=false}={}
  const animeGradient=new THREE.DataTexture(new Uint8Array([85,160,235,255]),4,1,THREE.RedFormat);animeGradient.minFilter=animeGradient.magFilter=THREE.NearestFilter;animeGradient.generateMipmaps=false;animeGradient.needsUpdate=true;
  const cache=new Map();const patternCache=new Map();
  function illustratedMap(old,id){if(!old.map?.image||!['ink','besuto'].includes(id))return old.map;const key=old.map;if(patternCache.has(key))return patternCache.get(key);const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');ctx.drawImage(key.image,0,0,256,256);ctx.strokeStyle='rgba(55,36,65,.14)';ctx.lineWidth=1;for(let y=0;y<256;y+=16){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(256,y);ctx.stroke();}for(let y=0;y<256;y+=32)for(let x=0;x<256;x+=32){ctx.beginPath();ctx.arc(x+16,y+16,12,Math.PI,2*Math.PI);ctx.stroke();}const t=key.clone();t.source=new THREE.Source(c);t.needsUpdate=true;patternCache.set(key,t);return t;}
-let current='original';
- function apply(id){if(!ART_STYLES.includes(id))return false;for(const [o,mat] of originals)o.material=mat;for(const e of edges)e.visible=false;for(const l of preserveLighting?[]:lights){l.o.color.copy(l.color);if(l.ground)l.o.groundColor.copy(l.ground);l.o.intensity=l.intensity;}scene.background.copy(sky);if(fog)scene.fog.color.copy(fog);renderer.toneMapping=tone;renderer.toneMappingExposure=exposure;current=id;if(id==='original')return true;
+const animeMaps=new Map(),architectureInk=[];
+ function animeMap(old){
+  const key=old.map;if(!key?.image)return key;
+  if(animeMaps.has(key))return animeMaps.get(key);
+  const image=key.image,w=image.width,h=image.height;if(!w||!h||image.data)return key;
+  const c=document.createElement('canvas');c.width=Math.min(w,512);c.height=Math.min(h,512);const ctx=c.getContext('2d');
+  try{ctx.drawImage(image,0,0,c.width,c.height);}catch{return key;}
+  // Fine, deterministic paper grain; retain the original surface and UV mapping.
+  let seed=371;for(let i=0;i<Math.min(4500,c.width*c.height/8);i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const x=seed%c.width;seed=(Math.imul(seed,1664525)+1013904223)>>>0;const y=seed%c.height;ctx.fillStyle=i%2?'rgba(32,37,49,.055)':'rgba(255,249,225,.07)';ctx.fillRect(x,y,1,1);}
+  const tex=key.clone();tex.source=new THREE.Source(c);tex.needsUpdate=true;animeMaps.set(key,tex);return tex;
+ }
+ function showArchitectureInk(){
+  if(!architectureInk.length){
+   const material=new THREE.LineBasicMaterial({color:0x303746,transparent:true,opacity:.25,depthWrite:false});
+   const geos=new Map();let count=0;
+   for(const [o] of originals){
+    if(!o.visible||o.geometry?.type!=='BoxGeometry')continue;
+    if(!geos.has(o.geometry))geos.set(o.geometry,new THREE.EdgesGeometry(o.geometry,35));
+    const geometry=geos.get(o.geometry);
+    if(o.isInstancedMesh){const matrix=new THREE.Matrix4();for(let i=0;i<o.count&&count<240;i++){o.getMatrixAt(i,matrix);const e=new THREE.LineSegments(geometry,material);e.matrix.copy(matrix);e.matrixAutoUpdate=false;o.add(e);architectureInk.push(e);count++;}}
+    else if(count<240){const e=new THREE.LineSegments(geometry,material);o.add(e);architectureInk.push(e);count++;}
+    if(count>=240)break;
+   }
+  }
+  for(const e of architectureInk)e.visible=true;
+ }
+ let current='original';
+ function apply(id){if(!ART_STYLES.includes(id))return false;for(const [o,mat] of originals)o.material=mat;for(const e of edges)e.visible=false;for(const e of architectureInk)e.visible=false;for(const l of preserveLighting?[]:lights){l.o.color.copy(l.color);if(l.ground)l.o.groundColor.copy(l.ground);l.o.intensity=l.intensity;}scene.background.copy(sky);if(fog)scene.fog.color.copy(fog);renderer.toneMapping=tone;renderer.toneMappingExposure=exposure;current=id;if(id==='original')return true;
  const t=themes[id];scene.background.setHex(t.sky);if(fog)scene.fog.color.setHex(t.sky);renderer.toneMapping=THREE.LinearToneMapping;renderer.toneMappingExposure=t.exposure;
  for(const l of preserveLighting?[]:lights){l.o.color.setHex(l.o.isDirectionalLight?t.sun:t.ambient);if(l.ground)l.o.groundColor.setHex(t.ground);l.o.intensity=l.intensity*(l.o.isPointLight?.7:.8);}
  if(!cache.has(id))cache.set(id,new Map());const mats=cache.get(id);
- for(const [o,old] of originals){if(!mats.has(old)){const color=old.color.clone();if(old.map){color.multiply(new THREE.Color(old.roughness>.9?t.wall:t.floor));}else if(color.r+color.g+color.b<.45){color.lerp(new THREE.Color(t.accent),.32);}const mat=new THREE.MeshToonMaterial({color,map:illustratedMap(old,id),gradientMap:id==='anime'?animeGradient:gradient,side:old.side,emissive:old.emissive,emissiveIntensity:old.emissiveIntensity});mats.set(old,mat);}o.material=mats.get(old);}
- if(id==='ink'||id==='besuto'){if(!edges.length){const geometries=new Map(),ink=new THREE.LineBasicMaterial({color:0x35283f,transparent:true,opacity:.65});for(const [o] of originals){if(!o.visible||o.isInstancedMesh||o.geometry.type!=='BoxGeometry'||edges.length>=180)continue;if(!geometries.has(o.geometry))geometries.set(o.geometry,new THREE.EdgesGeometry(o.geometry));const e=new THREE.LineSegments(geometries.get(o.geometry),ink);o.add(e);edges.push(e);}}for(const e of edges)e.visible=true;}return true;}
+ for(const [o,old] of originals){if(!mats.has(old)){const color=old.color.clone();if(old.map){color.multiply(new THREE.Color(old.roughness>.9?t.wall:t.floor));}else if(color.r+color.g+color.b<.45){color.lerp(new THREE.Color(t.accent),.32);}const mat=new THREE.MeshToonMaterial({color,map:id==='anime'?animeMap(old):illustratedMap(old,id),gradientMap:id==='anime'?animeGradient:gradient,side:old.side,emissive:old.emissive,emissiveIntensity:old.emissiveIntensity});mats.set(old,mat);}o.material=mats.get(old);}
+ if(id==='anime')showArchitectureInk();if(id==='ink'||id==='besuto'){if(!edges.length){const geometries=new Map(),ink=new THREE.LineBasicMaterial({color:0x35283f,transparent:true,opacity:.65});for(const [o] of originals){if(!o.visible||o.isInstancedMesh||o.geometry.type!=='BoxGeometry'||edges.length>=180)continue;if(!geometries.has(o.geometry))geometries.set(o.geometry,new THREE.EdgesGeometry(o.geometry));const e=new THREE.LineSegments(geometries.get(o.geometry),ink);o.add(e);edges.push(e);}}for(const e of edges)e.visible=true;}return true;}
  // Material-specific lighting bands retain garment identity without recoloring maps.
  const textileBands=new Map();
  function textileGradient(old){
