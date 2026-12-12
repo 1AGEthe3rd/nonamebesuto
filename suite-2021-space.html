@@ -138,6 +138,7 @@ import { steer, turnToward } from './shared/player-locomotion.mjs';
 import { ThirdPersonCamera } from './shared/third-person-camera.mjs';
 import { Boxing, gloveContact } from './suite-2021-boxing.mjs';
 import { createCharacter } from './suite-2021-character.mjs';
+import { createCombatArt } from './besuto-combat-art.mjs';
 import { createArtStyles, ART_STYLES } from './besuto-art-styles.mjs';
 import { createSuite2021Property } from './suite-2021-property.mjs';
 import { BESUTO_OUTFITS, DEFAULT_BESUTO_OUTFIT, besutoTravelState, hq1FromBesuto } from './shared/besuto-travel.mjs';
@@ -176,6 +177,7 @@ const {scene,cameraObstacles,walkableFloor,footSurface,deckY}=createSuite2021Pro
 });
 const artStyles=createArtStyles(THREE,scene,renderer);const artSelect=document.querySelector('#artStyle');let savedArt='original';try{savedArt=localStorage.getItem('nnb.art.style.v1')||'original';}catch{}if(!ART_STYLES.includes(savedArt))savedArt='original';artSelect.value=savedArt;artStyles.apply(savedArt);artSelect.onchange=()=>{if(artStyles.apply(artSelect.value)){try{localStorage.setItem('nnb.art.style.v1',artSelect.value);}catch{}}};
 
+const combatArt=createCombatArt(THREE,scene);
 const grid=new THREE.GridHelper(100,100,0x8cff32,0x52615a);grid.position.y=.012;grid.scale.set(1,1,.575);grid.visible=false;scene.add(grid);
 let mode='explore',nearBag=false;
 let artTest, authored, activeHeadwear, travelling=false, travelReady=false;
@@ -660,7 +662,7 @@ function updateBag(dt, strike){
   const isActive=Math.abs(strike.time-strike.peak)<.073;
   if(!strike.checked&&isActive&&
      gloveContact(previousGlove,glove,bagCenter,bagRadius+.18,bagHalfHeight)){
-   strike.checked=true;contactCount++;bagRound.contact(strike);
+   strike.checked=true;contactCount++;bagRound.contact(strike);combatArt.hit(glove,artStyles.current);
    const dx=bagCenter.x-player.position.x,dz=bagCenter.z-player.position.z;
    const force=strike.strength/Math.max(.1,Math.hypot(dx,dz));
    bagMotion.x-=dz*force*.047;bagMotion.y+=dx*force*.047;
@@ -804,6 +806,7 @@ function render(dt){
  // Never draw the procedural contact rig in public gameplay.
  if(!artTest)player.visible=false;
  const reviewCamera=artTest?.present(camera,true,dt);
+ combatArt.update(dt,artStyles.current);
  renderer.render(scene,reviewCamera??camera);
 }
 let timeDebt=0;
