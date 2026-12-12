@@ -47,15 +47,15 @@ export function createPeople(THREE,scene,floor,avoid=[]){
   const x=n.home.x+offset,z=n.home.z;
   const ground=floor(x,z,'ground',.9,5.4);
   if(ground?.kind==='ground'&&Math.abs(ground.y-n.home.y)<.1&&Math.hypot(p.x-x,p.z-z)>2.2&&![...avoid,...people.filter(o=>o!==n).map(o=>o.spot)].some(o=>Math.hypot(o.x-x,o.z-z)<3.6)){
-   distance=Math.hypot(x-n.spot.x,z-n.spot.z);if(distance>1e-5){const target=Math.atan2(x-n.spot.x,z-n.spot.z),delta=Math.atan2(Math.sin(target-n.root.rotation.y),Math.cos(target-n.root.rotation.y));n.root.rotation.y+=Math.max(-dt*2,Math.min(dt*2,delta));if(Math.abs(delta)>.25){distance=0;continue;}}
-   n.travel=next;n.spot.x=x;n.spot.z=z;n.root.position.set(x,ground.y,z);
+   distance=Math.hypot(x-n.spot.x,z-n.spot.z);if(distance>1e-5){const target=Math.atan2(x-n.spot.x,z-n.spot.z),delta=Math.atan2(Math.sin(target-n.root.rotation.y),Math.cos(target-n.root.rotation.y));n.root.rotation.y+=Math.max(-dt*2,Math.min(dt*2,delta));if(Math.abs(delta)>.25)distance=0;}
+   if(distance>1e-5){n.travel=next;n.spot.x=x;n.spot.z=z;n.root.position.set(x,ground.y,z);}else if(Math.hypot(x-n.spot.x,z-n.spot.z)<=1e-5)n.travel=next;
   }
  }else{const target=Math.atan2(p.x-n.spot.x,p.z-n.spot.z),delta=Math.atan2(Math.sin(target-n.root.rotation.y),Math.cos(target-n.root.rotation.y));n.root.rotation.y+=Math.max(-dt*2,Math.min(dt*2,delta));}
  const cycle=walkCycle(distance/Math.max(dt,.001)*.3048);n.phase=advanceWalk(n.phase,distance*.3048,cycle);
- const moving=distance>1e-5;const blend=Math.min(1,dt*6);
+ const moving=distance>1e-5;const blend=1-Math.exp(-dt*8);n.stride=(n.stride??0)+((moving?1:0)-(n.stride??0))*blend;
  n.root.rotation.z=pose.lean*(moving?.5:1);
  for(let i=0;i<2;i++){
-  const step=footStep(n.phase+i*.5,cycle),forward=moving?step.forward/.3048*.45:0,lift=moving?step.lift/.3048:0;
+  const step=footStep(n.phase+i*.5,cycle),forward=step.forward/.3048*.45*n.stride,lift=step.lift/.3048*n.stride;
   const foot=n.feet[i],leg=n.legs[i],arm=n.sleeves[i],hand=n.hands[i];
   foot.position.z+=(.12+forward-foot.position.z)*blend;foot.position.y+=(.16+lift-foot.position.y)*blend;
   leg.position.z+=(forward*.5-leg.position.z)*blend;leg.rotation.x+=(-Math.atan2(forward,1.57)-leg.rotation.x)*blend;
