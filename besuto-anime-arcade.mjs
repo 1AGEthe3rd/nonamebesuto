@@ -1,7 +1,7 @@
 // Shared vector-art preview; game state and hitboxes remain unchanged.
 export function animeArcade(ctx,g,kind,original,style){
  if(style!=='anime'){original(ctx,g);return;}
- original(ctx,g);
+ ctx.save();try{original(ctx,g);}finally{ctx.restore();}
  if(g.status!=='playing')return;
  ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
  function shape(points,fill,stroke='#19222e'){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=stroke;ctx.lineWidth=1.2;ctx.stroke();}
