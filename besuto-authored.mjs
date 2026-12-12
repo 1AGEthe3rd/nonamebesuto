@@ -178,11 +178,16 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       leg.hand.updateMatrixWorld(true);
     }
   }
+  const phone=new THREE.Group();phone.name='Besuto idle phone preview';
+  const phoneBody=new THREE.Mesh(new THREE.BoxGeometry(.073,.148,.009),new THREE.MeshStandardMaterial({color:0x202729,roughness:.55}));
+  const phoneScreen=new THREE.Mesh(new THREE.PlaneGeometry(.064,.132),new THREE.MeshBasicMaterial({color:0x9db9aa}));
+  phoneScreen.position.z=.005;phone.add(phoneBody,phoneScreen);phone.visible=false;root.add(phone);
   let idleTime=0,idleWeight=0;
   function poseSignatureIdle(dt,speed,state){
     const eligible=speed<.12&&!state?.active&&!state?.strike;
     idleTime=eligible?idleTime+dt:0;
     idleWeight+=((eligible&&idleTime>2?1:0)-idleWeight)*(1-Math.exp(-dt*5));
+    phone.visible=false;
     if(idleWeight<.002)return;
     const t=idleTime%24, sway=Math.sin(idleTime*.55);
     const glance=Math.sin(Math.PI*Math.max(0,Math.min(1,(t-8)/5)));
@@ -194,16 +199,19 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       bone.quaternion.premultiply(new THREE.Quaternion().slerp(parent.clone().invert().multiply(delta).multiply(parent),idleWeight));
       bone.updateMatrixWorld(true);
     }
-    offset(chest,.012,.045*sway,.035*sway);
-    offset(head,-.018,.24*glance-.035*sway,-.018*sway);
+    const check=eligible&&boxingReady?Math.max(0,Math.min(1,(t-15)/.8,(21-t)/.8)):0;
+    offset(chest,.012+.035*check,.045*sway,.035*sway);
+    offset(head,-.018+.20*check,.24*glance-.035*sway,-.018*sway);
     // Relaxed asymmetric arms; no pocket insertion until garment fit is verified.
     if(boxingReady&&eligible){
       root.updateMatrixWorld(true);
       for(let i=0;i<arms.length;i++){
         const arm=arms[i],side=i===0?-1:1;
         const target=root.localToWorld(vec(side*(.19+i*.035),.91+i*.045,.055+i*.035));
-        target.lerp(worldPos(arm.hand),1-idleWeight*.65);
+        if(i===1)target.lerp(root.localToWorld(vec(.18,1.24,.30)),check);
+        target.lerp(worldPos(arm.hand),1-idleWeight*(i===1?.65+.35*check:.65));
         poseArm(arm,target,root.localToWorld(vec(side*.45,1.05,.02)));
+        if(i===1&&check>.85){phone.position.copy(root.worldToLocal(worldPos(arm.hand))).add(vec(0,.055,.025));phone.rotation.set(-.65,Math.PI,0);phone.visible=true;}
       }
     }
   }
