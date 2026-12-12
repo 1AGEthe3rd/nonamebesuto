@@ -11,10 +11,30 @@ export function createPeople(THREE,scene,floor,avoid=[]){
  const root=new THREE.Group();root.name='NNB '+person.name;root.position.set(spot.x,spot.y,spot.z);
  const profile=modelProfile(person.id);root.userData.modelId=person.id;root.userData.modelTag=modelTag(person.id);root.userData.wardrobe={...profile.wardrobe};root.scale.y=profile.height;
  const mat=color=>new THREE.MeshStandardMaterial({color,roughness:.85});const coat=mat(person.color),pants=mat(0x22282b),skin=mat(profile.skin),hair=mat(profile.hair);
- function box(w,h,d,x,y,z,m){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);root.add(mesh);return mesh;}
- const sleeves=[];for(const side of [-1,1]){markGarment(box(.53,1.65,.55,side*.36,.9,0,pants),'bottom',profile);markGarment(box(.61,.32,.85,side*.36,.16,.12,pants),'footwear',profile);sleeves.push(markGarment(box(.42,1.48,.46,side*.88*profile.shoulder,2.38,0,coat),'outer',profile));}
- markGarment(box(1.35*profile.shoulder,1.65,.72,0,2.48,0,coat),'outer',profile);box(.86*profile.head,.9,.79,0,3.82,0,skin);box(.92,.29,.85,0,4.24,-.03,hair);for(const side of [-1,1])box(.11,.08,.04,side*.2,3.9,.41,pants);
- scene.add(root);people.push({person,spot,root,profile,sleeves});
+ function mesh(geometry,x,y,z,m){const o=new THREE.Mesh(geometry,m);o.position.set(x,y,z);root.add(o);return o;}
+ function oval(w,h,d,x,y,z,m){const o=mesh(new THREE.SphereGeometry(1,12,8),x,y,z,m);o.scale.set(w/2,h/2,d/2);return o;}
+ function taper(top,bottom,h,depth,x,y,z,m){const o=mesh(new THREE.CylinderGeometry(top,bottom,h,10),x,y,z,m);o.scale.z=depth;return o;}
+ const sleeves=[],legs=[];
+ for(const side of [-1,1]){
+  legs.push(markGarment(taper(.29,.21,1.57,.92,side*.33,.95,0,pants),'bottom',profile));
+  markGarment(oval(.59,.32,.84,side*.33,.16,.12,pants),'footwear',profile);
+  sleeves.push(markGarment(taper(.25,.18,1.35,.92,side*.78*profile.shoulder,2.39,0,coat),'outer',profile));
+  oval(.28,.36,.29,side*.78*profile.shoulder,1.62,.01,skin);
+ }
+ markGarment(taper(.68*profile.shoulder,.51,1.58,.60,0,2.48,0,coat),'outer',profile);
+ oval(.37,.42,.35,0,3.35,0,skin);
+ const head=oval(.86*profile.head,.95,.79,0,3.83,0,skin);
+ oval(.92*profile.head,person.id==='mika'?.43:.58,.84,0,4.08,-.07,hair);
+ if(person.id==='ren')oval(.47,.74,.49,-.27,3.86,-.19,hair);
+ else oval(.54,.24,.34,.14,4.22,.18,hair);
+ for(const side of [-1,1]){
+  oval(.18,.27,.19,side*.40*profile.head,3.82,0,skin);
+  oval(.17,.085,.05,side*.18,3.91,.365,pants);
+  oval(.045,.035,.025,side*.18+.025,3.93,.391,mat(0xe9e5dc));
+ }
+ oval(.12,.18,.13,0,3.76,.36,skin);
+ oval(.18,.035,.035,0,3.60,.32,pants);
+ scene.add(root);people.push({person,spot,root,profile,sleeves,legs,head});
  }
  return {people,near(p,support){if(support!=='ground')return null;return people.find(n=>Math.abs(p.y-n.spot.y)<.8&&Math.hypot(p.x-n.spot.x,p.z-n.spot.z)<3.2)??null;},update(t,p){for(const n of people){const pose=poseAt(t,n.spot.x);n.root.rotation.z=pose.lean;n.sleeves.forEach((arm,i)=>{arm.rotation.z=(i===0?-1:1)*(.08+pose.arm);});n.root.position.y=n.spot.y;if(Math.hypot(p.x-n.spot.x,p.z-n.spot.z)<6)n.root.rotation.y=Math.atan2(p.x-n.spot.x,p.z-n.spot.z);}}};
 }
