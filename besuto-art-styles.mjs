@@ -26,13 +26,32 @@ let current='original';
   }
   return textileBands.get(kind);
  }
+ // Back-face silhouette shells follow the same skinning and morph weights as the source.
+ const inkMaterial=new THREE.MeshBasicMaterial({color:0x20232d,side:THREE.BackSide});
+ const outlines=new Map();
+ function addOutline(mesh){
+  if(outlines.has(mesh)||mesh.isInstancedMesh||!mesh.geometry?.attributes?.normal)return;
+  const mats=Array.isArray(mesh.material)?mesh.material:[mesh.material];
+  if(mats.some(m=>!m?.isMeshStandardMaterial||m.transparent||m.alphaTest>0||m.alphaMap||/glove.*leather/i.test(m.name)))return;
+  const geometry=mesh.geometry.clone(),pos=geometry.attributes.position,normal=geometry.attributes.normal;
+  geometry.computeBoundingBox();const size=geometry.boundingBox.getSize(new THREE.Vector3());
+  const width=Math.min(.012,Math.max(.0005,Math.max(size.x,size.y,size.z)*.003));
+  for(let i=0;i<pos.count;i++)pos.setXYZ(i,pos.getX(i)+normal.getX(i)*width,pos.getY(i)+normal.getY(i)*width,pos.getZ(i)+normal.getZ(i)*width);
+  pos.needsUpdate=true;geometry.computeBoundingSphere();
+  const shell=mesh.isSkinnedMesh?new THREE.SkinnedMesh(geometry,inkMaterial):new THREE.Mesh(geometry,inkMaterial);
+  if(mesh.isSkinnedMesh){shell.bindMode=mesh.bindMode;shell.bind(mesh.skeleton,mesh.bindMatrix);shell.bindMatrixInverse.copy(mesh.bindMatrixInverse);}
+  if(mesh.morphTargetInfluences)shell.morphTargetInfluences=mesh.morphTargetInfluences;
+  shell.name='NNB silhouette ink';shell.frustumCulled=false;shell.visible=current==='anime';mesh.add(shell);outlines.set(mesh,shell);
+ }
+ function syncOutlines(){for(const shell of outlines.values())shell.visible=current==='anime';}
+ function removeOutline(mesh){const shell=outlines.get(mesh);if(shell){mesh.remove(shell);shell.geometry.dispose();outlines.delete(mesh);}}
  const fashionRoots=new Set(),fashionMeshes=new Map(),fashionCache=new Map();
  function fashionMaterial(old){if(!old?.isMeshStandardMaterial||old.transparent||/glove.*leather/i.test(old.name))return old;if(!fashionCache.has(old)){const m=new THREE.MeshToonMaterial({color:old.color,map:old.map,gradientMap:textileGradient(old),side:old.side,alphaTest:old.alphaTest,alphaMap:old.alphaMap,normalMap:old.normalMap,normalScale:old.normalScale,aoMap:old.aoMap,aoMapIntensity:old.aoMapIntensity,vertexColors:old.vertexColors,emissive:old.emissive,emissiveMap:old.emissiveMap,emissiveIntensity:old.emissiveIntensity});m.name=old.name;fashionCache.set(old,m);}const m=fashionCache.get(old);m.color.copy(old.color);return m;}
  function shadeFashion(){for(const [mesh,old] of fashionMeshes)mesh.material=current==='anime'?(Array.isArray(old)?old.map(fashionMaterial):fashionMaterial(old)):old;}
- function registerFashion(root){if(!root||fashionRoots.has(root))return;fashionRoots.add(root);root.traverse(mesh=>{if(mesh.isMesh&&mesh.material)fashionMeshes.set(mesh,mesh.material);});shadeFashion();}
+ function registerFashion(root){if(!root||fashionRoots.has(root))return;fashionRoots.add(root);root.traverse(mesh=>{if(mesh.isMesh&&mesh.material)fashionMeshes.set(mesh,mesh.material);});for(const mesh of fashionMeshes.keys())addOutline(mesh);shadeFashion();}
  let characterRoot=null;const characterMaterials=new Map(),sharedCharacterMaterials=new Map();
- function restoreCharacter(){for(const [mesh,entry] of characterMaterials){mesh.material=entry.original;}for(const mat of sharedCharacterMaterials.values())mat.dispose();sharedCharacterMaterials.clear();characterMaterials.clear();}
+ function restoreCharacter(){for(const [mesh,entry] of characterMaterials){mesh.material=entry.original;removeOutline(mesh);}for(const mat of sharedCharacterMaterials.values())mat.dispose();sharedCharacterMaterials.clear();characterMaterials.clear();}
  function shadeCharacter(){for(const [mesh,entry] of characterMaterials){mesh.material=entry.original;if(current==='original')continue;const convert=old=>{if(!old?.isMeshStandardMaterial||old.transparent||/glove.*leather/i.test(old.name))return old;if(!entry.created.has(old)){const mat=new THREE.MeshToonMaterial({color:old.color,map:old.map,gradientMap:current==='anime'?textileGradient(old):gradient,side:old.side,alphaTest:old.alphaTest,alphaMap:old.alphaMap,vertexColors:old.vertexColors,emissiveMap:old.emissiveMap,emissive:old.emissive,emissiveIntensity:old.emissiveIntensity,normalMap:old.normalMap,normalScale:old.normalScale,aoMap:old.aoMap,aoMapIntensity:old.aoMapIntensity});mat.name=old.name;entry.created.set(old,mat);}const m=entry.created.get(old);m.gradientMap=current==='anime'?textileGradient(old):gradient;m.color.copy(old.color);return m;};mesh.material=Array.isArray(entry.original)?entry.original.map(convert):convert(entry.original);}}
- function setCharacter(root){if(root===characterRoot)return;restoreCharacter();characterRoot=root;root?.traverse(mesh=>{if(mesh.isMesh&&mesh.material)characterMaterials.set(mesh,{original:mesh.material,created:sharedCharacterMaterials});});shadeCharacter();}
- return {apply(id){if(id===current)return true;const ok=apply(id);if(ok){shadeCharacter();shadeFashion();}return ok;},registerFashion,setCharacter,get current(){return current;}};
+ function setCharacter(root){if(root===characterRoot)return;restoreCharacter();characterRoot=root;root?.traverse(mesh=>{if(mesh.isMesh&&mesh.material)characterMaterials.set(mesh,{original:mesh.material,created:sharedCharacterMaterials});});for(const mesh of characterMaterials.keys())addOutline(mesh);shadeCharacter();}
+ return {apply(id){if(id===current)return true;const ok=apply(id);if(ok){shadeCharacter();shadeFashion();syncOutlines();}return ok;},registerFashion,setCharacter,get current(){return current;}};
 }
