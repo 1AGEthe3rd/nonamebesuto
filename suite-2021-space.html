@@ -141,7 +141,7 @@ import { createCharacter } from './suite-2021-character.mjs';
 import { createWeatherArt } from './besuto-weather-art.mjs';
 import { createBrandArt } from './besuto-brand-art.mjs';
 import { createCombatArt } from './besuto-combat-art.mjs';
-import { createArtStyles, ART_STYLES } from './besuto-art-styles.mjs';
+import { createArtStyles, ART_STYLES, readArtStyle, saveArtStyle } from './besuto-art-styles.mjs';
 import { createSuite2021Property } from './suite-2021-property.mjs';
 import { BESUTO_OUTFITS, DEFAULT_BESUTO_OUTFIT, besutoTravelState, hq1FromBesuto } from './shared/besuto-travel.mjs';
 import { addTrainingPresentation } from './suite-2021-presentation.mjs';
@@ -178,7 +178,8 @@ document.body.prepend(renderer.domElement);
 const {scene,cameraObstacles,walkableFloor,footSurface,deckY}=createSuite2021Property(THREE,{
  maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),
 });
-const artStyles=createArtStyles(THREE,scene,renderer);const artSelect=document.querySelector('#artStyle');let savedArt='original';try{savedArt=localStorage.getItem('nnb.art.style.v1')||'original';}catch{}if(!ART_STYLES.includes(savedArt))savedArt='original';artSelect.value=savedArt;artStyles.apply(savedArt);artSelect.onchange=()=>{if(artStyles.apply(artSelect.value)){try{localStorage.setItem('nnb.art.style.v1',artSelect.value);}catch{}}};
+addEventListener('pageshow',()=>{try{const id=readArtStyle(localStorage);artStyles.apply(id);artSelect.value=id;}catch{}});
+const artStyles=createArtStyles(THREE,scene,renderer);const artSelect=document.querySelector('#artStyle');let savedArt='anime';try{savedArt=readArtStyle(localStorage);}catch{}artSelect.value=savedArt;artStyles.apply(savedArt);artSelect.onchange=()=>{if(artStyles.apply(artSelect.value)){try{saveArtStyle(localStorage,artSelect.value);}catch{}}};
 
 const combatArt=createCombatArt(THREE,scene);
 const weatherArt=createWeatherArt(THREE,scene);const rainToggle=document.querySelector('#artRain');try{rainToggle.checked=localStorage.getItem('nnb.art.rain.v1')==='1';}catch{}rainToggle.onchange=()=>{try{localStorage.setItem('nnb.art.rain.v1',rainToggle.checked?'1':'0');}catch{}};
