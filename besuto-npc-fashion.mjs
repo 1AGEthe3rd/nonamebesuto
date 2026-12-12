@@ -5,3 +5,8 @@ export const NPC_MODELS=Object.freeze({
 });
 export function modelProfile(id){return Object.hasOwn(NPC_MODELS,id)?NPC_MODELS[id]:null;}
 export function markGarment(mesh,slot,profile){mesh.userData.wardrobeSlot=slot;mesh.userData.garmentId=profile.wardrobe[slot];mesh.userData.previewGarment=true;return mesh;}
+
+export const COLLECTION=Object.freeze({id:'001',status:'preview',garments:Object.freeze([])});
+export const MODEL_TAGS=Object.freeze({mika:'nn11',ren:'nn24',coach:'nn500'});
+export function modelTag(id){return Object.hasOwn(MODEL_TAGS,id)?MODEL_TAGS[id]:null;}
+export function poseAt(t,phase=0){const a=t*.85+phase;return {lean:Math.sin(a)*.025,arm:Math.sin(a*.7)*.035,head:Math.sin(a*.5)*.045};}
