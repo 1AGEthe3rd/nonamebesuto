@@ -56,13 +56,21 @@ const animeMaps=new Map(),architectureInk=[];
  const inkMaterial=new THREE.MeshBasicMaterial({color:0x20232d,side:THREE.BackSide});
  const outlines=new Map();
  function addOutline(mesh){
-  if(outlines.has(mesh)||mesh.isInstancedMesh||!mesh.geometry?.attributes?.normal)return;
+  if(outlines.has(mesh)||mesh.isInstancedMesh||!mesh.geometry?.attributes?.normal||!mesh.geometry?.attributes?.position)return;
   const mats=Array.isArray(mesh.material)?mesh.material:[mesh.material];
   if(mats.some(m=>!m?.isMeshStandardMaterial||m.transparent||m.alphaTest>0||m.alphaMap||/glove.*leather/i.test(m.name)))return;
   const geometry=mesh.geometry.clone(),pos=geometry.attributes.position,normal=geometry.attributes.normal;
   geometry.computeBoundingBox();const size=geometry.boundingBox.getSize(new THREE.Vector3());
   const width=Math.min(.012,Math.max(.0005,Math.max(size.x,size.y,size.z)*.003));
-  for(let i=0;i<pos.count;i++)pos.setXYZ(i,pos.getX(i)+normal.getX(i)*width,pos.getY(i)+normal.getY(i)*width,pos.getZ(i)+normal.getZ(i)*width);
+  // Weld coincident normal directions for the ink shell only, avoiding split seams.
+  const sums=new Map(),keys=[];
+  for(let i=0;i<pos.count;i++){
+   const key=[pos.getX(i),pos.getY(i),pos.getZ(i)].map(v=>Math.round(v*100000)).join(':');keys.push(key);
+   let n=sums.get(key);if(!n){n=new THREE.Vector3();sums.set(key,n);}
+   n.x+=normal.getX(i);n.y+=normal.getY(i);n.z+=normal.getZ(i);
+  }
+  for(const n of sums.values())n.normalize();
+  for(let i=0;i<pos.count;i++){const n=sums.get(keys[i]);pos.setXYZ(i,pos.getX(i)+n.x*width,pos.getY(i)+n.y*width,pos.getZ(i)+n.z*width);}
   pos.needsUpdate=true;geometry.computeBoundingSphere();
   const shell=mesh.isSkinnedMesh?new THREE.SkinnedMesh(geometry,inkMaterial):new THREE.Mesh(geometry,inkMaterial);
   if(mesh.isSkinnedMesh){shell.bindMode=mesh.bindMode;shell.bind(mesh.skeleton,mesh.bindMatrix);shell.bindMatrixInverse.copy(mesh.bindMatrixInverse);}
