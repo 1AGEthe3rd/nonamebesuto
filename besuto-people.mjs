@@ -1,8 +1,8 @@
 import {modelProfile,markGarment} from './besuto-npc-fashion.mjs';
 // Original provisional NPCs. Static safe placements, idle motion, contextual dialogue.
 export const PEOPLE=[
- {id:'mika',name:'Mika',role:'Arcade keeper',color:0x527c86,spots:[[-35,22],[-40,17],[-29,12],[-12,17]],lines:['Every machine here is free. Pick a game and make it yours.','Try the boxing arcade. Watch your opponent before you strike.']},
- {id:'ren',name:'Ren',role:'Explorer',color:0x8c7354,spots:[[32,15],[38,10],[24,5],[15,-12]],lines:['Some things are hidden in plain sight. Look upstairs as well as downstairs.','The five emblems and the signal belong together.']}
+ {id:'mika',name:'002',role:'Arcade keeper',color:0x527c86,spots:[[-35,22],[-40,17],[-29,12],[-12,17]],lines:['Every machine here is free. Pick a game and make it yours.','Try the boxing arcade. Watch your opponent before you strike.']},
+ {id:'ren',name:'003',role:'Explorer',color:0x8c7354,spots:[[32,15],[38,10],[24,5],[15,-12]],lines:['Some things are hidden in plain sight. Look upstairs as well as downstairs.','The five emblems and the signal belong together.']}
 ];
 export function dialogue(id,unlocked=[]){const person=PEOPLE.find(p=>p.id===id);if(!person)return [];if(id==='ren'&&unlocked.includes('archive'))return ['You found the archive. There is more to discover.'];if(id==='mika'&&unlocked.includes('champion'))return ['Champion! Keep playing for the joy of it.'];return [...person.lines];}
 export function createPeople(THREE,scene,floor,avoid=[]){
