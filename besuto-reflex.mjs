@@ -1,0 +1,10 @@
+export class BesutoReflex{
+ constructor({storage=null,random=Math.random}={}){this.storage=storage;this.random=random;this.best=0;try{this.best=Math.max(0,Number(storage?.getItem('nnb.reflex.best'))||0);}catch{}this.reset();}
+ reset(){this.status='idle';this.score=0;this.hits=0;this.misses=0;this.remaining=30;this.target=-1;this.delay=.7;this.held=[false,false,false,false];}
+ start(){this.reset();this.status='playing';}
+ tick(dt,buttons=[]){if(this.status!=='playing')return [];dt=Math.max(0,Math.min(.1,dt));this.remaining-=dt;const events=[];if(this.remaining<=0){this.remaining=0;this.status='over';this.best=Math.max(this.best,this.score);try{this.storage?.setItem('nnb.reflex.best',String(this.best));}catch{}return ['over'];}
+ this.delay-=dt;if(this.delay<=0){if(this.target>=0){this.misses++;events.push('miss');this.target=-1;this.delay=.35;}else{this.target=Math.min(3,Math.floor(this.random()*4));this.delay=Math.max(.55,1.3-this.hits*.025);}}
+ const pressed=buttons.findIndex((v,i)=>v&&!this.held[i]);this.held=Array.from({length:4},(_,i)=>!!buttons[i]);if(pressed>=0){if(pressed===this.target){this.hits++;this.score+=100;events.push('collect');}else{this.misses++;this.score=Math.max(0,this.score-25);events.push('miss');}this.target=-1;this.delay=.35;}return events;}
+ state(){return {status:this.status,score:this.score,best:this.best,hits:this.hits,misses:this.misses,remaining:this.remaining,target:this.target};}
+}
+export function drawReflex(ctx,game){ctx.fillStyle='#101a20';ctx.fillRect(0,0,320,200);ctx.textAlign='center';ctx.font='bold 15px monospace';ctx.fillStyle='#dbe9e3';ctx.fillText('BESUTO REFLEX',160,23);ctx.font='12px monospace';ctx.fillText('SCORE '+game.score+'   TIME '+Math.ceil(game.remaining),160,43);for(let i=0;i<4;i++){const x=17+i*74;ctx.fillStyle=game.target===i?'#1bfd9c':'#30434a';ctx.fillRect(x,66,64,77);ctx.fillStyle=game.target===i?'#10231b':'#dbe9e3';ctx.font='bold 24px monospace';ctx.fillText(['↑','←','↓','→'][i],x+32,113);}ctx.fillStyle='#dbe9e3';ctx.font='12px monospace';ctx.fillText(game.status==='playing'?'HIT THE LIT TARGET':'REACT TO THE LIGHT',160,171);}

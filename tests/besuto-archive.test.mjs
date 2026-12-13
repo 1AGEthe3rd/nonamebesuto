@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {archiveUnlocked,ArchiveVisit,roomMove,ARCHIVE_ITEMS} from '../besuto-archive.mjs';
+test('archive requires both free achievements',()=>{assert.equal(archiveUnlocked(['signal']),false);assert.ok(archiveUnlocked(['signal','explorer']));});
+test('all three distinct stations required and room movement bounded',()=>{const v=new ArchiveVisit();assert.equal(v.inspect('unknown'),false);v.inspect('training');v.inspect('training');assert.equal(v.complete,false);for(const i of ARCHIVE_ITEMS)v.inspect(i.id);assert.ok(v.complete);assert.deepEqual(roomMove(5,0,4,-20),{x:5.4,z:-5.4});});

@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {archiveReturnParams,archiveMove} from '../besuto-archive.mjs';
+test('archive return preserves outfit, camera sensitivity and HQ1 review route',()=>{const p=archiveReturnParams('?headwear=balaclava&lookSensitivity=1.5&from=hq1&venue=hq1-nnb-gym&travelReview=1&redirect=https://example.org');assert.equal(p.get('lookSensitivity'),'1.5');assert.equal(p.get('headwear'),'balaclava');assert.equal(p.get('travelReview'),'1');assert.equal(p.get('archiveReturn'),'1');assert.equal(p.has('redirect'),false);});
+test('archive stations block movement but allow sliding',()=>{assert.deepEqual(archiveMove(-4,-4,0,.3),{x:-4,z:-4});assert.deepEqual(archiveMove(-4,-4,.2,0),{x:-3.8,z:-4});});

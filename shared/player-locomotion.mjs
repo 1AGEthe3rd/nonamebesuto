@@ -22,7 +22,7 @@ export function steer(velocity, move, yaw, dt, options) {
   const x = (move.x * cosine + move.y * sine) * speed;
   const z = (move.y * cosine - move.x * sine) * speed;
   const turning = x * velocity.x + z * velocity.z < 0;
-  const rate = !strength ? 19 : turning ? 23 : 12;
+  const rate = options.boxing ? (!strength ? 19 : turning ? 23 : 12) : !strength ? 12 : turning ? 11 : 8.5;
   const alpha = 1 - Math.exp(-rate * dt);
   velocity.x += (x - velocity.x) * alpha;
   velocity.z += (z - velocity.z) * alpha;

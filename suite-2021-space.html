@@ -2,12 +2,31 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101718"><title>NNB · Suite 2021</title>
+<meta name="theme-color" content="#000000"><title>No Name ベスト</title>
 <link rel="icon" href="./favicon-brand.svg">
 <link rel="stylesheet" href="./suite-2021-controls.css">
+<link rel="stylesheet" href="./besuto-startup.css">
+<style>html,body{background:#000}</style>
 </head>
 <body>
-<div id="hud">
+<div id="startup" role="status" aria-label="No Name Besuto startup" data-phase="intro">
+ <div id="introLockup" aria-hidden="true">
+  <div id="introTop">NO NAME</div>
+  <svg viewBox="0 0 540 145" xmlns="http://www.w3.org/2000/svg">
+   <g id="introLeft"><text x="89" y="111" fill="white" font-size="120" font-weight="900" text-anchor="middle" font-family="system-ui, sans-serif">ベ</text></g>
+   <g id="introRunner"><g id="introRunPose"><g transform="translate(270 72.5) scale(.43) translate(-700 -606)">
+    <path id="introRunnerBody" d="M552 523 H747 L761 521 L782 538 C759 590 736 630 710 658 L818 759 L789 784 L689 683 C649 726 599 757 550 783 L526 757 C625 702 704 631 741 558 H552 Z" fill="#fff"/>
+    <circle id="introRunnerHead" cx="824" cy="479" r="50" fill="#1BFD9C"/>
+   </g></g></g>
+   <g id="introRight"><text x="451" y="111" fill="white" font-size="120" font-weight="900" text-anchor="middle" font-family="system-ui, sans-serif">ト</text></g>
+  </svg>
+  <div id="introBottom">BESUTO</div>
+ </div>
+ <p id="startupMessage" aria-live="polite"></p>
+ <button type="button" id="startupRetry" hidden>Retry</button>
+</div>
+<script src="./besuto-startup.js"></script>
+<div id="hud" hidden>
  <div id="topbar" hidden>
  <div id="actions"><button id="planBtn">PLAN</button><button id="gridBtn">GRID</button><button id="resetBtn">RESET</button></div></div>
 
@@ -18,7 +37,51 @@
   <button data-hold="guard">Guard</button><button data-hold="slip">Slip</button>
   <button data-action="exit">Exit</button>
  </div>
- <div id="paused" hidden><button data-action="resume">Resume</button></div>
+ <section id="peoplePanel" hidden aria-label="Conversation"><header><strong id="personName"></strong><button id="personClose" type="button">Leave</button></header><p id="personRole"></p><p id="personLine" role="status"></p><button id="personNext" type="button">Next</button></section>
+ <section id="signalPanel" hidden aria-label="Secret Signal puzzle">
+  <header><strong>ベスト · SECRET SIGNAL</strong><button type="button" id="signalClose">Leave</button></header>
+  <p id="signalText" role="status"></p><div id="signalClue"></div>
+  <div id="signalKeys"></div><div id="signalActions"><button type="button" id="signalStart">Start</button><button type="button" id="signalReady" hidden>Ready</button><button type="button" id="signalReplay" hidden>See clue again</button><button type="button" id="archiveEnter" hidden>Secret Archive</button></div>
+ </section>
+ <section id="wardrobePanel" hidden aria-label="NNB wardrobe">
+  <header><strong>ベスト · NNB GEAR</strong><button type="button" id="wardrobeClose">Leave</button></header>
+  <h3>Virtual clothing collection</h3><div id="fashionCollection"></div><p id="fashionStatus" role="status"></p><h3>Earned gloves</h3><p id="wardrobeCount"></p><div id="wardrobeRewards"></div><p id="wardrobeStatus" role="status"></p>
+ </section>
+ <div id="rewardToast" hidden role="status"></div>
+ <section id="journalPanel" hidden aria-label="NNB record book"><header><strong>ベスト · RECORD BOOK</strong><button type="button" id="journalClose">Back</button></header><h3>Gym schedule</h3><p id="gymSchedule"></p><h3>Daily challenge</h3><strong id="dailyTitle"></strong><p id="dailyDescription"></p><progress id="dailyProgress" value="0" max="1"></progress><p id="dailyCount"></p><h3>Story</h3><p id="journalStory"></p><h3>Hidden emblems</h3><div id="collectionAlbum"></div><h3>Personal records</h3><dl id="journalRecords"></dl><p class="journalNote">Saved on this device.</p></section>
+ <section id="spaceArcade" hidden aria-label="Besuto Space arcade">
+  <header><strong id="spaceArcadeTitle">ベスト · BESUTO SPACE</strong><button type="button" id="spaceExit">Exit</button></header>
+  <canvas id="spaceScreen" width="320" height="200" aria-label="Space adventure playfield"></canvas>
+  <div id="spaceArcadeActions"><button type="button" id="spaceStart">Start game</button><span id="spaceStatus" role="status">Collect stars. Dodge rocks.</span></div>
+  <div id="spaceDpad" aria-label="Directional controls">
+   <button type="button" data-space-dir="up" aria-label="Up">▲</button>
+   <button type="button" data-space-dir="left" aria-label="Left">◀</button>
+   <button type="button" data-space-dir="down" aria-label="Down">▼</button>
+   <button type="button" data-space-dir="right" aria-label="Right">▶</button>
+   <button type="button" id="runJump" data-space-dir="jump" hidden>Jump</button>
+   <button type="button" data-space-dir="punch" hidden>Punch</button>
+   <button type="button" data-space-dir="guard" hidden>Guard</button>
+  </div>
+ </section>
+ <section id="coachPanel" hidden aria-label="Boxing coach">
+  <header>NNB · COACH</header><strong id="coachTitle"></strong><p id="coachText"></p>
+  <div id="coachActions"><button type="button" id="coachDemo">Watch</button><button type="button" id="coachNext">Next lesson</button><button type="button" id="coachStory">Story</button><button type="button" id="coachClose">Leave</button></div>
+  <span id="coachStatus" role="status"></span>
+   <section id="coachStoryPanel" hidden aria-label="Besuto story"><strong id="storyTitle"></strong><p id="storyDialogue"></p><ul id="storyObjectives"></ul><button type="button" id="storyAction"></button><button type="button" id="storyBack">Back to lessons</button><button type="button" id="storySwitch" hidden>Chapter 2</button></section>
+ </section>
+ <section id="bagChallenge" hidden aria-label="Heavy bag challenge">
+  <div id="bagRoundStats" aria-live="off"><span id="bagRoundClock">1:00</span><span id="bagRoundScore">0 pts</span><span id="bagRoundHits">0 hits</span></div>
+  <button type="button" id="bagRoundStart">Start 60s round</button>
+  <div id="bagRoundResults" role="status" hidden></div>
+ </section>
+ <div id="paused" hidden><button data-action="resume">Resume</button> <button type="button" id="journalOpen">Records</button> <button type="button" id="filmOpen">Film Studio</button> <button type="button" id="opportunityOpen">Opportunities</button> <label>Art style <select id="artStyle"><option value="original">Original</option><option value="vivid">Vivid</option><option value="electric">Electric</option><option value="ink">Ink</option><option value="besuto">Besuto</option><option value="anime">Anime development</option></select></label> <label><input type="checkbox" id="artRain"> Illustrated rain</label>
+ <section id="musicPanel" aria-label="Soundtrack" style="display:grid;gap:8px;margin-top:10px">
+  <span data-music-status aria-live="polite"></span>
+  <button type="button" data-music-toggle aria-pressed="true">Music: On</button>
+  <button type="button" data-music-next>Next track</button>
+  <label>Music volume <input data-music-volume type="range" min="0" max="1" step=".05" value=".22"></label>
+ </section>
+ <section id="sfxPanel" aria-label="Sound effects"><button type="button" id="sfxToggle" aria-pressed="true">Effects: On</button><label>Effects volume <input id="sfxVolume" type="range" min="0" max="1" step=".05" value=".65"></label></section></div>
  <div id="touchControls" aria-label="Touch controls">
   <button type="button" class="stick" data-stick="move" aria-label="Move"><span></span></button>
   <button type="button" class="stick" data-stick="look" aria-label="Camera"><span></span></button>
@@ -75,9 +138,31 @@ import { steer, turnToward } from './shared/player-locomotion.mjs';
 import { ThirdPersonCamera } from './shared/third-person-camera.mjs';
 import { Boxing, gloveContact } from './suite-2021-boxing.mjs';
 import { createCharacter } from './suite-2021-character.mjs';
+import { createWeatherArt } from './besuto-weather-art.mjs';
+import { createBrandArt } from './besuto-brand-art.mjs';
+import { createCombatArt } from './besuto-combat-art.mjs';
+import { createArtStyles, ART_STYLES, readArtStyle, saveArtStyle } from './besuto-art-styles.mjs';
 import { createSuite2021Property } from './suite-2021-property.mjs';
 import { BESUTO_OUTFITS, DEFAULT_BESUTO_OUTFIT, besutoTravelState, hq1FromBesuto } from './shared/besuto-travel.mjs';
 import { addTrainingPresentation } from './suite-2021-presentation.mjs';
+import { createMusicPlayer } from './besuto-music.mjs';
+import { createGameAudio } from './besuto-audio.mjs';
+import { BagRound } from './besuto-round.mjs';
+import { createTrainer, LESSONS } from './besuto-trainer.mjs';
+import { animeArcade } from './besuto-anime-arcade.mjs';
+import { BesutoSpace, drawSpace, createSpaceCabinet } from './besuto-space-arcade.mjs';
+import { BesutoRun, drawRun } from './besuto-run-arcade.mjs';
+import { BesutoReflex, drawReflex } from './besuto-reflex.mjs';
+import { BesutoBoxing, drawBoxing } from './besuto-boxing-arcade.mjs';
+import { BesutoProgress, REWARDS, createWardrobe } from './besuto-progress.mjs';
+import { NNBJournal } from './besuto-journal.mjs';
+import { NNBCollection, TOKENS, createCollectibles } from './besuto-collectibles.mjs';
+import { createPeople, dialogue } from './besuto-people.mjs';
+import { COLLECTION, outfitAsset } from './besuto-fashion.mjs';
+import { archiveUnlocked } from './besuto-archive.mjs';
+import { SecretSignal, SIGNALS, createSignalTerminal } from './besuto-signal.mjs';
+import { gymSchedule, routineLine } from './besuto-routine.mjs';
+import { BesutoStory, CHAPTER, RhythmChapter, CHAPTER_TWO, BeyondChapter, CHAPTER_THREE } from './besuto-story.mjs';
 
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.09,400);
 camera.position.set(0,5.5,23);
@@ -90,9 +175,15 @@ renderer.toneMappingExposure=1.05;
 renderer.domElement.tabIndex=0;
 document.body.prepend(renderer.domElement);
 
-const {scene,cameraObstacles,walkableFloor,deckY}=createSuite2021Property(THREE,{
+const {scene,cameraObstacles,walkableFloor,footSurface,deckY}=createSuite2021Property(THREE,{
  maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),
 });
+addEventListener('pageshow',()=>{try{const id=readArtStyle(localStorage);artStyles.apply(id);artSelect.value=id;}catch{}});
+const artStyles=createArtStyles(THREE,scene,renderer);const artSelect=document.querySelector('#artStyle');let savedArt='anime';try{savedArt=readArtStyle(localStorage);}catch{}artSelect.value=savedArt;artStyles.apply(savedArt);artSelect.onchange=()=>{if(artStyles.apply(artSelect.value)){try{saveArtStyle(localStorage,artSelect.value);}catch{}}};
+
+const combatArt=createCombatArt(THREE,scene);
+const weatherArt=createWeatherArt(THREE,scene);const rainToggle=document.querySelector('#artRain');try{rainToggle.checked=localStorage.getItem('nnb.art.rain.v1')==='1';}catch{}rainToggle.onchange=()=>{try{localStorage.setItem('nnb.art.rain.v1',rainToggle.checked?'1':'0');}catch{}};
+const brandArt=createBrandArt(THREE,scene);let lastBrandStyle=null;
 const grid=new THREE.GridHelper(100,100,0x8cff32,0x52615a);grid.position.y=.012;grid.scale.set(1,1,.575);grid.visible=false;scene.add(grid);
 let mode='explore',nearBag=false;
 let artTest, authored, activeHeadwear, travelling=false, travelReady=false;
@@ -125,8 +216,18 @@ let hudMode;
 const controls=new PlayerControls();
 const fighter=createCharacter(THREE);
 const player=fighter.root;
+player.visible=false;
 const velocity=new THREE.Vector3();
 const boxing=new Boxing();
+const coach=createTrainer(THREE,scene,walkableFloor);
+const spaceCabinet=createSpaceCabinet(THREE,scene,walkableFloor);
+const runCabinet=createSpaceCabinet(THREE,scene,walkableFloor,{title:'BESUTO RUN',candidates:[[-11,22],[-20,22],[-26,20]],paint:drawRun,game:new BesutoRun(),accent:0x455c35,avoid:[spaceCabinet?.spot,coach?.spot].filter(Boolean)});
+const boxingCabinet=createSpaceCabinet(THREE,scene,walkableFloor,{title:'BESUTO BOXING',candidates:[[-17,22],[-28,22],[-32,20],[-5,14]],paint:drawBoxing,game:new BesutoBoxing(),accent:0x703e43,avoid:[spaceCabinet?.spot,runCabinet?.spot,coach?.spot].filter(Boolean)});
+const reflexCabinet=createSpaceCabinet(THREE,scene,walkableFloor,{title:'BESUTO REFLEX',candidates:[[25,18],[34,22],[-40,23],[13,-15],[34,-18]],paint:drawReflex,game:new BesutoReflex(),accent:0x367b72,avoid:[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,coach?.spot,{x:19,z:28.75},{x:0,z:18}].filter(Boolean)});
+const wardrobe=createWardrobe(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,reflexCabinet?.spot,coach?.spot].filter(Boolean));
+const collectibles=createCollectibles(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,reflexCabinet?.spot,coach?.spot,wardrobe?.spot,{x:0,z:4},{x:19,z:28.75},{x:0,z:18}].filter(Boolean));
+const signalTerminal=createSignalTerminal(THREE,scene,walkableFloor,collectibles.items.map(i=>i.spot));
+const residents=createPeople(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,reflexCabinet?.spot,coach?.spot,wardrobe?.spot,{x:0,z:4},{x:19,z:28.75},{x:0,z:18},...collectibles.items.filter(i=>i.spot.level==='ground').map(i=>i.spot)].filter(Boolean));
 scene.add(player);
 const shadowSurface=document.createElement('canvas');
 shadowSurface.width=shadowSurface.height=64;
@@ -165,7 +266,7 @@ bracket.updateMatrixWorld();
 const bagCenter=new THREE.Vector3(), bagMotion=new THREE.Vector2();
 const glove=new THREE.Vector3(), previousGlove=new THREE.Vector3();
 
-let audio,contactCount=0, previousStrike=null;
+let footstepCount=0,contactCount=0, previousStrike=null;
 let yaw=0,pitch=.22,support='ground',resumeMode='explore';
 let padStrikeArmed=false;
 const sensitivity=travelState.lookSensitivity;
@@ -173,19 +274,232 @@ const heldActions=new Set();
 const context=document.querySelector('#context');
 const training=document.querySelector('#training');
 const paused=document.querySelector('#paused');
+let musicStorage;try{musicStorage=localStorage;}catch{}
+const music=createMusicPlayer(document.querySelector('#musicPanel'),{storage:musicStorage});
+document.addEventListener('visibilitychange',()=>music.suspend(document.hidden||travelling));
+addEventListener('pagehide',()=>music.suspend(true));
+addEventListener('pageshow',()=>music.suspend(document.hidden));
 
-function unlockSound(){
- if(!audio&&window.AudioContext)audio=new AudioContext();
- if(audio?.state==='suspended')audio.resume().catch(()=>{});
+const gameAudio=createGameAudio({storage:musicStorage});
+const progress=new BesutoProgress(musicStorage);
+const signal=new SecretSignal();
+const signalPanel=document.querySelector('#signalPanel'),signalKeys=document.querySelector('#signalKeys');
+let activePerson=null,personLines=[],personIndex=0,peopleTime=0;
+const peoplePanel=document.querySelector('#peoplePanel');
+function nearPerson(){return !artTest&&mode==='explore'?residents.near(player.position,support):null;}
+function renderPerson(){if(!activePerson)return;document.querySelector('#personName').textContent=activePerson.person.name;document.querySelector('#personRole').textContent=activePerson.person.role;document.querySelector('#personLine').textContent=personLines[personIndex];document.querySelector('#personNext').textContent=personIndex+1<personLines.length?'Next':'Done';}
+function openPerson(){activePerson=nearPerson();if(!activePerson)return;personLines=dialogue(activePerson.person.id,progress.snapshot().unlocked);const routine=routineLine(activePerson.person.id);if(routine)personLines.push(routine);personIndex=0;setMode('person');renderPerson();gameAudio.emit('ui');}
+function closePerson(){activePerson=null;setMode('explore');}
+document.querySelector('#personClose').onclick=closePerson;document.querySelector('#personNext').onclick=()=>{if(mode!=='person')return;if(++personIndex>=personLines.length){beyond.meet(activePerson.person.id);closePerson();}else renderPerson();};
+function nearSignal(){return !artTest&&mode==='explore'&&!!signalTerminal?.near(player.position,support);}
+function openSignal(){if(!nearSignal())return;signal.reset();setMode('signal');renderSignal();gameAudio.emit('ui');}
+function closeSignal(){signal.reset();setMode('explore');}
+function renderSignal(){
+ signalPanel.hidden=mode!=='signal';if(signalPanel.hidden)return;
+ document.querySelector('#archiveEnter').hidden=!archiveUnlocked(progress.snapshot().unlocked);
+ const s=signal.state(),clue=document.querySelector('#signalClue');
+ document.querySelector('#signalText').textContent=s.status==='intro'?'A hidden message. Remember the symbols in order.':s.status==='complete'?'Signal decoded! The NNB archive has recorded your discovery.':s.status==='clue'?(s.errors?'Try again. ':'')+'Pattern '+(s.stage+1)+' / 3 · Memorize the sequence.':'Pattern '+(s.stage+1)+' / 3 · '+s.index+' / '+s.length+' correct';
+ clue.replaceChildren();
+ if(s.status==='clue')for(const index of s.pattern){const v=SIGNALS[index],el=document.createElement('span');el.textContent=v.symbol;el.title=v.name;el.style.color='#'+v.color.toString(16).padStart(6,'0');clue.append(el);}
+ else if(s.status==='input')for(let i=0;i<s.length;i++){const el=document.createElement('span');el.textContent=i<s.index?'✓':'·';clue.append(el);}
+ signalKeys.hidden=s.status!=='input';
+ document.querySelector('#signalStart').hidden=!['intro','complete'].includes(s.status);
+ document.querySelector('#signalStart').textContent=s.status==='complete'?'Play again':'Start';
+ document.querySelector('#signalReady').hidden=s.status!=='clue';
+ document.querySelector('#signalReplay').hidden=s.status!=='input';
 }
-function impactSound(strength){
- if(audio?.state!=='running')return;
- const tone=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime;
- tone.type='triangle';tone.frequency.setValueAtTime(109,t);
- tone.frequency.exponentialRampToValueAtTime(42,t+.12);
- gain.gain.setValueAtTime(strength*.011,t);
- gain.gain.exponentialRampToValueAtTime(.0001,t+.14);
- tone.connect(gain).connect(audio.destination);tone.start(t);tone.stop(t+.15);
+function signalPress(index){const result=signal.press(index);if(!result)return;gameAudio.emit(result==='complete'?'bell':result==='retry'?'impact':'ui');if(result==='complete')observeReward('signal',signal.state());renderSignal();}
+for(let i=0;i<SIGNALS.length;i++){const item=SIGNALS[i],button=document.createElement('button');button.type='button';button.dataset.signalKey=String(i);button.textContent=item.symbol;button.setAttribute('aria-label',item.name);button.style.color='#'+item.color.toString(16).padStart(6,'0');button.onclick=()=>signalPress(i);signalKeys.append(button);}
+document.querySelector('#signalStart').onclick=()=>{signal.start();renderSignal();};
+document.querySelector('#signalReady').onclick=()=>{signal.ready();renderSignal();};
+document.querySelector('#signalReplay').onclick=()=>{signal.replay();renderSignal();};
+document.querySelector('#signalClose').onclick=closeSignal;
+document.querySelector('#archiveEnter').onclick=()=>{if(mode!=='signal'||!archiveUnlocked(progress.snapshot().unlocked))return;const url=new URL('./besuto-archive.html',location.href);url.search=location.search;url.searchParams.set('headwear',activeHeadwear??travelState.headwear);url.searchParams.set('lookSensitivity',String(sensitivity));music.suspend(true);gameAudio.suspend(true);location.assign(url.href);};
+
+const journal=new NNBJournal({storage:musicStorage});
+const collection=new NNBCollection(musicStorage);
+const story=new BesutoStory(musicStorage);
+const rhythm=new RhythmChapter(musicStorage);
+const beyond=new BeyondChapter(musicStorage);
+if(beyond.complete)progress.observe('beyond',{complete:true});
+if(rhythm.complete)progress.observe('rhythm',{complete:true});
+function storyEvidence(){return {totals:journal.snapshot().totals,found:collection.snapshot().found,unlocked:progress.snapshot().unlocked};}
+function storyState(){return story.snapshot(storyEvidence());}
+if(story.complete)progress.observe('story',{complete:true});
+collectibles.sync(collection);
+if(collection.snapshot().complete)progress.observe('collection',collection.snapshot());
+const journalPanel=document.querySelector('#journalPanel');
+let journalOpen=false;
+function showJournal(){
+ const {totals,daily}=journal.snapshot();
+ const schedule=gymSchedule();document.querySelector('#gymSchedule').textContent=schedule.current.title+' · '+schedule.current.detail+' Next: '+schedule.next.title+' at '+String(schedule.next.hour).padStart(2,'0')+':00'+(schedule.nextDay?' tomorrow':'')+' (local time). All activities remain open.';
+ const chapter=storyState();document.querySelector('#journalStory').textContent=CHAPTER.title+' · '+(chapter.complete?'Complete':chapter.started?chapter.objectives.filter(o=>o.done).length+' / '+chapter.objectives.length+' objectives'+(chapter.ready?' · Return to coach':''):'Talk to the coach to begin');
+ document.querySelector('#dailyTitle').textContent=daily.mission.title;
+ document.querySelector('#dailyDescription').textContent=daily.mission.description;
+ const meter=document.querySelector('#dailyProgress');meter.max=daily.mission.target;meter.value=daily.count;
+ document.querySelector('#dailyCount').textContent=(daily.complete?'COMPLETE · ': '')+daily.count+' / '+daily.mission.target+' · '+daily.date;
+ if(story.complete){const second=rhythm.snapshot(storyEvidence());document.querySelector('#journalStory').textContent+=' · '+CHAPTER_TWO.title+' · '+(second.complete?'Complete':second.started?second.objectives.filter(o=>o.done).length+' / 3 objectives':'Available at coach');}
+ if(rhythm.complete){const third=beyond.snapshot(storyEvidence());document.querySelector('#journalStory').textContent+=' · '+CHAPTER_THREE.title+' · '+(third.complete?'Complete':third.started?third.objectives.filter(o=>o.done).length+' / 4 objectives':'Available at coach');}
+ const album=document.querySelector('#collectionAlbum');album.replaceChildren();
+ for(const token of TOKENS){const cell=document.createElement('div'),icon=document.createElement('span'),name=document.createElement('small'),found=collection.found.has(token.id);cell.className='albumCell';icon.textContent=found?'◆':'?';icon.style.color=found?'#'+token.color.toString(16).padStart(6,'0'):'#63716a';name.textContent=found?token.name:'Undiscovered';cell.append(icon,name);album.append(cell);}
+ const list=document.querySelector('#journalRecords');list.replaceChildren();
+ const entries=[['Coach lessons',totals.lessons],['Timed rounds',totals.rounds],['Bag hits',totals.bagHits],['Stars collected',totals.stars],['Coins collected',totals.coins],['Arcade boxing hits',totals.arcadeHits],['Championships',totals.championships],['Daily badges',totals.dailyCompleted],['Bag best',bagRound.best],['Space best',spaceGame.best],['Run best',runGame.best],['Boxing best',boxingGame.best],['Hidden emblems',collection.found.size+' / '+TOKENS.length],['Gear unlocked',progress.unlocked.size+' / '+REWARDS.length]];
+ for(const [label,value] of entries){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;list.append(dt,dd);}
+}
+function closeJournal(){journalOpen=false;journalPanel.hidden=true;if(mode==='paused')paused.hidden=false;}
+document.querySelector('#opportunityOpen').onclick=()=>{if(mode!=='paused'||travelling)return;const url=new URL('./besuto-opportunities.html',location.href);url.search=location.search;url.searchParams.set('headwear',activeHeadwear??travelState.headwear);url.searchParams.set('lookSensitivity',String(sensitivity));music.suspend(true);gameAudio.suspend(true);location.assign(url.href);};
+document.querySelector('#filmOpen').onclick=()=>{if(mode!=='paused'||travelling)return;const url=new URL('./besuto-film.html',location.href);url.search=location.search;url.searchParams.set('headwear',activeHeadwear??travelState.headwear);url.searchParams.set('lookSensitivity',String(sensitivity));music.suspend(true);gameAudio.suspend(true);location.assign(url.href);};
+document.querySelector('#journalOpen').onclick=()=>{if(mode!=='paused')return;journalOpen=true;showJournal();paused.hidden=true;journalPanel.hidden=false;gameAudio.emit('ui');};
+document.querySelector('#journalClose').onclick=closeJournal;
+function logActivity(id,count,stats){
+ if(journal.record(id,count,stats)){rewardToast.textContent='DAILY CHALLENGE COMPLETE';rewardToast.hidden=false;rewardTime=4;gameAudio.emit('bell');}
+}
+
+const wardrobePanel=document.querySelector('#wardrobePanel'),rewardToast=document.querySelector('#rewardToast');
+let rewardTime=0;
+function observeReward(event,stats){
+ const reward=progress.observe(event,stats);if(!reward)return;
+ rewardToast.textContent='GEAR UNLOCKED · '+reward.title;rewardToast.hidden=false;rewardTime=4;gameAudio.emit('bell');
+}
+function applyGear(){return authored?.setGloveColor(progress.reward()?.color)??0;}
+function nearWardrobe(){return !artTest&&mode==='explore'&&!!wardrobe?.near(player.position,support);}
+function renderWardrobe(){
+ wardrobePanel.hidden=mode!=='wardrobe';
+}
+let fashionBusy=false,fashionSession=0;
+function refreshFashion(){const list=document.querySelector('#fashionCollection');list.replaceChildren();for(const outfit of COLLECTION){const button=document.createElement('button');button.type='button';button.dataset.outfit=outfit.id;button.disabled=fashionBusy||!authored;button.setAttribute('aria-pressed',String(activeHeadwear===outfit.id));const name=document.createElement('strong');name.textContent=outfit.title+(activeHeadwear===outfit.id?' · Wearing':'');const detail=document.createElement('small');detail.textContent=outfit.description;button.append(name,detail);button.onclick=()=>selectFashion(outfit.id);list.append(button);}}
+async function selectFashion(id){if(mode!=='wardrobe'||fashionBusy||!outfitAsset(id)||id===activeHeadwear)return;fashionBusy=true;const session=fashionSession;refreshFashion();const status=document.querySelector('#fashionStatus');status.textContent='Loading outfit…';try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs');const response=await fetch('./assets/besuto/'+outfitAsset(id));if(!response.ok)throw Error('Asset unavailable');const next=await loadAuthoredBesuto(THREE,await response.blob());if(mode!=='wardrobe'||session!==fashionSession){status.textContent='Outfit change cancelled.';return;}const previous=authored;syncVisual(next);next.setGloveColor(progress.reward()?.color);next.root.visible=previous.root.visible;scene.add(next.root);artStyles.setCharacter(next.root);authored=next;activeHeadwear=id;scene.remove(previous.root);const url=new URL(location.href);url.searchParams.set('headwear',id);history.replaceState(null,'',url.href);status.textContent='Outfit equipped.';gameAudio.emit('ui');}catch{status.textContent='Could not load outfit. Your current outfit is unchanged.';}finally{fashionBusy=false;refreshFashion();}}
+function refreshWardrobe(){
+ refreshFashion();
+ const list=document.querySelector('#wardrobeRewards');list.replaceChildren();
+ document.querySelector('#wardrobeCount').textContent=progress.unlocked.size+' / '+REWARDS.length+' gear colors unlocked';
+ for(const reward of REWARDS){
+  const button=document.createElement('button');button.type='button';button.dataset.reward=reward.id;
+  button.disabled=!progress.unlocked.has(reward.id);button.setAttribute('aria-pressed',String(progress.equipped===reward.id));
+  const swatch=document.createElement('span');swatch.className='gearSwatch';swatch.style.background=reward.color===null?'#172026':'#'+reward.color.toString(16).padStart(6,'0');
+  const text=document.createElement('span');const name=document.createElement('strong');name.textContent=reward.title+(progress.equipped===reward.id?' · Equipped':'');const detail=document.createElement('small');detail.textContent=reward.description;text.append(name,detail);button.append(swatch,text);
+  button.onclick=()=>{if(mode!=='wardrobe'||!progress.equip(reward.id))return;const count=applyGear();document.querySelector('#wardrobeStatus').textContent=count?'Glove color equipped.':'Color saved; this outfit does not expose a glove material.';refreshWardrobe();gameAudio.emit('ui');};
+  list.append(button);
+ }
+}
+function openWardrobe(){if(!nearWardrobe())return;setMode('wardrobe');document.querySelector('#wardrobeStatus').textContent='Choose a glove color.';document.querySelector('#fashionStatus').textContent='Choose an existing virtual outfit. Free to wear.';refreshWardrobe();gameAudio.emit('ui');}
+function closeWardrobe(){fashionSession++;setMode('explore');}
+document.querySelector('#wardrobeClose').onclick=closeWardrobe;
+
+const spaceGame=new BesutoSpace({storage:musicStorage}),runGame=new BesutoRun({storage:musicStorage}),boxingGame=new BesutoBoxing({storage:musicStorage});
+const reflexGame=new BesutoReflex({storage:musicStorage});
+let arcadeId='space';
+const currentArcade=()=>arcadeId==='reflex'?reflexGame:arcadeId==='boxing'?boxingGame:arcadeId==='run'?runGame:spaceGame;
+const spacePanel=document.querySelector('#spaceArcade'),spaceCtx=document.querySelector('#spaceScreen').getContext('2d');
+const spaceStart=document.querySelector('#spaceStart'),spaceStatus=document.querySelector('#spaceStatus');
+const spaceHeld=new Map();
+function nearArcade(){if(artTest||mode!=='explore')return null;if(spaceCabinet?.near(player.position,support))return 'space';if(runCabinet?.near(player.position,support))return 'run';if(boxingCabinet?.near(player.position,support))return 'boxing';if(reflexCabinet?.near(player.position,support))return 'reflex';return null;}
+function openArcade(){const id=nearArcade();if(!id)return;arcadeId=id;currentArcade().reset();spaceHeld.clear();setMode('arcade');gameAudio.emit('ui');renderArcade();}
+function closeArcade(){spaceHeld.clear();currentArcade().reset();setMode('explore');}
+document.querySelector('#spaceExit').onclick=closeArcade;
+spaceStart.onclick=()=>{if(mode!=='arcade')return;currentArcade().start();spaceHeld.clear();gameAudio.emit('ui');renderer.domElement.focus({preventScroll:true});};
+for(const button of document.querySelectorAll('[data-space-dir]')){
+ button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture(e.pointerId);spaceHeld.set(e.pointerId,button.dataset.spaceDir);});
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,e=>spaceHeld.delete(e.pointerId));
+}
+addEventListener('blur',()=>spaceHeld.clear());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)spaceHeld.clear();});
+function updateArcade(dt,input){
+ if(document.hidden)return;
+ const key=k=>Number(controls.keys.has(k)),has=d=>Number([...spaceHeld.values()].includes(d));
+ const x=Math.max(-1,Math.min(1,input.move.x+key('ArrowRight')-key('ArrowLeft')+has('right')-has('left')));
+ const y=Math.max(-1,Math.min(1,input.move.y+key('ArrowDown')-key('ArrowUp')+has('down')-has('up')));
+ const events=arcadeId==='reflex'?reflexGame.tick(dt,[!!(key('ArrowUp')||key('KeyW')||has('up')),!!(key('ArrowLeft')||key('KeyA')||has('left')),!!(key('ArrowDown')||key('KeyS')||has('down')),!!(key('ArrowRight')||key('KeyD')||has('right'))]):arcadeId==='boxing'?boxingGame.tick(dt,{dodge:x,punch:!!(key('Space')||key('KeyJ')||has('punch')||input.buttons[0]),guard:!!(key('KeyK')||key('ShiftLeft')||has('guard')||input.buttons[1])}):arcadeId==='run'?runGame.tick(dt,{jump:!!(key('Space')||key('ArrowUp')||key('KeyW')||has('jump')||input.buttons[0])}):spaceGame.tick(dt,{x,y});
+ for(const event of events)gameAudio.emit(['over','win','knockout','round'].includes(event)?'bell':['hit','damage'].includes(event)?'impact':'ui');
+ if(events.length){
+  observeReward(arcadeId,currentArcade().state());
+  for(const event of events){
+   if(event==='collect'&&(arcadeId==='space'||arcadeId==='run'))logActivity(arcadeId,1);
+   if(event==='hit'&&arcadeId==='boxing')logActivity('boxing',1);
+   if(event==='win'&&arcadeId==='boxing')logActivity('champion',1);
+  }
+ }
+}
+function renderArcade(){
+ spacePanel.hidden=mode!=='arcade';if(spacePanel.hidden)return;
+ const run=arcadeId==='run',fight=arcadeId==='boxing',reflex=arcadeId==='reflex',game=currentArcade();
+ spacePanel.dataset.game=arcadeId;
+ document.querySelector('#spaceArcadeTitle').textContent=reflex?'ベスト · BESUTO REFLEX':fight?'ベスト · BESUTO BOXING':run?'ベスト · BESUTO RUN':'ベスト · BESUTO SPACE';
+ for(const btn of document.querySelectorAll('[data-space-dir]'))btn.hidden=!(fight?['left','right','punch','guard']:run?['jump']:['up','left','down','right']).includes(btn.dataset.spaceDir);
+ animeArcade(spaceCtx,game,reflex?'reflex':fight?'boxing':run?'run':'space',reflex?drawReflex:fight?drawBoxing:run?drawRun:drawSpace,artStyles.current);
+ spaceStart.hidden=game.status==='playing';
+ spaceStart.textContent=['over','won'].includes(game.status)?'Play again':'Start game';
+ const status=['over','won'].includes(game.status)?'Final score: '+game.score+' · Best: '+game.best:reflex?'Match the lit arrow · 30 seconds':fight?'Dodge ← / → · Punch Space/J · Guard K.':run?'Jump over crates and collect coins. Space / ↑ / Jump.':game.status==='playing'?'Collect stars. Dodge rocks.':'Move with arrows, WASD or touch.';
+ if(spaceStatus.textContent!==status)spaceStatus.textContent=status;
+}
+for(const root of [coach?.root,...residents.people.map(n=>n.root)])artStyles.registerFashion(root);
+const coachPanel=document.querySelector('#coachPanel'),coachTitle=document.querySelector('#coachTitle'),coachText=document.querySelector('#coachText'),coachStatus=document.querySelector('#coachStatus');
+let coachLesson=0,coachWatched=0;
+const coachStoryPanel=document.querySelector('#coachStoryPanel'),coachActions=document.querySelector('#coachActions'),storyAction=document.querySelector('#storyAction');
+let storyPage=1;
+function renderStory(){const third=storyPage===3&&rhythm.complete,second=storyPage===2&&story.complete,chapter=third?beyond.snapshot(storyEvidence()):second?rhythm.snapshot(storyEvidence()):storyState(),book=third?CHAPTER_THREE:second?CHAPTER_TWO:CHAPTER;const switcher=document.querySelector('#storySwitch');switcher.hidden=!story.complete;switcher.textContent=third?'Chapter 1':second?(rhythm.complete?'Chapter 3':'Chapter 1'):'Chapter 2';document.querySelector('#storyTitle').textContent=book.title;document.querySelector('#storyDialogue').textContent=chapter.complete?book.ending:chapter.ready?'You found what I asked for. Ready to report back?':book.opening;const list=document.querySelector('#storyObjectives');list.replaceChildren();for(const o of chapter.objectives){const li=document.createElement('li');li.textContent=(o.done?'✓ ':'○ ')+o.title+' — '+o.description;li.className=o.done?'done':'';list.append(li);}list.hidden=!chapter.started;storyAction.hidden=chapter.complete||(chapter.started&&!chapter.ready);storyAction.textContent=chapter.ready?'Report back':'Begin chapter';}
+function hideStory(){coachStoryPanel.hidden=true;coachActions.hidden=false;coachTitle.hidden=coachText.hidden=coachStatus.hidden=false;}
+document.querySelector('#coachStory').onclick=()=>{coach?.demo.stop();coachActions.hidden=true;coachTitle.hidden=coachText.hidden=coachStatus.hidden=true;coachStoryPanel.hidden=false;renderStory();gameAudio.emit('ui');};
+document.querySelector('#storyBack').onclick=()=>{hideStory();showCoachLesson();};
+document.querySelector('#storySwitch').onclick=()=>{if(story.complete){storyPage=storyPage===1?2:storyPage===2&&rhythm.complete?3:1;renderStory();}};
+storyAction.onclick=()=>{if(mode!=='coach')return;if(storyPage===3&&rhythm.complete){if(!beyond.started)beyond.start(true);else if(beyond.finish(storyEvidence()))observeReward('beyond',beyond.snapshot(storyEvidence()));renderStory();return;}if(storyPage===2&&story.complete){if(!rhythm.started)rhythm.start(true);else if(rhythm.finish(storyEvidence()))observeReward('rhythm',rhythm.snapshot(storyEvidence()));renderStory();return;}if(!story.started)story.start();else if(story.finish(storyEvidence())){observeReward('story',storyState());gameAudio.emit('bell');}renderStory();};
+function showCoachLesson(){
+ hideStory();
+ const lesson=LESSONS[coachLesson];coachTitle.textContent=lesson.title;coachText.textContent=lesson.text;coachStatus.textContent='';
+}
+showCoachLesson();
+function closeCoach(){coach?.demo.stop();setMode('explore');}
+document.querySelector('#coachClose').onclick=closeCoach;
+document.querySelector('#coachNext').onclick=()=>{coach?.demo.stop();coachLesson=(coachLesson+1)%LESSONS.length;showCoachLesson();gameAudio.emit('ui');};
+document.querySelector('#coachDemo').onclick=()=>{coach?.demo.start(coachLesson);coachWatched=coach?.demo.completed??0;coachStatus.textContent='Watch the movement…';gameAudio.emit('ui');};
+function nearCoach(){return !artTest&&mode==='explore'&&!!coach?.near(player.position,support);}
+function openCoach(){
+ if(!nearCoach())return;
+ // Align the player and third-person camera toward the coach, regardless of approach angle.
+ const dx=coach.spot.x-player.position.x,dz=coach.spot.z-player.position.z;
+ player.rotation.y=Math.atan2(dx,dz);yaw=player.rotation.y+Math.PI;pitch=.18;
+ followCamera.reset(9.5);
+ setMode('coach');showCoachLesson();gameAudio.emit('ui');
+}
+
+const bagRound=new BagRound({storage:musicStorage});
+const challenge=document.querySelector('#bagChallenge'),roundStart=document.querySelector('#bagRoundStart'),roundResults=document.querySelector('#bagRoundResults');
+roundStart.addEventListener('click',()=>{
+ if(mode!=='boxing'||bagRound.status==='active')return;
+ clearInteractionInput();boxing.reset();previousStrike=null;
+ bagRound.start();gameAudio.emit('bell');renderer.domElement.focus({preventScroll:true});
+});
+function renderRound(){
+ challenge.hidden=mode!=='boxing';
+ if(challenge.hidden)return;
+ const stats=bagRound.snapshot(),seconds=Math.ceil(stats.remaining);
+ document.querySelector('#bagRoundClock').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+ document.querySelector('#bagRoundScore').textContent=stats.score+' pts';
+ document.querySelector('#bagRoundHits').textContent=stats.hits+' hits';
+ roundStart.hidden=stats.status==='active';
+ roundStart.textContent=stats.status==='complete'?'Train again':'Start 60s round';
+ const complete=stats.status==='complete';
+ roundResults.hidden=!complete;
+ if(complete){
+  const summary=stats.score+' points · '+stats.accuracy+'% accuracy · '+stats.bestStreak+' hit streak · Best '+stats.best;
+  if(roundResults.textContent!==summary)roundResults.textContent=summary;
+ }
+}
+const sfxToggle=document.querySelector('#sfxToggle'),sfxVolume=document.querySelector('#sfxVolume');
+function refreshSfx(){const state=gameAudio.state();sfxToggle.textContent=state.enabled?'Effects: On':'Effects: Off';sfxToggle.setAttribute('aria-pressed',String(state.enabled));sfxVolume.value=String(state.volume);}
+refreshSfx();
+sfxToggle.addEventListener('click',()=>{gameAudio.setEnabled(!gameAudio.state().enabled);refreshSfx();});
+sfxVolume.addEventListener('input',()=>gameAudio.setVolume(sfxVolume.value));
+function unlockSound(){gameAudio.unlock();}
+addEventListener('pointerdown',()=>{unlockSound();music.gesture();},{passive:true});
+addEventListener('keydown',()=>{unlockSound();music.gesture();});
+document.addEventListener('visibilitychange',()=>gameAudio.suspend(document.hidden||travelling));
+addEventListener('pagehide',()=>gameAudio.suspend(true));
+addEventListener('pageshow',()=>gameAudio.suspend(document.hidden));
+function footstepSound(material,speed){gameAudio.emit('step',{material,speed});}
+function bagAudio(name,strength){
+ const dx=bagCenter.x-player.position.x,dz=bagCenter.z-player.position.z;
+ gameAudio.emit(name,{strength,distance:Math.hypot(dx,dz),side:Math.max(-1,Math.min(1,(dx*Math.cos(yaw)-dz*Math.sin(yaw))/7))});
 }
 function clearInteractionInput(){
  touch.clear();controls.clear();heldActions.clear();
@@ -193,9 +507,13 @@ function clearInteractionInput(){
 }
 function setMode(next){
  if(mode===next)return;
+ if(journalOpen)closeJournal();
+ if(next==='explore'){bagRound.clear();coach?.demo.stop();}
  clearInteractionInput();
  if(next==='explore'||next==='boxing'){boxing.reset();previousStrike=null;}
  mode=next;
+ if(next==='boxing')gameAudio.emit('bell');
+ else if(next==='paused'||next==='explore')gameAudio.emit('ui');
  if(next==='explore'||next==='boxing')renderer.domElement.focus({preventScroll:true});
 }
 function syncVisual(model){
@@ -205,21 +523,35 @@ function syncVisual(model){
  model.root.updateMatrixWorld(true);
 }
 function reset(){
+ bagRound.clear();
+ (authored??artTest?.model)?.resetGait?.();
  player.position.set(artTest?artTest.stage.x:0,0,artTest?artTest.stage.z:18);player.rotation.y=Math.PI;
  support='ground';yaw=0;pitch=.22;followCamera.reset(9.5);setMode('explore');nearBag=false;
  if(!artTest&&arrivedFromHQ1)player.position.set(storefront.x,0,storefront.z-2.15);
+ if(!artTest&&routeParams.get('archiveReturn')==='1'&&signalTerminal){const p=signalTerminal.spot;player.position.set(p.x,p.y,p.z+2.7);support='deck';routeParams.delete('archiveReturn');history.replaceState(null,'',location.pathname+(routeParams.size?'?'+routeParams.toString():'')+location.hash);}
  clearInteractionInput();boxing.reset();previousStrike=null;
 }
 function interact(){
+ if(mode==='person'){closePerson();return;}
+ if(mode==='signal'){closeSignal();return;}
+ if(mode==='wardrobe'){closeWardrobe();return;}
+ if(mode==='arcade'){closeArcade();return;}
+ if(mode==='coach'){closeCoach();return;}
  if(mode==='boxing'){setMode('explore');nearBag=true;return;}
  if(nearExit()&&!travelling){
   travelling=true;velocity.set(0,0,0);touch.clear();
-  document.querySelector('#travelFade').hidden=false;
+  music.suspend(true);gameAudio.suspend(true);
+   document.querySelector('#travelFade').hidden=false;
   const outfit=artTest?.headwear??activeHeadwear??travelState.headwear;
   const destination=hq1FromBesuto(location,{...travelState,headwear:outfit});
   setTimeout(()=>location.assign(destination),matchMedia('(prefers-reduced-motion: reduce)').matches?0:150);
   return;
  }
+ if(nearPerson()){openPerson();return;}
+ if(nearSignal()){openSignal();return;}
+ if(nearWardrobe()){openWardrobe();return;}
+ if(nearArcade()){openArcade();return;}
+ if(nearCoach()){openCoach();return;}
  if(mode!=='explore'||!nearBag)return;
  unlockSound();
  bag.getWorldPosition(bagCenter);
@@ -234,6 +566,12 @@ function interact(){
  setMode('boxing');
 }
 function togglePause(){
+ if(mode==='person'){closePerson();return;}
+ if(mode==='signal'){closeSignal();return;}
+ if(journalOpen){closeJournal();return;}
+ if(mode==='wardrobe'){closeWardrobe();return;}
+ if(mode==='arcade'){closeArcade();return;}
+ if(mode==='coach'){closeCoach();return;}
  if(mode==='paused'){setMode(resumeMode);return;}
  if(mode==='plan'){setMode('explore');return;}
  resumeMode=mode;setMode('paused');
@@ -270,7 +608,7 @@ for(const eventName of ['pointerup','pointercancel','lostpointercapture']){
  });
 }
 renderer.domElement.addEventListener('pointermove',event=>{
- if(event.pointerId!==dragPointer||mode==='paused'||mode==='plan')return;
+ if(event.pointerId!==dragPointer||mode==='paused'||mode==='plan'||mode==='coach'||mode==='arcade'||mode==='wardrobe'||mode==='signal'||mode==='person')return;
  const factor=(event.pointerType==='touch'?.0054:.0035)*sensitivity;
  yaw-=(event.clientX-lastDragX)*factor;
  pitch=THREE.MathUtils.clamp(pitch+(event.clientY-lastDragY)*factor,-.38,.78);
@@ -285,8 +623,12 @@ const radius=.64, height=5.25;
 function moveAxis(x,z){
  const floor=walkableFloor(x,z,support,radius,height);
  if(!floor)return;
+ if(floor.kind==='ground'&&residents.people.some(n=>Math.hypot(x-n.spot.x,z-n.spot.z)<1.15&&Math.hypot(x-n.spot.x,z-n.spot.z)<=Math.hypot(player.position.x-n.spot.x,player.position.z-n.spot.z)))return;
+ if(floor.kind==='deck'&&signalTerminal){const p=signalTerminal.spot;const before=Math.hypot(player.position.x-p.x,player.position.z-p.z),after=Math.hypot(x-p.x,z-p.z);if(after<1.25&&after<=before)return;}
  // A swinging bag can overlap the player after a hit. Permit movement out of
  // an existing overlap, but never permit movement deeper into the bag.
+ if(floor.y<1)for(const cabinet of [spaceCabinet,runCabinet,boxingCabinet,reflexCabinet,wardrobe]){if(!cabinet)continue;const p=cabinet.spot;const before=Math.hypot(player.position.x-p.x,player.position.z-p.z),after=Math.hypot(x-p.x,z-p.z);if(after<1.65&&after<=before)return;}
+ if(floor.y<1&&coach){const before=Math.hypot(player.position.x-coach.spot.x,player.position.z-coach.spot.z),after=Math.hypot(x-coach.spot.x,z-coach.spot.z);if(after<1.5&&after<=before)return;}
  if(floor.y<1){
   const before=Math.hypot(player.position.x-bagCenter.x,player.position.z-bagCenter.z);
   const after=Math.hypot(x-bagCenter.x,z-bagCenter.z);
@@ -319,17 +661,20 @@ function updateBag(dt, strike){
  if(strike&&strike!==previousStrike){
   getGlove(strike.side,previousGlove);
   previousStrike=strike;
+  bagRound.attempt(strike);
+  gameAudio.emit('swish',{strength:strike.strength});
  }
  if(strike){
   getGlove(strike.side,glove);
   const isActive=Math.abs(strike.time-strike.peak)<.073;
   if(!strike.checked&&isActive&&
      gloveContact(previousGlove,glove,bagCenter,bagRadius+.18,bagHalfHeight)){
-   strike.checked=true;contactCount++;
+   strike.checked=true;contactCount++;bagRound.contact(strike);combatArt.hit(glove,artStyles.current);
    const dx=bagCenter.x-player.position.x,dz=bagCenter.z-player.position.z;
    const force=strike.strength/Math.max(.1,Math.hypot(dx,dz));
    bagMotion.x-=dz*force*.047;bagMotion.y+=dx*force*.047;
-   impactSound(strike.strength);
+   bagAudio('impact',strike.strength);
+   bagAudio('chain',strike.strength);
   }
   previousGlove.copy(glove);
  }else previousStrike=null;
@@ -342,6 +687,8 @@ const punchInputs=[['KeyJ',0,'jab'],['KeyK',1,'cross'],['KeyU',2,'hook'],['KeyI'
 const clock=new THREE.Clock();
 function update(dt){
  if(travelling)return;
+ if(rewardTime>0){rewardTime-=dt;if(rewardTime<=0)rewardToast.hidden=true;}
+ gameAudio.ambience({inside:player.position.z<28.75,paused:mode==='paused'||mode==='plan'});
  if(artTest?.inspecting){
   const input=controls.sample(touch,navigator.getGamepads?.());
   if(input.pressed.has('Escape'))artTest.exitInspection();
@@ -354,10 +701,22 @@ function update(dt){
  if(pressed.has('KeyG')||edges.includes(8))grid.visible=!grid.visible;
  if(pressed.has('KeyR')){reset();return;}
  if(pressed.has('KeyE')||edges.includes(5)){interact();return;}
+ if(mode==='person')return;
+ if(mode==='signal'){for(let i=0;i<4;i++)if(pressed.has('Digit'+(i+1)))signalPress(i);return;}
+ if(mode==='wardrobe')return;
+ if(mode==='arcade'){updateArcade(dt,input);return;}
+ if(mode==='coach'){
+  coach?.update(dt,player.position,true);
+  if(coach&&coach.demo.completed>coachWatched){coachWatched=coach.demo.completed;observeReward('coach',{completed:coachWatched});logActivity('coach',1);coachStatus.textContent='Nice! Try it at the heavy bag.';gameAudio.emit('ui');}
+  return;
+ }
+ if(mode==='explore'){coach?.update(dt,player.position,false);peopleTime+=dt;residents.update(peopleTime,player.position);}
  if(mode==='explore'||mode==='boxing'){
   const response=(axis)=>Math.sign(axis)*Math.abs(axis)**1.35;
-  yaw-=response(look.x)*2.65*sensitivity*dt;
-  pitch=THREE.MathUtils.clamp(pitch+response(look.y)*1.85*sensitivity*dt,-.38,.78);
+  // Right stick controls the third-person camera orbit, not the facing direction.
+  // Positive X moves the camera right; negative Y raises it.
+  yaw+=response(look.x)*2.65*sensitivity*dt;
+  pitch=THREE.MathUtils.clamp(pitch-response(look.y)*1.85*sensitivity*dt,-.38,.78);
   const isBoxing=mode==='boxing';
   bag.getWorldPosition(bagCenter);
   const lx=move.x,lz=move.y;
@@ -372,14 +731,19 @@ function update(dt){
   moveAxis(oldX+velocity.x*dt,oldZ);
   moveAxis(player.position.x,oldZ+velocity.z*dt);
   const moving=Math.hypot(player.position.x-oldX,player.position.z-oldZ)/Math.max(dt,.001);
+   if(!artTest&&mode==='explore')for(const token of collectibles.update(dt,player.position,support,collection)){
+    rewardToast.textContent='EMBLEM FOUND · '+token.name+' · '+collection.found.size+'/'+TOKENS.length;rewardToast.hidden=false;rewardTime=4;gameAudio.emit('ui');
+    observeReward('collection',collection.snapshot());
+   }
   const distance=Math.hypot(player.position.x-bagCenter.x,player.position.z-bagCenter.z);
   nearBag=support==='ground'&&distance<5.7;
   if(isBoxing&&distance>10){interact();return;}
   const trainingActive=mode==='boxing';
+  const priorHeading=player.rotation.y;
   if(trainingActive||moving>.08){
    const target=trainingActive?Math.atan2(bagCenter.x-player.position.x,bagCenter.z-player.position.z):
     Math.atan2(player.position.x-oldX,player.position.z-oldZ);
-   player.rotation.y=turnToward(player.rotation.y,target,dt,trainingActive?17:15);
+   player.rotation.y=turnToward(player.rotation.y,target,dt,trainingActive?17:9+Math.min(moving,10)*.35);
   }
   if(trainingActive){
    if(pressed.has('KeyT')&&!boxing.strike)boxing.stance=boxing.stance==='orthodox'?'southpaw':'orthodox';
@@ -404,24 +768,37 @@ function update(dt){
    boxing.stance,support==='stair',trainingActive&&lz>0);
   const visual=authored??artTest?.model;
   syncVisual(visual);
-  visual?.animate(dt,moving,{active:trainingActive,strike:boxing.strike,guard,slip:slip?(lx<0?-1:1):0,stance:boxing.stance});
+  const turnRate=Math.atan2(Math.sin(player.rotation.y-priorHeading),Math.cos(player.rotation.y-priorHeading))/Math.max(dt,.001);
+  visual?.animate(dt,moving,{active:trainingActive,strike:boxing.strike,guard,slip:slip?(lx<0?-1:1):0,
+   stance:boxing.stance,stairs:support==='stair',turnRate,
+   sampleFloor:(x,z)=>footSurface(x,z,support)?.y});
+  if(!trainingActive){
+   const contacts=visual?.takeFootsteps?.()??[];
+   for(const contact of contacts){
+    footstepCount++;
+    footstepSound(footSurface(player.position.x,player.position.z,support)?.material??'concrete',contact.speed);
+   }
+  }
   updateBag(dt,boxing.strike);
+  if(trainingActive&&bagRound.advance(dt)){gameAudio.emit('bell');observeReward('bag',bagRound.snapshot());logActivity('bag',bagRound.hits,bagRound.snapshot());}
  }
 }
 function render(dt){
+ renderRound();renderArcade();renderWardrobe();signalPanel.hidden=mode!=='signal';peoplePanel.hidden=mode!=='person';
  if(hudMode!==mode){
   hudMode=mode;
-  touchRoot.hidden=mode==='paused'||mode==='plan';
+  touchRoot.hidden=mode==='paused'||mode==='plan'||mode==='coach'||mode==='arcade'||mode==='wardrobe'||mode==='signal'||mode==='person';
+  coachPanel.hidden=mode!=='coach';
   touchLook.hidden=mode!=='explore';
   for(const node of boxingTouch)node.hidden=mode!=='boxing';
   training.hidden=mode!=='boxing';
-  paused.hidden=mode!=='paused';
+  paused.hidden=mode!=='paused'||journalOpen;
  }
- const leaving=nearExit();
- context.hidden=touchInteract.hidden=mode!=='explore'||!(nearBag||leaving);
+ const leaving=nearExit(),talking=nearCoach(),playing=nearArcade(),dressing=nearWardrobe(),decoding=nearSignal(),resident=nearPerson();
+ context.hidden=touchInteract.hidden=mode!=='explore'||!(nearBag||leaving||talking||playing||dressing||decoding||resident);
  if(!context.hidden){
-  const label=leaving?'Exit to HQ1':'Train';
-  context.textContent='E · '+(leaving?label:'Train at heavy bag');
+  const label=leaving?'Exit to HQ1':resident?'Talk to '+resident.person.name:decoding?'Inspect':dressing?'Gear':playing?'Play':talking?'Talk':'Train';
+  context.textContent='E · '+(leaving||talking||playing||dressing||decoding||resident?label:'Train at heavy bag');
   touchInteract.textContent=label;
  }
  contactShadow.position.copy(player.position);contactShadow.position.y+=.026;
@@ -433,7 +810,12 @@ function render(dt){
   authored.root.visible=player.visible;
   if(authored.root.visible)player.visible=false;
  }
+ // Never draw the procedural contact rig in public gameplay.
+ if(!artTest)player.visible=false;
  const reviewCamera=artTest?.present(camera,true,dt);
+ if(lastBrandStyle!==artStyles.current){lastBrandStyle=artStyles.current;brandArt.apply(lastBrandStyle);for(const cabinet of [spaceCabinet,runCabinet,boxingCabinet,reflexCabinet])cabinet?.redraw(lastBrandStyle);}
+ weatherArt.update(mode==='paused'?0:dt,artStyles.current,rainToggle.checked);
+ combatArt.update(dt,artStyles.current);
  renderer.render(scene,reviewCamera??camera);
 }
 let timeDebt=0;
@@ -472,15 +854,16 @@ if(previewFlags.get('artTest')==='1'){
   support='ground';
  });
 }
-travelReady=true;
 if(!artTest){
- import('./besuto-authored.mjs').then(async ({loadAuthoredBesuto})=>{
+ try{
+  const {loadAuthoredBesuto}=await import('./besuto-authored.mjs');
   const loadOutfit=async headwear=>{
    const response=await fetch('./assets/besuto/'+BESUTO_OUTFITS[headwear]);
    if(!response.ok)throw Error('Besuto asset could not load');
    const model=await loadAuthoredBesuto(THREE,await response.blob());
    model.root.visible=false;
    scene.add(model.root);
+   artStyles.setCharacter(model.root);
    activeHeadwear=headwear;
    return model;
   };
@@ -490,15 +873,22 @@ if(!artTest){
    console.warn('Selected Besuto outfit unavailable; loading rainwear:',error.message);
    authored=await loadOutfit(DEFAULT_BESUTO_OUTFIT);
   }
- }).catch(error=>console.warn('Using existing training avatar:',error.message));
+ }catch(error){
+  console.error('Besuto startup failed:',error);
+  window.nnbStartup.fail();
+ }
 }
+if(authored)applyGear();
+const startupReady=!!(authored||artTest);
+travelReady=startupReady;
 const testMode=previewFlags.get('test')==='1';
 const manual=testMode&&previewFlags.get('manual')==='1';
 if(testMode){
  window.suiteReview={
-  state:()=>({mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,boxingReady:!!authored?.boxingReady,queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+  state:()=>({artStyle:artStyles.current,schedule:gymSchedule(),mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),round:bagRound.snapshot(),journal:journal.snapshot(),people:residents.people.map(n=>({id:n.person.id,position:n.spot})),story:storyState(),rhythm:rhythm.snapshot(storyEvidence()),beyond:beyond.snapshot(storyEvidence()),signal:signalTerminal?{position:signalTerminal.spot,near:nearSignal(),game:signal.state()}:null,collection:{...collection.snapshot(),placements:collectibles.items.map(i=>({id:i.token.id,...i.spot,visible:i.root.visible}))},progress:progress.snapshot(),gear:authored?.gearState(),wardrobe:wardrobe?{position:wardrobe.spot,near:nearWardrobe()}:null,arcade:spaceCabinet?{position:spaceCabinet.spot,near:nearArcade()==='space',game:spaceGame.state()}:null,runArcade:runCabinet?{position:runCabinet.spot,near:nearArcade()==='run',game:runGame.state()}:null,reflexArcade:reflexCabinet?{position:reflexCabinet.spot,near:nearArcade()==='reflex',game:reflexGame.state()}:null,boxingArcade:boxingCabinet?{position:boxingCabinet.spot,near:nearArcade()==='boxing',game:boxingGame.state()}:null,coach:coach?{position:coach.spot,near:nearCoach(),lesson:coachLesson,demo:coach.demo.active,completed:coach.demo.completed}:null,footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
    speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
    camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
+  setArtStyle(id){return artStyles.apply(id);},
   step(frames=1){
    if(!manual)return;
    for(let frame=0;frame<Math.min(120,frames);frame++)update(1/60);
@@ -511,7 +901,18 @@ if(testMode){
   }
  };
 }
-if(manual)window.suiteReview.step();
-else tick();
+if(startupReady){
+ clearInteractionInput();
+ clock.start();
+ render(1/60);
+ await window.nnbStartup.reveal(()=>{
+  clearInteractionInput();
+  clock.start();
+  document.querySelector('#hud').hidden=false;
+   music.ready();gameAudio.ready();
+  if(manual)window.suiteReview.step();
+  else tick();
+ });
+}
 </script>
 </body></html>

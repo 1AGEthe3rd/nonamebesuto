@@ -45,7 +45,7 @@ jobs:
               const page=await context.newPage();
               const errors=[];page.on('pageerror',error=>errors.push(error.message));
               try{
-                await page.goto('http://127.0.0.1:4173/?preview=1',{waitUntil:'domcontentloaded',timeout:30000});
+                await page.goto('http://127.0.0.1:4173/legacy-gym.html?preview=1',{waitUntil:'domcontentloaded',timeout:30000});
                 await page.waitForTimeout(4500);
                 const state=await page.evaluate(()=>{
                   const canvas=document.querySelector('body > canvas');
@@ -63,7 +63,7 @@ jobs:
             const page=await context.newPage();
             const errors=[];page.on('pageerror',e=>errors.push(e.message));
             try{
-              await page.goto('http://127.0.0.1:4173/?test=1',{waitUntil:'domcontentloaded',timeout:30000});
+              await page.goto('http://127.0.0.1:4173/legacy-gym.html?test=1',{waitUntil:'domcontentloaded',timeout:30000});
               await page.bringToFront();
               await page.evaluate(()=>window.focus());
               await page.waitForTimeout(1200);
@@ -118,8 +118,11 @@ jobs:
               const context=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
               const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
               try{
-                await page.goto('http://127.0.0.1:4173/suite-2021-space.html?tools=1&test=1',{waitUntil:'domcontentloaded',timeout:30000});
-                await page.waitForFunction(()=>window.suiteReview?.state().authored);
+                await page.goto('http://127.0.0.1:4173/?tools=1&test=1',{waitUntil:'domcontentloaded',timeout:30000});
+                await page.waitForURL(url=>url.pathname==='/suite-2021-space.html'&&url.searchParams.get('test')==='1');
+                await page.waitForFunction(()=>window.suiteReview?.state().authoredVisible&&document.querySelector('#startup').hidden);
+                if(await page.locator('#startup').isVisible())throw new Error('Startup overlay did not clear');
+                if(await page.evaluate(()=>suiteReview.state().legacyVisible))throw new Error('Legacy rig visible in public game');
                 const outfit=await page.evaluate(()=>suiteReview.state().headwear);
                 if(outfit!=='rainwear')throw new Error('Default outfit must be hooded rainwear: '+outfit);
                 await page.waitForFunction(()=>suiteReview.state().authoredVisible);
@@ -133,12 +136,198 @@ jobs:
                 await page.locator('#planBtn').click();
                 await page.waitForFunction(()=>suiteReview.state().mode==='explore');
                 await page.screenshot({path:'review/nnb-suite-shell-'+name+'.png',timeout:15000});
+                if(mobile){
+                  const stick=await page.locator('[data-stick="look"]').boundingBox();
+                  const cdp=await context.newCDPSession(page);
+                  const x=stick.x+stick.width/2,y=stick.y+stick.height/2;
+                  async function dragLook(dx,dy,check){
+                    const before=await page.evaluate(()=>suiteReview.state());
+                    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+                    try{
+                      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx,y:y+dy,id:1}]});
+                      await page.waitForFunction(check,before,{timeout:5000});
+                    }finally{
+                      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+                    }
+                    const after=await page.evaluate(()=>suiteReview.state());
+                    if(Math.hypot(after.position[0]-before.position[0],after.position[2]-before.position[2])>.05)throw new Error('Right stick moved player');
+                  }
+                  const delta=stick.width*.28;
+                  await dragLook(delta,0,before=>suiteReview.state().yaw>before.yaw+.04);
+                  await dragLook(-delta,0,before=>suiteReview.state().yaw<before.yaw-.04);
+                  await dragLook(0,-delta,before=>suiteReview.state().pitch>before.pitch+.04);
+                  await dragLook(0,delta,before=>suiteReview.state().pitch<before.pitch-.04);
+                  await cdp.detach();
+                }
                 if(!await page.evaluate(()=>suiteReview.state().boxingReady))throw new Error('Authored skeleton lacks mapped boxing arms');
+                if(!await page.evaluate(()=>suiteReview.state().gaitReady))throw new Error('Authored skeleton lacks walking legs');
+                if(!mobile){
+                  await page.evaluate(()=>suiteReview.place(0,18));
+                  const stepStart=await page.evaluate(()=>suiteReview.state().footstepCount);
+                  await page.bringToFront();await page.locator('body > canvas').first().focus();
+                  await page.keyboard.down('z');await page.keyboard.down('a');
+                  try{
+                    await page.waitForFunction(()=>suiteReview.state().gait?.weight>.65,{},{timeout:6000});
+                    const first=await page.evaluate(()=>suiteReview.state().gait);
+                    await page.waitForFunction(p=>Math.abs(suiteReview.state().gait.phase-p)>.1,first.phase,{timeout:5000});
+                    const second=await page.evaluate(()=>suiteReview.state().gait);
+                    if(!second.feet.flat().every(Number.isFinite))throw new Error('Invalid gait joints');
+                    await page.waitForFunction(n=>suiteReview.state().footstepCount>n,stepStart,{timeout:15000});
+                    await page.screenshot({path:'review/nnb-walk-gait-desktop.png'});
+                  }finally{await page.keyboard.up('a');await page.keyboard.up('z');}
+                  await page.waitForFunction(()=>suiteReview.state().gait?.weight<.05);
+                  const stopped=await page.evaluate(()=>suiteReview.state().footstepCount);
+                  await page.waitForTimeout(500);
+                  if(await page.evaluate(()=>suiteReview.state().footstepCount)!==stopped)throw new Error('Footsteps continued after stop');
+                }
                 if(await page.locator('#touchRun').count())throw new Error('Run button must be removed');
+                const album=await page.evaluate(()=>suiteReview.state().collection);
+                if(album.placements.length!==album.total)throw new Error('Missing reachable emblem placements '+JSON.stringify(album));
+                for(const item of album.placements){
+                  await page.evaluate(p=>suiteReview.place(p.x,p.z,p.level),item);
+                  await page.waitForFunction(id=>suiteReview.state().collection.found.includes(id),item.id);
+                }
+                await page.waitForFunction(()=>suiteReview.state().collection.complete&&suiteReview.state().progress.unlocked.includes('explorer'));
+                if(await page.evaluate(()=>suiteReview.state().collection.placements.some(p=>p.visible)))throw new Error('Collected emblem still visible');
+                const terminal=await page.evaluate(()=>suiteReview.state().signal);
+                if(!terminal)throw new Error('No upstairs signal terminal');
+                await page.evaluate(p=>suiteReview.place(p.x,p.z+2.7,p.level),terminal.position);
+                await page.waitForFunction(()=>suiteReview.state().signal.near);
+                if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
+                await page.waitForFunction(()=>suiteReview.state().mode==='signal');
+                await page.locator('#signalStart').click();
+                for(let stage=0;stage<3;stage++){
+                  const pattern=await page.evaluate(()=>suiteReview.state().signal.game.pattern);
+                  await page.locator('#signalReady').click();
+                  for(const value of pattern)await page.locator('[data-signal-key="'+value+'"]').click();
+                }
+                await page.waitForFunction(()=>suiteReview.state().signal.game.status==='complete'&&suiteReview.state().progress.unlocked.includes('signal'));
+                await page.screenshot({path:'review/nnb-secret-signal-'+name+'.png'});
+                if(!await page.locator('#archiveEnter').isVisible())throw new Error('Earned archive entrance missing');
+                await page.locator('#signalClose').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore');
+                const coach=await page.evaluate(()=>suiteReview.state().coach);
+                if(!coach)throw new Error('No accessible coach position');
+                await page.evaluate(p=>suiteReview.place(p.x,p.z+2.5),coach.position);
+                await page.waitForFunction(()=>suiteReview.state().coach.near);
+                if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
+                await page.waitForFunction(()=>suiteReview.state().mode==='coach');
+                await page.locator('#coachStory').click();
+                await page.locator('#storyAction').click();
+                await page.waitForFunction(()=>suiteReview.state().story.started);
+                await page.locator('#storyBack').click();
+                await page.locator('#coachDemo').click();
+                await page.waitForFunction(()=>suiteReview.state().coach.demo);
+                await page.screenshot({path:'review/nnb-coach-'+name+'.png'});
+                await page.waitForFunction(()=>suiteReview.state().coach.completed>0);
+                await page.locator('#coachNext').click();
+                if(await page.evaluate(()=>suiteReview.state().coach.lesson)!==1)throw new Error('Coach next lesson failed');
+                await page.locator('#coachClose').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore');
+                const gear=await page.evaluate(()=>suiteReview.state());
+                if(!gear.progress.unlocked.includes('coach'))throw new Error('Coach gear not earned');
+                if(!gear.wardrobe||!gear.gear.materials)throw new Error('Missing locker or glove materials');
+                await page.evaluate(p=>suiteReview.place(p.x,p.z-2.7),gear.wardrobe.position);
+                await page.waitForFunction(()=>suiteReview.state().wardrobe.near);
+                if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
+                await page.waitForFunction(()=>suiteReview.state().mode==='wardrobe');
+                if(!await page.locator('[data-reward="champion"]').isDisabled())throw new Error('Locked reward selectable');
+                await page.locator('[data-reward="coach"]').click();
+                await page.waitForFunction(()=>suiteReview.state().progress.equipped==='coach'&&suiteReview.state().gear.colors.every(c=>c===0x31588b));
+                await page.screenshot({path:'review/nnb-gear-'+name+'.png'});
+                await page.locator('[data-outfit="balaclava"]').click();
+                await page.waitForFunction(()=>suiteReview.state().headwear==='balaclava'&&suiteReview.state().authoredVisible,{},{timeout:30000});
+                await page.waitForFunction(()=>suiteReview.state().gear.colors.every(c=>c===0x31588b));
+                await page.screenshot({path:'review/nnb-fashion-'+name+'.png'});
+                await page.locator('[data-outfit="rainwear"]').click();
+                await page.waitForFunction(()=>suiteReview.state().headwear==='rainwear'&&suiteReview.state().authoredVisible,{},{timeout:30000});
+                await page.locator('[data-reward="original"]').click();
+                await page.locator('#wardrobeClose').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore');
+                const cabinet=await page.evaluate(()=>suiteReview.state().arcade);
+                if(!cabinet)throw new Error('No arcade cabinet placement');
+                await page.evaluate(p=>suiteReview.place(p.x,p.z+2.7),cabinet.position);
+                await page.waitForFunction(()=>suiteReview.state().arcade.near);
+                if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
+                await page.waitForFunction(()=>suiteReview.state().mode==='arcade');
+                await page.locator('#spaceStart').click();
+                await page.waitForFunction(()=>suiteReview.state().arcade.game.status==='playing');
+                const initialX=await page.evaluate(()=>suiteReview.state().arcade.game.x);
+                if(mobile){
+                  const btn=await page.locator('[data-space-dir="right"]').boundingBox(),cdp=await context.newCDPSession(page);
+                  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:btn.x+btn.width/2,y:btn.y+btn.height/2,id:1}]});
+                  try{await page.waitForFunction(x=>suiteReview.state().arcade.game.x>x+8,initialX,{timeout:5000});}
+                  finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();}
+                }else{
+                  await page.keyboard.down('ArrowRight');
+                  try{await page.waitForFunction(x=>suiteReview.state().arcade.game.x>x+8,initialX,{timeout:5000});}
+                  finally{await page.keyboard.up('ArrowRight');}
+                }
+                await page.screenshot({path:'review/nnb-besuto-space-'+name+'.png'});
+                await page.locator('#spaceExit').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore');
+                const runCabinet=await page.evaluate(()=>suiteReview.state().runArcade);
+                if(!runCabinet)throw new Error('No Besuto Run cabinet');
+                await page.evaluate(p=>suiteReview.place(p.x,p.z+2.7),runCabinet.position);
+                await page.waitForFunction(()=>suiteReview.state().runArcade.near);
+                if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
+                await page.waitForFunction(()=>suiteReview.state().mode==='arcade');
+                await page.locator('#spaceStart').click();
+                if(mobile){
+                  const btn=await page.locator('#runJump').boundingBox(),cdp=await context.newCDPSession(page);
+                  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:btn.x+btn.width/2,y:btn.y+btn.height/2,id:1}]});
+                  try{await page.waitForFunction(()=>suiteReview.state().runArcade.game.y>5,{},{timeout:5000});}
+                  finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();}
+                }else{
+                  await page.keyboard.down('Space');
+                  try{await page.waitForFunction(()=>suiteReview.state().runArcade.game.y>5,{},{timeout:5000});}
+                  finally{await page.keyboard.up('Space');}
+                }
+                await page.screenshot({path:'review/nnb-besuto-run-'+name+'.png'});
+                await page.locator('#spaceExit').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore');
+                const boxingCabinet=await page.evaluate(()=>suiteReview.state().boxingArcade);
+                if(!boxingCabinet)throw new Error('No Besuto Boxing cabinet');
+                await page.evaluate(p=>suiteReview.place(p.x,p.z+2.7),boxingCabinet.position);
+                await page.waitForFunction(()=>suiteReview.state().boxingArcade.near);
+                if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
+                await page.waitForFunction(()=>suiteReview.state().mode==='arcade');
+                await page.locator('#spaceStart').click();
+                if(mobile){
+                  const btn=await page.locator('[data-space-dir="punch"]').boundingBox(),cdp=await context.newCDPSession(page);
+                  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:btn.x+btn.width/2,y:btn.y+btn.height/2,id:1}]});
+                  try{await page.waitForFunction(()=>suiteReview.state().boxingArcade.game.hits>0,{},{timeout:5000});}
+                  finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();}
+                }else{
+                  await page.keyboard.down('Space');
+                  try{await page.waitForFunction(()=>suiteReview.state().boxingArcade.game.hits>0,{},{timeout:5000});}
+                  finally{await page.keyboard.up('Space');}
+                }
+                await page.screenshot({path:'review/nnb-besuto-boxing-'+name+'.png'});
+                await page.locator('#spaceExit').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore');
+                await page.evaluate(p=>suiteReview.place(p.x,p.z+2.5),coach.position);
+                await page.waitForFunction(()=>suiteReview.state().coach.near&&suiteReview.state().story.ready);
+                if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
+                await page.waitForFunction(()=>suiteReview.state().mode==='coach');
+                await page.locator('#coachStory').click();
+                await page.locator('#storyAction').click();
+                await page.waitForFunction(()=>suiteReview.state().story.complete&&suiteReview.state().progress.unlocked.includes('first-signal'));
+                await page.screenshot({path:'review/nnb-story-chapter-'+name+'.png'});
+                await page.locator('#storySwitch').click();
+                await page.locator('#storyAction').click();
+                await page.waitForFunction(()=>suiteReview.state().rhythm.started&&!suiteReview.state().rhythm.complete);
+                await page.screenshot({path:'review/nnb-rhythm-'+name+'.png'});
+                await page.locator('#storyBack').click();
+                await page.locator('#coachClose').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='explore');
                 await page.evaluate(()=>suiteReview.place(0,7));
                 await page.waitForFunction(()=>suiteReview.state().nearBag);
                 if(mobile)await page.locator('#touchInteract').tap();else await page.keyboard.press('e');
                 await page.waitForFunction(()=>suiteReview.state().mode==='boxing'&&suiteReview.state().authoredVisible);
+                await page.locator('#bagRoundStart').click();
+                await page.waitForFunction(()=>suiteReview.state().round.status==='active');
+                await page.waitForFunction(()=>suiteReview.state().round.remaining<59.9);
                 const contactsBefore=await page.evaluate(()=>suiteReview.state().contactCount);
                 for(const [nameOfPunch,key] of [['jab','j'],['cross','k'],['hook','u'],['uppercut','i']]){
                   if(mobile)await page.locator('#fightButtons [data-touch-punch="'+nameOfPunch+'"]').tap();
@@ -147,6 +336,24 @@ jobs:
                   await page.waitForFunction(()=>suiteReview.state().strike===null);
                 }
                 if(await page.evaluate(()=>suiteReview.state().contactCount)<=contactsBefore)throw new Error('No bag contact from authored gloves');
+                const round=await page.evaluate(()=>suiteReview.state().round);
+                if(round.attempts<4||round.hits<1||round.score<10||round.hits>round.attempts)throw new Error('Round scoring invalid '+JSON.stringify(round));
+                await page.screenshot({path:'review/nnb-boxing-round-'+name+'.png'});
+                if(mobile)await page.locator('#touchPause').tap();else await page.keyboard.press('Escape');
+                await page.waitForFunction(()=>suiteReview.state().mode==='paused');
+                const pausedTime=await page.evaluate(()=>suiteReview.state().round.remaining);
+                await page.locator('#journalOpen').click();
+                await page.waitForFunction(()=>!document.querySelector('#journalPanel').hidden);
+                const journal=await page.evaluate(()=>suiteReview.state().journal);
+                if(journal.totals.lessons<1||journal.totals.arcadeHits<1||!journal.daily.mission)throw new Error('Journal records missing');
+                await page.screenshot({path:'review/nnb-record-book-'+name+'.png'});
+                await page.locator('#journalClose').click();
+                await page.waitForFunction(()=>!document.querySelector('#paused').hidden);
+                await page.waitForTimeout(350);
+                if(await page.evaluate(()=>suiteReview.state().round.remaining)!==pausedTime)throw new Error('Round timer did not pause');
+                await page.locator('#paused [data-action="resume"]').click();
+                await page.waitForFunction(()=>suiteReview.state().mode==='boxing');
+
                 await page.screenshot({path:'review/nnb-boxing-same-outfit-'+name+'.png',timeout:15000});
                 if(mobile)await page.locator('#touchExit').tap();else await page.keyboard.press('e');
                 await page.waitForFunction(()=>suiteReview.state().mode==='explore'&&suiteReview.state().authoredVisible);
@@ -172,7 +379,7 @@ jobs:
                 console.log('movement-after-training',name,{initial,moved,state:await page.evaluate(()=>suiteReview.state())});
                 if(moved<.15)throw new Error('Movement did not recover after training');
                 await page.goto('http://127.0.0.1:4173/suite-2021-space.html?artTest=1',{waitUntil:'domcontentloaded',timeout:30000});
-                await page.waitForFunction(()=>document.querySelector('#artTest output').textContent.includes('Military rain gear is active'));
+                await page.waitForFunction(()=>document.querySelector('#artTest output').textContent.includes('Military rain gear is active')&&document.querySelector('#startup').hidden);
                 if(await page.locator('#besutoHeadwear').inputValue()!=='rainwear')throw new Error('Review outfit differs from gameplay');
                 await page.locator('#artTest [data-angle="0"]').click();
                 await page.waitForTimeout(500);
@@ -186,6 +393,117 @@ jobs:
               await context.close();
             }
             await browser.close();if(failed)process.exitCode=1;
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
+      - name: Check delayed model and failed asset recovery
+        run: |
+          node <<'NODE'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+            try {
+              const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+              let releaseAsset;
+              const gate=new Promise(resolve=>{releaseAsset=resolve});
+              let requested=false;
+              const asset='**/assets/besuto/besuto-rainwear.glb';
+              await page.route(asset,async route=>{requested=true;await gate;await route.continue()});
+              const legacyRequests=[];
+              page.on('request',req=>{if(/legacy-gym\.html|mlk-gym-environment\.mjs/.test(req.url()))legacyRequests.push(req.url())});
+              await page.goto('http://127.0.0.1:4173/?test=1&from=hq1&venue=hq1-nnb-gym&headwear=rainwear&lookSensitivity=1.2',{waitUntil:'commit'});
+              await page.waitForURL(url=>url.pathname==='/suite-2021-space.html',{waitUntil:'commit'});
+              for(let i=0;i<100&&!requested;i++)await page.waitForTimeout(100);
+              assert.ok(requested);
+              assert.ok(await page.locator('#startup').isVisible());
+              assert.equal(await page.locator('#startup').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(0, 0, 0)');
+              assert.equal(await page.locator('#introRunnerHead').getAttribute('fill'),'#1BFD9C');
+              assert.ok(await page.locator('#introRunnerHead').evaluate(e=>e.parentNode.contains(document.querySelector('#introRunnerBody'))));
+              assert.equal(await page.locator('#hud').isVisible(),false);
+              assert.equal(await page.evaluate(()=>!!window.suiteReview),false);
+              await page.waitForTimeout(2500);
+              assert.ok(await page.locator('#startup').isVisible());
+              assert.equal(await page.locator('#startup').getAttribute('data-phase'),'intro');
+              await page.screenshot({path:'review/nnb-startup-loading.png'});
+              releaseAsset();
+              await page.waitForFunction(()=>window.suiteReview?.state().authoredVisible&&document.querySelector('#startup').hidden);
+              const state=await page.evaluate(()=>suiteReview.state());
+              assert.equal(state.headwear,'rainwear');
+              assert.equal(state.legacyVisible,false);
+              assert.ok(Math.abs(state.position[0]-19)<.3&&Math.abs(state.position[2]-26.6)<.3);
+              assert.equal(new URL(page.url()).searchParams.get('lookSensitivity'),'1.2');
+              assert.deepEqual(legacyRequests,[]);
+              await page.screenshot({path:'review/nnb-startup-ready.png'});
+              await page.unroute(asset);
+              await page.route(asset,route=>route.fulfill({status:503,body:'Test failure'}));
+              await page.goto('http://127.0.0.1:4173/suite-2021-space.html?test=1',{waitUntil:'domcontentloaded'});
+              await page.locator('#startupRetry').waitFor({state:'visible'});
+              assert.ok(await page.locator('#startup').isVisible());
+              assert.equal(await page.locator('#hud').isVisible(),false);
+              assert.equal(await page.evaluate(()=>suiteReview.state().startupReady),false);
+              await page.unroute(asset);
+              await page.locator('#startupRetry').click();
+              await page.waitForFunction(()=>window.suiteReview?.state().authoredVisible&&document.querySelector('#startup').hidden);
+              assert.equal(await page.evaluate(()=>suiteReview.state().legacyVisible),false);
+              assert.equal(await page.locator('#startup').isVisible(),false);
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
+      - name: Capture matched art style comparisons
+        if: always()
+        run: |
+          node <<'NODE'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+            try{
+              const page=await browser.newPage({viewport:{width:1280,height:720}});
+              await page.goto('http://127.0.0.1:4173/suite-2021-space.html?test=1&manual=1',{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>window.suiteReview?.state().authoredVisible&&document.querySelector('#startup').hidden);
+              await page.evaluate(()=>{suiteReview.place(0,18);suiteReview.step(60);});
+              const before=await page.evaluate(()=>suiteReview.state().position);
+              for(const style of ['original','vivid','electric','ink','besuto','anime','original']){
+                await page.evaluate(id=>{if(!suiteReview.setArtStyle(id))throw Error('style rejected');suiteReview.step(1);},style);
+                const state=await page.evaluate(()=>suiteReview.state());
+                assert.equal(state.artStyle,style);assert.deepEqual(state.position,before);assert.equal(state.authoredVisible,true);
+                await page.screenshot({path:'review/nnb-art-'+style+'.png'});
+              }
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
+      - name: Validate anime Film Studio and Collection 001
+        if: always()
+        run: |
+          node <<'NODE'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+            try{
+              for(const viewport of [{width:1280,height:720},{width:390,height:844}]){
+                const page=await browser.newPage({viewport});
+                const errors=[];page.on('pageerror',e=>errors.push(e.message));
+                await page.goto('http://127.0.0.1:4173/besuto-film.html',{waitUntil:'domcontentloaded'});
+                await page.waitForFunction(()=>document.querySelector('#actorStatus').textContent.includes('ready'),{},{timeout:60000});
+                await page.locator('#filmArt').selectOption('anime');
+                await page.locator('#fashionMode').click();
+                await page.locator('#fashionModel').selectOption('nn24');
+                await page.locator('#fashionTitle').fill('Collection 001 review');
+                await page.locator('#fashionSave').click();
+                assert.match(await page.locator('#fashionStatus').textContent(),/Saved/);
+                await page.screenshot({path:'review/nnb-fashion-'+viewport.width+'.png'});
+                await page.reload({waitUntil:'domcontentloaded'});
+                await page.waitForFunction(()=>document.querySelector('#actorStatus').textContent.includes('ready'),{},{timeout:60000});
+                await page.locator('#fashionMode').click();
+                assert.equal(await page.locator('#fashionModel').inputValue(),'nn24');
+                assert.equal(await page.locator('#fashionTitle').inputValue(),'Collection 001 review');
+                await page.locator('#fashionClose').click();
+                await page.screenshot({path:'review/nnb-film-anime-'+viewport.width+'.png'});
+                assert.deepEqual(errors,[]);
+                await page.close();
+              }
+            }finally{await browser.close();}
           })().catch(e=>{console.error(e);process.exitCode=1});
           NODE
       - name: Upload actual draft renders

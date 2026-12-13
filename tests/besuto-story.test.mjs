@@ -1,0 +1,4 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {BesutoStory} from '../besuto-story.mjs';import {BesutoProgress} from '../besuto-progress.mjs';
+const e={totals:{lessons:1,arcadeHits:1},found:['leaf'],unlocked:['signal']};
+test('prior gameplay counts but explicit chapter start and return required',()=>{const s=new BesutoStory(),p=new BesutoProgress();assert.equal(s.finish(e),false);assert.ok(s.start());assert.equal(s.finish({}),false);assert.ok(s.finish(e));assert.equal(s.finish(e),false);assert.equal(p.observe('story',s.snapshot(e)).id,'first-signal');});
+test('chapter completion persists',()=>{const d=new Map(),storage={getItem:k=>d.get(k),setItem:(k,v)=>d.set(k,v)},s=new BesutoStory(storage);s.start();assert.ok(s.finish(e));assert.ok(new BesutoStory(storage).complete);});
