@@ -1,12 +1,12 @@
 export const ART_STYLES=Object.freeze(['original','vivid','electric','ink','besuto','anime']);
-export function readArtStyle(storage){try{const value=storage?.getItem('nnb.art.style.v1')??storage?.getItem('nnb.film.art.v1');return ART_STYLES.includes(value)?value:'anime';}catch{return 'anime';}}
-export function saveArtStyle(storage,id){if(!ART_STYLES.includes(id))return false;try{if(!storage)return false;storage.setItem('nnb.art.style.v1',id);return true;}catch{return false;}}
-const themes={anime:{sky:0x9eb4c5,ground:0x77758a,sun:0xffe5bf,ambient:0xc8d9ed,wall:0xf1e3ce,floor:0xc4b8ae,accent:0x343b48,exposure:1},vivid:{sky:0xffa982,ground:0x8473be,sun:0xffd39b,ambient:0xffd6ae,wall:0xffc998,floor:0x9c9bc8,accent:0x347e91,exposure:1.1},electric:{sky:0x24204b,ground:0x5933a0,sun:0x78caff,ambient:0xb29aff,wall:0x939acb,floor:0x575c99,accent:0x36e1ce,exposure:.9},ink:{sky:0xe5c7a3,ground:0x9985a0,sun:0xffe6bb,ambient:0xe9d4bd,wall:0xe6d2ae,floor:0xb6a38d,accent:0x49446d,exposure:1},besuto:{sky:0xe58f9b,ground:0x69518c,sun:0xffcf9e,ambient:0xaac6ef,wall:0xf1c69b,floor:0x8c91ad,accent:0x328c82,exposure:1.05}};
+export function readArtStyle(storage){try{const value=storage?.getItem('nnb.art.style.v2');return ART_STYLES.includes(value)?value:'anime';}catch{return 'anime';}}
+export function saveArtStyle(storage,id){if(!ART_STYLES.includes(id))return false;try{if(!storage)return false;storage.setItem('nnb.art.style.v2',id);return true;}catch{return false;}}
+const themes={anime:{sky:0xf3a4a0,ground:0x65518c,sun:0xffd29a,ambient:0xaab9ff,wall:0xffd1aa,floor:0x9c9bc8,accent:0x37305e,exposure:1.12},vivid:{sky:0xffa982,ground:0x8473be,sun:0xffd39b,ambient:0xffd6ae,wall:0xffc998,floor:0x9c9bc8,accent:0x347e91,exposure:1.1},electric:{sky:0x24204b,ground:0x5933a0,sun:0x78caff,ambient:0xb29aff,wall:0x939acb,floor:0x575c99,accent:0x36e1ce,exposure:.9},ink:{sky:0xe5c7a3,ground:0x9985a0,sun:0xffe6bb,ambient:0xe9d4bd,wall:0xe6d2ae,floor:0xb6a38d,accent:0x49446d,exposure:1},besuto:{sky:0xe58f9b,ground:0x69518c,sun:0xffcf9e,ambient:0xaac6ef,wall:0xf1c69b,floor:0x8c91ad,accent:0x328c82,exposure:1.05}};
 export function createArtStyles(THREE,scene,renderer,{preserveLighting=false}={}){
  const originals=new Map(),lights=[],edges=[];const sky=scene.background.clone(),fog=scene.fog?.color?.clone(),tone=renderer.toneMapping,exposure=renderer.toneMappingExposure;
  const gradient=new THREE.DataTexture(new Uint8Array([75,155,255]),3,1,THREE.RedFormat);gradient.minFilter=gradient.magFilter=THREE.NearestFilter;gradient.generateMipmaps=false;gradient.needsUpdate=true;
  scene.traverse(o=>{if(o.isLight)lights.push({o,color:o.color.clone(),ground:o.groundColor?.clone(),intensity:o.intensity});if(o.isMesh&&o.visible&&!Array.isArray(o.material)&&o.material.isMeshStandardMaterial&&!o.material.transparent)originals.set(o,o.material);});
- const animeGradient=new THREE.DataTexture(new Uint8Array([85,160,235,255]),4,1,THREE.RedFormat);animeGradient.minFilter=animeGradient.magFilter=THREE.NearestFilter;animeGradient.generateMipmaps=false;animeGradient.needsUpdate=true;
+ const animeGradient=new THREE.DataTexture(new Uint8Array([45,125,235,255]),4,1,THREE.RedFormat);animeGradient.minFilter=animeGradient.magFilter=THREE.NearestFilter;animeGradient.generateMipmaps=false;animeGradient.needsUpdate=true;
  const cache=new Map();const patternCache=new Map();
  function illustratedMap(old,id){if(!old.map?.image||!['ink','besuto'].includes(id))return old.map;const key=old.map;if(patternCache.has(key))return patternCache.get(key);const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');ctx.drawImage(key.image,0,0,256,256);ctx.strokeStyle='rgba(55,36,65,.14)';ctx.lineWidth=1;for(let y=0;y<256;y+=16){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(256,y);ctx.stroke();}for(let y=0;y<256;y+=32)for(let x=0;x<256;x+=32){ctx.beginPath();ctx.arc(x+16,y+16,12,Math.PI,2*Math.PI);ctx.stroke();}const t=key.clone();t.source=new THREE.Source(c);t.needsUpdate=true;patternCache.set(key,t);return t;}
 const animeMaps=new Map(),architectureInk=[];
@@ -22,7 +22,7 @@ const animeMaps=new Map(),architectureInk=[];
  }
  function showArchitectureInk(){
   if(!architectureInk.length){
-   const material=new THREE.LineBasicMaterial({color:0x303746,transparent:true,opacity:.25,depthWrite:false});
+   const material=new THREE.LineBasicMaterial({color:0x303746,transparent:true,opacity:.65,depthWrite:false});
    const geos=new Map();let count=0;
    for(const [o] of originals){
     if(!o.visible||o.geometry?.type!=='BoxGeometry')continue;
@@ -31,13 +31,13 @@ const animeMaps=new Map(),architectureInk=[];
     if(o.isInstancedMesh){
      // Batch the same selected architectural edges in parent-local coordinates.
      const matrix=new THREE.Matrix4(),v=new THREE.Vector3(),source=geometry.attributes.position,positions=[];
-     for(let i=0;i<o.count&&count<240;i++){
+     for(let i=0;i<o.count&&count<480;i++){
       o.getMatrixAt(i,matrix);for(let j=0;j<source.count;j++){v.fromBufferAttribute(source,j).applyMatrix4(matrix);positions.push(v.x,v.y,v.z);}count++;
      }
      if(positions.length){const batch=new THREE.BufferGeometry();batch.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));batch.computeBoundingSphere();const e=new THREE.LineSegments(batch,material);o.add(e);architectureInk.push(e);}
     }
     else if(count<240){const e=new THREE.LineSegments(geometry,material);o.add(e);architectureInk.push(e);count++;}
-    if(count>=240)break;
+    if(count>=480)break;
    }
   }
   for(const e of architectureInk)e.visible=true;
@@ -47,7 +47,7 @@ const animeMaps=new Map(),architectureInk=[];
  const t=themes[id];scene.background.setHex(t.sky);if(fog)scene.fog.color.setHex(t.sky);renderer.toneMapping=THREE.LinearToneMapping;renderer.toneMappingExposure=t.exposure;
  for(const l of preserveLighting?[]:lights){l.o.color.setHex(l.o.isDirectionalLight?t.sun:t.ambient);if(l.ground)l.o.groundColor.setHex(t.ground);l.o.intensity=l.intensity*(l.o.isPointLight?.7:.8);}
  if(!cache.has(id))cache.set(id,new Map());const mats=cache.get(id);
- for(const [o,old] of originals){if(!mats.has(old)){const color=old.color.clone();if(old.map){color.multiply(new THREE.Color(old.roughness>.9?t.wall:t.floor));}else if(color.r+color.g+color.b<.45){color.lerp(new THREE.Color(t.accent),.32);}const mat=new THREE.MeshToonMaterial({color,map:id==='anime'?animeMap(old):illustratedMap(old,id),gradientMap:id==='anime'?animeGradient:gradient,side:old.side,emissive:old.emissive,emissiveIntensity:old.emissiveIntensity});mats.set(old,mat);}o.material=mats.get(old);}
+ for(const [o,old] of originals){if(!mats.has(old)){const color=old.color.clone();if(old.map){if(id==='anime'){color.lerp(new THREE.Color(old.roughness>.9?t.wall:t.floor),.65);}else color.multiply(new THREE.Color(old.roughness>.9?t.wall:t.floor));}else if(color.r+color.g+color.b<.45){color.lerp(new THREE.Color(t.accent),.32);}const mat=new THREE.MeshToonMaterial({color,map:id==='anime'?animeMap(old):illustratedMap(old,id),gradientMap:id==='anime'?animeGradient:gradient,side:old.side,emissive:old.emissive,emissiveIntensity:old.emissiveIntensity});mats.set(old,mat);}o.material=mats.get(old);}
  if(id==='anime')showArchitectureInk();if(id==='ink'||id==='besuto'){if(!edges.length){const geometries=new Map(),ink=new THREE.LineBasicMaterial({color:0x35283f,transparent:true,opacity:.65});for(const [o] of originals){if(!o.visible||o.isInstancedMesh||o.geometry.type!=='BoxGeometry'||edges.length>=180)continue;if(!geometries.has(o.geometry))geometries.set(o.geometry,new THREE.EdgesGeometry(o.geometry));const e=new THREE.LineSegments(geometries.get(o.geometry),ink);o.add(e);edges.push(e);}}for(const e of edges)e.visible=true;}return true;}
  // Material-specific lighting bands retain garment identity without recoloring maps.
  const textileBands=new Map();
@@ -55,7 +55,7 @@ const animeMaps=new Map(),architectureInk=[];
   const rough=Number.isFinite(old.roughness)?old.roughness:.8;
   const kind=rough<.38?'gloss':rough<.72?'technical':'matte';
   if(!textileBands.has(kind)){
-   const values={gloss:[55,120,205,255],technical:[75,145,220,255],matte:[105,170,225,255]}[kind];
+   const values={gloss:[35,100,205,255],technical:[45,120,225,255],matte:[65,140,235,255]}[kind];
    const t=new THREE.DataTexture(new Uint8Array(values),4,1,THREE.RedFormat);
    t.minFilter=t.magFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;textileBands.set(kind,t);
   }
@@ -70,7 +70,7 @@ const animeMaps=new Map(),architectureInk=[];
   if(mats.some(m=>!m?.isMeshStandardMaterial||m.transparent||m.alphaTest>0||m.alphaMap||/glove.*leather/i.test(m.name)))return;
   const geometry=mesh.geometry.clone(),pos=geometry.attributes.position,normal=geometry.attributes.normal;
   geometry.computeBoundingBox();const size=geometry.boundingBox.getSize(new THREE.Vector3());
-  const width=Math.min(.012,Math.max(.0005,Math.max(size.x,size.y,size.z)*.003));
+  const width=Math.min(.012,Math.max(.0005,Math.max(size.x,size.y,size.z)*.007));
   // Weld coincident normal directions for the ink shell only, avoiding split seams.
   const sums=new Map(),keys=[];
   for(let i=0;i<pos.count;i++){
