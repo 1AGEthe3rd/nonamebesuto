@@ -219,7 +219,7 @@ const player=fighter.root;
 player.visible=false;
 const velocity=new THREE.Vector3();
 const boxing=new Boxing();
-const coach=createTrainer(THREE,scene,walkableFloor);
+const coach=null; // Generic trainer removed pending fashion-model redesign.
 const spaceCabinet=createSpaceCabinet(THREE,scene,walkableFloor);
 const runCabinet=createSpaceCabinet(THREE,scene,walkableFloor,{title:'BESUTO RUN',candidates:[[-11,22],[-20,22],[-26,20]],paint:drawRun,game:new BesutoRun(),accent:0x455c35,avoid:[spaceCabinet?.spot,coach?.spot].filter(Boolean)});
 const boxingCabinet=createSpaceCabinet(THREE,scene,walkableFloor,{title:'BESUTO BOXING',candidates:[[-17,22],[-28,22],[-32,20],[-5,14]],paint:drawBoxing,game:new BesutoBoxing(),accent:0x703e43,avoid:[spaceCabinet?.spot,runCabinet?.spot,coach?.spot].filter(Boolean)});
@@ -227,7 +227,7 @@ const reflexCabinet=createSpaceCabinet(THREE,scene,walkableFloor,{title:'BESUTO 
 const wardrobe=createWardrobe(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,reflexCabinet?.spot,coach?.spot].filter(Boolean));
 const collectibles=createCollectibles(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,reflexCabinet?.spot,coach?.spot,wardrobe?.spot,{x:0,z:4},{x:19,z:28.75},{x:0,z:18}].filter(Boolean));
 const signalTerminal=createSignalTerminal(THREE,scene,walkableFloor,collectibles.items.map(i=>i.spot));
-const residents=createPeople(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,reflexCabinet?.spot,coach?.spot,wardrobe?.spot,{x:0,z:4},{x:19,z:28.75},{x:0,z:18},...collectibles.items.filter(i=>i.spot.level==='ground').map(i=>i.spot)].filter(Boolean));
+const residents={people:[],near:()=>null,update:()=>{}}; // No generic NPCs in public gameplay.
 scene.add(player);
 const shadowSurface=document.createElement('canvas');
 shadowSurface.width=shadowSurface.height=64;
