@@ -186,7 +186,9 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
   function poseSignatureIdle(dt,speed,state){
     const eligible=speed<.12&&!state?.active&&!state?.strike;
     idleTime=eligible?idleTime+dt:0;
-    idleWeight+=((eligible&&idleTime>2?1:0)-idleWeight)*(1-Math.exp(-dt*5));
+    const directed=eligible&&Number.isFinite(state?.signatureTime);
+    if(directed)idleTime=state.signatureTime;
+    idleWeight+=((eligible&&(directed||idleTime>2)?1:0)-idleWeight)*(1-Math.exp(-dt*5));
     phone.visible=false;
     if(idleWeight<.002)return;
     const t=idleTime%24, sway=Math.sin(idleTime*.55);
