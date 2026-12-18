@@ -1,0 +1,33 @@
+name: Same-origin geography check
+on:
+  push:
+    branches: [fix/shared-app-context]
+permissions:
+  contents: read
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: application
+      - uses: actions/checkout@v4
+        with:
+          repository: 1AGEthe3rd/1age-space
+          ref: a1b3f1e9aad21254b10a875709ecb7a7d678b2f9
+          path: geography
+          lfs: true
+      - uses: actions/checkout@v4
+        with:
+          repository: 1AGEthe3rd/1age-world-web
+          ref: 6204a72fc16a8c7bb70d31ada2fb2282aaf77899
+          path: staging-tools
+      - run: python3 staging-tools/scripts/stage-geography.py geography application
+      - run: |
+          test -f application/hq1/index.html
+          test -f application/hq2/index.html
+          git -C application diff --exit-code
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nnb-geography-manifest
+          path: application/geography-build.json
