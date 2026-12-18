@@ -27,11 +27,13 @@ export class Boxing {
 
   advance(dt) {
     if (!this.strike) return;
-    this.strike.time += Math.max(0, Math.min(.1, dt));
+    const elapsed = Number.isFinite(dt) ? Math.max(0, Math.min(.1, dt)) : 0;
+    this.strike.time += elapsed;
     if (this.strike.time < this.strike.duration) return;
     const next = this.queued;
+    const remainder = this.strike.time - this.strike.duration;
     this.reset();
-    if (next) this.punch(next);
+    if (next) { this.punch(next); this.strike.time = remainder; }
   }
 }
 
