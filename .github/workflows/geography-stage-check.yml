@@ -31,3 +31,11 @@ jobs:
         with:
           name: nnb-geography-manifest
           path: application/geography-build.json
+      - name: Package staged site
+        run: tar --exclude=.git --exclude=.github -czf staged-site.tar.gz -C application .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nonamebesuto-staged-site
+          path: staged-site.tar.gz
+          retention-days: 7
+          if-no-files-found: error
