@@ -38,7 +38,7 @@ body.nnb-capture #touchControls{opacity:.18}
   <button data-action="jab">Jab</button><button data-action="cross">Cross</button>
   <button data-action="hook">Hook</button><button data-action="uppercut">Uppercut</button>
   <button data-hold="guard">Guard</button><button data-hold="slip">Slip</button>
-  <button data-action="exit">Exit</button>
+  <button type="button" id="shadowToggle">Shadow</button><button data-action="exit">Exit</button>
  </div>
  <section id="peoplePanel" hidden aria-label="Conversation"><header><strong id="personName"></strong><button id="personClose" type="button">Leave</button></header><p id="personRole"></p><p id="personLine" role="status"></p><button id="personNext" type="button">Next</button></section>
  <section id="signalPanel" hidden aria-label="Secret Signal puzzle">
@@ -140,6 +140,7 @@ import { TouchControls, directionPunch } from './shared/touch-controls.mjs';
 import { steer, turnToward } from './shared/player-locomotion.mjs';
 import { ThirdPersonCamera } from './shared/third-person-camera.mjs';
 import { Boxing, gloveContact } from './suite-2021-boxing.mjs';
+import { ShadowMode } from './besuto-shadow.mjs';
 import { createCharacter } from './suite-2021-character.mjs';
 import { createWeatherArt } from './besuto-weather-art.mjs';
 import { createBrandArt } from './besuto-brand-art.mjs';
@@ -178,7 +179,7 @@ renderer.toneMappingExposure=1.05;
 renderer.domElement.tabIndex=0;
 document.body.prepend(renderer.domElement);
 
-const {scene,cameraObstacles,walkableFloor,footSurface,deckY}=createSuite2021Property(THREE,{
+const {scene,cameraObstacles,walkableFloor,footSurface,deckY,garageDoor}=createSuite2021Property(THREE,{
  maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),
 });
 addEventListener('pageshow',()=>{try{const id=readArtStyle(localStorage);artStyles.apply(id);artSelect.value=id;}catch{}});
@@ -214,6 +215,7 @@ document.addEventListener('pointerdown', event=>{
 touchInteract.onclick=interact;
 touchExit.onclick=interact;
 touchPause.onclick=togglePause;
+document.querySelector('#shadowToggle').onclick=()=>toggleShadow();
 let hudMode;
 
 const controls=new PlayerControls();
@@ -222,11 +224,35 @@ const player=fighter.root;
 player.visible=false;
 const velocity=new THREE.Vector3();
 const boxing=new Boxing();
+const shadowMode=new ShadowMode();
+const shadowFighter=createCharacter(THREE);
+const shadowRoot=shadowFighter.root;
+const shadowMaterial=new THREE.MeshBasicMaterial({color:0x182925,transparent:true,opacity:.78});
+shadowRoot.traverse(node=>{
+ if(!node.isMesh)return;
+ node.material=shadowMaterial;
+});
+shadowRoot.visible=false;
+scene.add(shadowRoot);
+function stopShadow(){shadowMode.stop();shadowRoot.visible=false;document.querySelector('#shadowToggle').setAttribute('aria-pressed','false');}
+function shadowOccupancy(p){
+ const floor=walkableFloor(p.x,p.z,support,.64,5.25);
+ return !!floor&&Math.abs(floor.y-p.y)<.2&&Math.hypot(p.x-bagCenter.x,p.z-bagCenter.z)>bagRadius+.64;
+}
+function toggleShadow(){
+ if(shadowMode.active){stopShadow();return;}
+ if(!startupReady||artTest||travelling||mode!=='boxing')return;
+ if(!shadowMode.start(player.position,player.rotation.y,shadowOccupancy)||!shadowOccupancy(shadowMode.position)){stopShadow();return;}
+ shadowRoot.visible=true;document.querySelector('#shadowToggle').setAttribute('aria-pressed','true');
+}
+window.addEventListener('keydown',event=>{
+ if(event.code==='KeyH'&&!event.repeat&&mode==='boxing'){event.preventDefault();toggleShadow();}
+});
 const coach=null; // Generic trainer removed pending fashion-model redesign.
-const spaceCabinet=createSpaceCabinet(THREE,scene,walkableFloor);
-const runCabinet=createSpaceCabinet(THREE,scene,walkableFloor,{title:'BESUTO RUN',candidates:[[-11,22],[-20,22],[-26,20]],paint:drawRun,game:new BesutoRun(),accent:0x455c35,avoid:[spaceCabinet?.spot,coach?.spot].filter(Boolean)});
-const boxingCabinet=createSpaceCabinet(THREE,scene,walkableFloor,{title:'BESUTO BOXING',candidates:[[-17,22],[-28,22],[-32,20],[-5,14]],paint:drawBoxing,game:new BesutoBoxing(),accent:0x703e43,avoid:[spaceCabinet?.spot,runCabinet?.spot,coach?.spot].filter(Boolean)});
-const reflexCabinet=createSpaceCabinet(THREE,scene,walkableFloor,{title:'BESUTO REFLEX',candidates:[[25,18],[34,22],[-40,23],[13,-15],[34,-18]],paint:drawReflex,game:new BesutoReflex(),accent:0x367b72,avoid:[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,coach?.spot,{x:19,z:28.75},{x:0,z:18}].filter(Boolean)});
+const spaceCabinet=null;
+const runCabinet=null;
+const boxingCabinet=null;
+const reflexCabinet=null;
 const wardrobe=createWardrobe(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,reflexCabinet?.spot,coach?.spot].filter(Boolean));
 const collectibles=createCollectibles(THREE,scene,walkableFloor,[spaceCabinet?.spot,runCabinet?.spot,boxingCabinet?.spot,reflexCabinet?.spot,coach?.spot,wardrobe?.spot,{x:0,z:4},{x:19,z:28.75},{x:0,z:18}].filter(Boolean));
 const signalTerminal=createSignalTerminal(THREE,scene,walkableFloor,collectibles.items.map(i=>i.spot));
@@ -503,7 +529,7 @@ addEventListener('keydown',()=>{unlockSound();music.gesture();});
 document.addEventListener('visibilitychange',()=>gameAudio.suspend(document.hidden||travelling));
 addEventListener('pagehide',()=>gameAudio.suspend(true));
 addEventListener('pageshow',()=>gameAudio.suspend(document.hidden));
-function footstepSound(material,speed){gameAudio.emit('step',{material,speed});}
+function footstepSound(){ /* Footstep audio intentionally disabled; gait contacts remain available. */ }
 function bagAudio(name,strength){
  const dx=bagCenter.x-player.position.x,dz=bagCenter.z-player.position.z;
  gameAudio.emit(name,{strength,distance:Math.hypot(dx,dz),side:Math.max(-1,Math.min(1,(dx*Math.cos(yaw)-dz*Math.sin(yaw))/7))});
@@ -514,6 +540,7 @@ function clearInteractionInput(){
 }
 function setMode(next){
  if(mode===next)return;
+ if(next!=='boxing')stopShadow();
  if(journalOpen)closeJournal();
  if(next==='explore'){bagRound.clear();coach?.demo.stop();}
  clearInteractionInput();
@@ -539,6 +566,7 @@ function reset(){
  clearInteractionInput();boxing.reset();previousStrike=null;
 }
 function interact(){
+ if(mode==='explore'&&garageDoor.near(player.position)&&!travelling){garageDoor.toggle();return;}
  if(mode==='person'){closePerson();return;}
  if(mode==='signal'){closeSignal();return;}
  if(mode==='wardrobe'){closeWardrobe();return;}
@@ -693,6 +721,7 @@ function updateBag(dt, strike){
 const punchInputs=[['KeyJ',0,'jab'],['KeyK',1,'cross'],['KeyU',2,'hook'],['KeyI',3,'uppercut']];
 const clock=new THREE.Clock();
 function update(dt){
+ garageDoor.update(dt,player.position);
  if(travelling)return;
  if(rewardTime>0){rewardTime-=dt;if(rewardTime<=0)rewardToast.hidden=true;}
  gameAudio.ambience({inside:player.position.z<28.75,paused:mode==='paused'||mode==='plan'});
@@ -786,6 +815,14 @@ function update(dt){
     footstepSound(footSurface(player.position.x,player.position.z,support)?.material??'concrete',contact.speed);
    }
   }
+  if(shadowMode.active){
+   const opponent=shadowMode.update(dt,player.position,{strike:boxing.strike,canOccupy:shadowOccupancy});
+   if(opponent){
+    shadowRoot.position.set(opponent.position.x,opponent.position.y,opponent.position.z);
+    shadowRoot.rotation.y=opponent.yaw;
+    shadowFighter.animate(dt,opponent.speed,true,opponent.strike,opponent.guard,0,'orthodox',false,false);
+   }
+  }
   updateBag(dt,boxing.strike);
   if(trainingActive&&bagRound.advance(dt)){gameAudio.emit('bell');observeReward('bag',bagRound.snapshot());logActivity('bag',bagRound.hits,bagRound.snapshot());}
  }
@@ -802,10 +839,11 @@ function render(dt){
   paused.hidden=mode!=='paused'||journalOpen;
  }
  const leaving=nearExit(),talking=nearCoach(),playing=nearArcade(),dressing=nearWardrobe(),decoding=nearSignal(),resident=nearPerson();
- context.hidden=touchInteract.hidden=mode!=='explore'||!(nearBag||leaving||talking||playing||dressing||decoding||resident);
+ context.hidden=touchInteract.hidden=mode!=='explore'||!(garageDoor.near(player.position)||nearBag||leaving||talking||playing||dressing||decoding||resident);
  if(!context.hidden){
-  const label=leaving?'Exit to HQ1':resident?'Talk to '+resident.person.name:decoding?'Inspect':dressing?'Gear':playing?'Play':talking?'Talk':'Train';
-  context.textContent='E · '+(leaving||talking||playing||dressing||decoding||resident?label:'Train at heavy bag');
+  const garageNearby=garageDoor.near(player.position);
+  const label=garageNearby?(garageDoor.state().target?'Close garage':'Open garage'):leaving?'Exit to HQ1':resident?'Talk to '+resident.person.name:decoding?'Inspect':dressing?'Gear':playing?'Play':talking?'Talk':'Train';
+  context.textContent='E · '+(garageNearby||leaving||talking||playing||dressing||decoding||resident?label:'Train at heavy bag');
   touchInteract.textContent=label;
  }
  contactShadow.position.copy(player.position);contactShadow.position.y+=.026;
@@ -825,9 +863,22 @@ function render(dt){
  combatArt.update(dt,artStyles.current);
  renderer.render(scene,reviewCamera??camera);
 }
-let timeDebt=0;
+let timeDebt=0,frameHandle=0,graphicsLost=false,loopEnabled=false;
+const graphicsNotice=document.createElement('div');
+graphicsNotice.setAttribute('role','status');
+graphicsNotice.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10001;background:#111;color:white;padding:12px;border-radius:8px';
+graphicsNotice.textContent='Graphics interrupted. Waiting for recovery…';
+graphicsNotice.hidden=true;document.body.append(graphicsNotice);
+function suspendLoop(){if(frameHandle)cancelAnimationFrame(frameHandle);frameHandle=0;timeDebt=0;clearInteractionInput();}
+function resumeLoop(){if(!loopEnabled||frameHandle||graphicsLost||document.hidden)return;clock.getDelta();frameHandle=requestAnimationFrame(tick);}
+renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();graphicsLost=true;suspendLoop();graphicsNotice.hidden=false;});
+renderer.domElement.addEventListener('webglcontextrestored',()=>{graphicsLost=false;graphicsNotice.hidden=true;resumeLoop();});
+document.addEventListener('visibilitychange',()=>document.hidden?suspendLoop():resumeLoop());
+addEventListener('pagehide',suspendLoop);addEventListener('pageshow',resumeLoop);
 function tick(){
- requestAnimationFrame(tick);
+ frameHandle=0;
+ if(graphicsLost||document.hidden||!loopEnabled)return;
+ frameHandle=requestAnimationFrame(tick);
  const elapsed=Math.min(clock.getDelta(),.10);
  timeDebt+=elapsed;
  while(timeDebt>=1/60){
@@ -918,7 +969,7 @@ if(startupReady){
   document.querySelector('#hud').hidden=false;
    music.ready();gameAudio.ready();
   if(manual)window.suiteReview.step();
-  else tick();
+  else {loopEnabled=true;resumeLoop();}
  });
 }
 </script>
