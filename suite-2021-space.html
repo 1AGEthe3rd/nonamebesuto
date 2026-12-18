@@ -179,7 +179,7 @@ renderer.toneMappingExposure=1.05;
 renderer.domElement.tabIndex=0;
 document.body.prepend(renderer.domElement);
 
-const {scene,cameraObstacles,walkableFloor,footSurface,deckY}=createSuite2021Property(THREE,{
+const {scene,cameraObstacles,walkableFloor,footSurface,deckY,garageDoor}=createSuite2021Property(THREE,{
  maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),
 });
 addEventListener('pageshow',()=>{try{const id=readArtStyle(localStorage);artStyles.apply(id);artSelect.value=id;}catch{}});
@@ -565,6 +565,7 @@ function reset(){
  clearInteractionInput();boxing.reset();previousStrike=null;
 }
 function interact(){
+ if(mode==='explore'&&garageDoor.near(player.position)&&!travelling){garageDoor.toggle();return;}
  if(mode==='person'){closePerson();return;}
  if(mode==='signal'){closeSignal();return;}
  if(mode==='wardrobe'){closeWardrobe();return;}
@@ -719,6 +720,7 @@ function updateBag(dt, strike){
 const punchInputs=[['KeyJ',0,'jab'],['KeyK',1,'cross'],['KeyU',2,'hook'],['KeyI',3,'uppercut']];
 const clock=new THREE.Clock();
 function update(dt){
+ garageDoor.update(dt,player.position);
  if(travelling)return;
  if(rewardTime>0){rewardTime-=dt;if(rewardTime<=0)rewardToast.hidden=true;}
  gameAudio.ambience({inside:player.position.z<28.75,paused:mode==='paused'||mode==='plan'});
@@ -836,7 +838,7 @@ function render(dt){
   paused.hidden=mode!=='paused'||journalOpen;
  }
  const leaving=nearExit(),talking=nearCoach(),playing=nearArcade(),dressing=nearWardrobe(),decoding=nearSignal(),resident=nearPerson();
- context.hidden=touchInteract.hidden=mode!=='explore'||!(nearBag||leaving||talking||playing||dressing||decoding||resident);
+ context.hidden=touchInteract.hidden=mode!=='explore'||!(garageDoor.near(player.position)||nearBag||leaving||talking||playing||dressing||decoding||resident);
  if(!context.hidden){
   const label=leaving?'Exit to HQ1':resident?'Talk to '+resident.person.name:decoding?'Inspect':dressing?'Gear':playing?'Play':talking?'Talk':'Train';
   context.textContent='E · '+(leaving||talking||playing||dressing||decoding||resident?label:'Train at heavy bag');
