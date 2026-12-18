@@ -22,8 +22,9 @@
   },
   async reveal(activate){
    // Hold completed lockup while models are still loading.
-   await wait((reduced?250:2300)-(performance.now()-started));
+   await wait((reduced?250:15000)-(performance.now()-started));
    if(failed)return;
+   overlay.dataset.phase='hold';
    clearTimeout(watchdog);message.textContent='';retry.hidden=true;
    overlay.dataset.phase='fade';
    await wait(reduced?0:450);
