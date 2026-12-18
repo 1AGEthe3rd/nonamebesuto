@@ -42,6 +42,35 @@ jobs:
           curl -fsS http://127.0.0.1:8765/geography-build.json -o /tmp/manifest.json
           node --check /tmp/context.mjs
           python3 -m json.tool /tmp/manifest.json >/dev/null
+      - name: Validate application module syntax
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess, tempfile
+          class Modules(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = False
+                  self.modules = []
+              def handle_starttag(self, tag, attrs):
+                  if tag == 'script':
+                      a = dict(attrs)
+                      self.active = a.get('type') == 'module' and not a.get('src')
+                      if self.active: self.modules.append('')
+              def handle_data(self, data):
+                  if self.active: self.modules[-1] += data
+              def handle_endtag(self, tag):
+                  if tag == 'script': self.active = False
+          parser = Modules()
+          parser.feed(Path('application/suite-2021-space.html').read_text())
+          assert parser.modules, 'No inline application modules found'
+          for source in parser.modules:
+              with tempfile.NamedTemporaryFile(suffix='.mjs', mode='w') as f:
+                  f.write(source)
+                  f.flush()
+                  subprocess.run(['node', '--check', f.name], check=True)
+          PY
       - name: Package staged site
         run: tar --exclude=.git --exclude=.github -czf staged-site.tar.gz -C application .
       - uses: actions/upload-artifact@v4
