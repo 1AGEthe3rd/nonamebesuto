@@ -146,13 +146,15 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
    box(.18,.18,10,x,9.15,facade-5,steel);
   }
   function updateGarage(dt,occupant){
-   if(garage.target===0&&occupant&&occupant.x>garage.left-.8&&occupant.x<garage.right+.8&&Math.abs(occupant.z-facade)<1.5)garage.target=1;
+   if(garage.target===0&&garage.opening>0&&occupant&&occupant.x>garage.left-.8&&occupant.x<garage.right+.8&&Math.abs(occupant.z-facade)<1.5)garage.target=1;
    const delta=garage.target-garage.opening;
    garage.opening+=Math.sign(delta)*Math.min(Math.abs(delta),Math.max(0,Math.min(.1,dt))*.45);
    panels.forEach((panel,i)=>{
     const travel=(i+.5)*1.8+garage.opening*9;
-    panel.position.set(0,Math.min(9,travel),-Math.max(0,travel-9));
-    panel.rotation.x=travel>9?Math.PI/2:0;
+    const radius=.9,start=9-radius,end=start+radius*Math.PI/2;
+    if(travel<=start){panel.position.set(0,travel,0);panel.rotation.x=0;}
+    else if(travel<end){const angle=(travel-start)/radius;panel.position.set(0,start+radius*Math.sin(angle),-radius*(1-Math.cos(angle)));panel.rotation.x=-angle;}
+    else{panel.position.set(0,9,-radius-(travel-end));panel.rotation.x=-Math.PI/2;}
    });
   }
   updateGarage(0);
