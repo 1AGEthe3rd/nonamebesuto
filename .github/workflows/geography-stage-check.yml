@@ -114,11 +114,23 @@ jobs:
         with:
           name: browser-smoke
           path: browser-*.png
+      - name: Verify release integrity and domain
+        run: |
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path('application')
+          assert (root/'CNAME').read_text().strip() == 'nonamebesuto.com', 'Custom domain changed'
+          manifest = json.loads((root/'geography-build.json').read_text())
+          assert manifest['source_commit'] == 'f65896de7448a68f557b48486445d92cbe19599b'
+          assert (root/'hq1/index.html').is_file()
+          assert (root/'hq2/index.html').is_file()
+          PY
       - name: Package staged site
         run: tar --exclude=.git --exclude=.github -czf staged-site.tar.gz -C application .
       - uses: actions/upload-artifact@v4
         with:
           name: nonamebesuto-staged-site
           path: staged-site.tar.gz
-          retention-days: 7
+          retention-days: 30
           if-no-files-found: error
