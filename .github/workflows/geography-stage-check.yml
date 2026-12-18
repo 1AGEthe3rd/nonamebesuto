@@ -20,12 +20,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: 1AGEthe3rd/1age-world-web
-          ref: 6204a72fc16a8c7bb70d31ada2fb2282aaf77899
+          ref: dd3beb1be8720646dcfa8bf4f2619878aad5a621
           path: staging-tools
       - run: python3 staging-tools/scripts/stage-geography.py geography application
       - run: |
           test -f application/hq1/index.html
           test -f application/hq2/index.html
+          test -f application/homes/catalog.mjs
           git -C application diff --exit-code
       - uses: actions/upload-artifact@v4
         with:
