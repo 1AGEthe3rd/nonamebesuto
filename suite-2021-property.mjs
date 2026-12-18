@@ -120,12 +120,43 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
   for(const [left,right] of [[-50,-20],[16.3,17],[36,50]]){
    solid(box(right-left,glazingHeight,.5,(left+right)/2,glazingHeight/2,facade,wall));
   }
-  for(const [left,right] of [[-20,-2],[-1,16.3],[21,36]]){
+  for(const [left,right] of [[-20,-2],[9,16.3],[21,36]]){
    solid(box(right-left,glazingHeight,.16,(left+right)/2,glazingHeight/2,facade,glass));
    for(let x=left;x<=right+.05;x+=(right-left)/4)box(.19,glazingHeight,.23,x,glazingHeight/2,facade,steel);
    for(let y=.14;y<=glazingHeight;y+=2.12)box(right-left,.17,.22,(left+right)/2,y,facade,steel);
   }
   solid(box(1,glazingHeight,.5,-1.5,glazingHeight/2,facade,wall));
+  // Sectional glazed overhead door in a provisional ten-foot storefront bay.
+  const garage={left:-1,right:9,height:9,opening:0,target:0};
+  solid(box(10,glazingHeight-garage.height,.5,4,(glazingHeight+garage.height)/2,facade,wall));
+  const garageGroup=new THREE.Group();
+  garageGroup.position.set(4,0,facade);
+  scene.add(garageGroup);
+  const panels=[];
+  for(let i=0;i<5;i++){
+   const panel=new THREE.Group();
+   const pane=new THREE.Mesh(new THREE.BoxGeometry(9.7,1.57,.15),glass);
+   panel.add(pane);
+   const frame=new THREE.Mesh(new THREE.BoxGeometry(10,.19,.23),steel);
+   frame.position.y=-.85;panel.add(frame);
+   garageGroup.add(panel);panels.push(panel);
+  }
+  for(const x of [-.95,8.95]){
+   box(.18,9,.3,x,4.5,facade,steel);
+   box(.18,.18,10,x,9.15,facade-5,steel);
+  }
+  function updateGarage(dt,occupant){
+   if(garage.target===0&&occupant&&occupant.x>garage.left-.8&&occupant.x<garage.right+.8&&Math.abs(occupant.z-facade)<1.5)garage.target=1;
+   const delta=garage.target-garage.opening;
+   garage.opening+=Math.sign(delta)*Math.min(Math.abs(delta),Math.max(0,Math.min(.1,dt))*.45);
+   panels.forEach((panel,i)=>{
+    const travel=(i+.5)*1.8+garage.opening*9;
+    panel.position.set(0,Math.min(9,travel),-Math.max(0,travel-9));
+    panel.rotation.x=travel>9?Math.PI/2:0;
+   });
+  }
+  updateGarage(0);
+  const garageDoor={toggle(){garage.target=1-garage.target;},update:updateGarage,near(p){return Math.hypot(p.x-4,p.z-facade)<8;},state(){return {...garage};}};
   solid(box(4,glazingHeight-door.height,.16,19,(glazingHeight+door.height)/2,facade,glass));
   box(.17,door.height,.24,door.left,door.height/2,facade,steel);
   box(.17,door.height,.24,door.right,door.height/2,facade,steel);
@@ -385,6 +416,7 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
    const floor=floorAt(x,z,support,radius);
    if(!floor)return null;
    const floorY=floor.y;
+   if(x+radius>garage.left&&x-radius<garage.right&&Math.abs(z-facade)<radius+.15&&floorY+height>garage.opening*garage.height)return null;
    const blocked=solids.some(bounds=>x+radius>bounds.min.x&&x-radius<bounds.max.x&&
     z+radius>bounds.min.z&&z-radius<bounds.max.z&&floorY+.09<bounds.max.y&&
     floorY+height>bounds.min.y);
@@ -417,5 +449,5 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
    }
    return {y:floor.y,material:floor.kind==='deck'?(z<flooringTransition?'carpet':'wood'):'concrete'};
   }
-  return {scene,cameraObstacles:cameraMeshes,walkableFloor,footSurface,deckY};
+  return {scene,cameraObstacles:cameraMeshes,walkableFloor,footSurface,deckY,garageDoor};
 }
