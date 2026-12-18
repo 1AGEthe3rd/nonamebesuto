@@ -41,4 +41,25 @@ export function addTrainingPresentation(THREE, scene, bag) {
   ring.rotation.x = -Math.PI / 2;
   ring.position.set(0,.016,4);
   scene.add(ring);
+  // Flush training-ring markings: preserve the existing walkable floor and bag access.
+  const ringGroup = new THREE.Group();
+  ringGroup.name = 'NNB illuminated training ring';
+  ringGroup.position.set(0, .023, 4);
+  const edge = new THREE.MeshBasicMaterial({color:0x91f5d0,depthWrite:false});
+  const dark = new THREE.MeshBasicMaterial({color:0x263a38,depthWrite:false});
+  const rail = new THREE.BoxGeometry(6.4,.008,.045);
+  for (const z of [-3.2,3.2]) {
+    const strip = new THREE.Mesh(rail,edge);
+    strip.position.z=z; ringGroup.add(strip);
+  }
+  for (const x of [-3.2,3.2]) {
+    const strip = new THREE.Mesh(rail,edge);
+    strip.rotation.y=Math.PI/2; strip.position.x=x; ringGroup.add(strip);
+  }
+  const corner = new THREE.BoxGeometry(.48,.009,.48);
+  for(const x of [-3.2,3.2]) for(const z of [-3.2,3.2]){
+    const pad = new THREE.Mesh(corner,dark);
+    pad.position.set(x,.006,z); ringGroup.add(pad);
+  }
+  scene.add(ringGroup);
 }
