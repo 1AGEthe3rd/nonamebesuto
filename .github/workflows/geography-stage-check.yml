@@ -87,7 +87,10 @@ jobs:
             try {
               const page=await browser.newPage({viewport:{width:1280,height:720}});
               const errors=[];
-              page.on('pageerror',e=>errors.push(e.message));
+              page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)});
+              page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.log('BROWSER',m.type(),m.text())});
+              page.on('requestfailed',r=>console.log('REQUEST FAILED',r.url(),r.failure()?.errorText));
+              page.on('response',r=>{if(r.status()>=400)console.log('HTTP ERROR',r.status(),r.url())});
               const response=await page.goto('http://127.0.0.1:8765/suite-2021-space.html',{waitUntil:'domcontentloaded',timeout:60000});
               if(!response?.ok())throw Error('Application HTTP failure');
               await page.waitForFunction(()=>Array.from(document.querySelectorAll('canvas')).some(c=>c.width>0&&c.height>0&&c.getBoundingClientRect().width>0),{},{timeout:60000});
@@ -97,9 +100,16 @@ jobs:
               for(const district of ['hq1','hq2']){
                 errors.length=0;
                 const url='http://127.0.0.1:8765/'+district+'/?app=nnb&avatar=besuto';
+                console.log('Starting district',district,url);
                 const result=await page.goto(url,{waitUntil:'domcontentloaded',timeout:60000});
                 if(!result?.ok())throw Error(district+' HTTP failure');
-                await page.waitForFunction(()=>Array.from(document.querySelectorAll('#district canvas')).some(c=>c.width>0&&c.height>0&&c.getBoundingClientRect().width>0),{},{timeout:90000});
+                try {
+                  await page.waitForFunction(()=>Array.from(document.querySelectorAll('#district canvas')).some(c=>c.width>0&&c.height>0&&c.getBoundingClientRect().width>0),{},{timeout:90000});
+                } catch(e) {
+                  console.error('DISTRICT FAILURE',district,await page.locator('body').innerText(),errors);
+                  await page.screenshot({path:'browser-'+district+'-failure.png',timeout:15000}).catch(()=>{});
+                  throw e;
+                }
                 await page.waitForTimeout(3000);
                 if(errors.length)throw Error(district+': '+errors.join('; '));
                 if(new URL(page.url()).origin!==new URL(url).origin)throw Error('Unexpected origin change');
@@ -111,6 +121,7 @@ jobs:
           JS
           node /tmp/browser-smoke/smoke.cjs
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: browser-smoke
           path: browser-*.png
