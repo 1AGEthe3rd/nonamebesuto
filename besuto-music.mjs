@@ -1,9 +1,9 @@
 export const NNB_TRACKS=Object.freeze([
- {title:'Kung Fu Kai',file:'./assets/audio/kung-fu-kai.mp3'},
- {title:'Japan Gone',file:'./assets/music/japan%20gone.mp3'}
+ {title:'Kung Fu Kai',file:'./assets/audio/kung-fu-kai.mp3'}
 ]);
 export function createMusicPlayer(root,{audio=new Audio(),storage=null}={}){
  const toggle=root.querySelector('[data-music-toggle]'),next=root.querySelector('[data-music-next]');
+ next.hidden=NNB_TRACKS.length<2;
  const volume=root.querySelector('[data-music-volume]'),status=root.querySelector('[data-music-status]');
  let enabled=true,index=0,started=false,ready=false,suspended=false,failed=new Set(),pending=null,generation=0;
  audio.volume=.22;
