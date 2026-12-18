@@ -1,0 +1,158 @@
+name: Same-origin geography check
+on:
+  push:
+    branches: [fix/shared-app-context]
+permissions:
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: application
+      - uses: actions/checkout@v4
+        with:
+          repository: 1AGEthe3rd/1age-space
+          ref: f65896de7448a68f557b48486445d92cbe19599b
+          path: geography
+          lfs: true
+      - uses: actions/checkout@v4
+        with:
+          repository: 1AGEthe3rd/1age-world-web
+          ref: dd3beb1be8720646dcfa8bf4f2619878aad5a621
+          path: staging-tools
+      - run: python3 staging-tools/scripts/stage-geography.py geography application
+      - run: |
+          test -f application/hq1/index.html
+          test -f application/hq2/index.html
+          test -f application/homes/catalog.mjs
+          git -C application diff --exit-code
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nnb-geography-manifest
+          path: application/geography-build.json
+      - name: Verify staged HTTP routes
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory application >/tmp/geography-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/hq1/ -o /tmp/hq1.html
+          curl -fsS http://127.0.0.1:8765/hq2/ -o /tmp/hq2.html
+          curl -fsS http://127.0.0.1:8765/world/gameplay/application-context.mjs -o /tmp/context.mjs
+          curl -fsS http://127.0.0.1:8765/geography-build.json -o /tmp/manifest.json
+          node --check /tmp/context.mjs
+          python3 -m json.tool /tmp/manifest.json >/dev/null
+      - name: Validate application module syntax
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess, tempfile
+          class Modules(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = False
+                  self.modules = []
+              def handle_starttag(self, tag, attrs):
+                  if tag == 'script':
+                      a = dict(attrs)
+                      self.active = a.get('type') == 'module' and not a.get('src')
+                      if self.active: self.modules.append('')
+              def handle_data(self, data):
+                  if self.active: self.modules[-1] += data
+              def handle_endtag(self, tag):
+                  if tag == 'script': self.active = False
+          parser = Modules()
+          parser.feed(Path('application/suite-2021-space.html').read_text())
+          assert parser.modules, 'No inline application modules found'
+          for source in parser.modules:
+              with tempfile.NamedTemporaryFile(suffix='.mjs', mode='w') as f:
+                  f.write(source)
+                  f.flush()
+                  subprocess.run(['node', '--check', f.name], check=True)
+          PY
+      - name: Install browser smoke test tooling
+        run: |
+          npm install --prefix /tmp/browser-smoke playwright@1.56.1
+          /tmp/browser-smoke/node_modules/.bin/playwright install --with-deps chromium
+      - name: Exercise application startup in Chromium
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory application >/tmp/browser-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          cat >/tmp/browser-smoke/smoke.cjs <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+            try {
+              const page=await browser.newPage({viewport:{width:1280,height:720}});
+              const errors=[];
+              page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)});
+              page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.log('BROWSER',m.type(),m.text())});
+              page.on('requestfailed',r=>console.log('REQUEST FAILED',r.url(),r.failure()?.errorText));
+              page.on('response',r=>{if(r.status()>=400)console.log('HTTP ERROR',r.status(),r.url())});
+              const response=await page.goto('http://127.0.0.1:8765/suite-2021-space.html',{waitUntil:'domcontentloaded',timeout:60000});
+              if(!response?.ok())throw Error('Application HTTP failure');
+              await page.waitForFunction(()=>Array.from(document.querySelectorAll('canvas')).some(c=>c.width>0&&c.height>0&&c.getBoundingClientRect().width>0),{},{timeout:60000});
+              await page.waitForTimeout(3000);
+              if(errors.length)throw Error(errors.join('\n'));
+              await page.screenshot({path:'browser-smoke.png'});
+              for(const district of ['hq1','hq2']){
+                errors.length=0;
+                const url='http://127.0.0.1:8765/'+district+'/?app=nnb&avatar=besuto';
+                console.log('Starting district',district,url);
+                const result=await page.goto(url,{waitUntil:'domcontentloaded',timeout:60000});
+                if(!result?.ok())throw Error(district+' HTTP failure');
+                try {
+                  await page.waitForFunction(()=>Array.from(document.querySelectorAll('#district canvas')).some(c=>c.width>0&&c.height>0&&c.getBoundingClientRect().width>0),{},{timeout:90000});
+                } catch(e) {
+                  console.error('DISTRICT FAILURE',district,await page.locator('body').innerText(),errors);
+                  await page.screenshot({path:'browser-'+district+'-failure.png',timeout:15000}).catch(()=>{});
+                  throw e;
+                }
+                await page.waitForTimeout(3000);
+                if(errors.length)throw Error(district+': '+errors.join('; '));
+                if(new URL(page.url()).origin!==new URL(url).origin)throw Error('Unexpected origin change');
+                
+                await page.screenshot({path:'browser-'+district+'.png'});
+              }
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node /tmp/browser-smoke/smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-smoke
+          path: browser-*.png
+      - name: Verify release integrity and domain
+        run: |
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path('application')
+          assert (root/'CNAME').read_text().strip() == 'nonamebesuto.com', 'Custom domain changed'
+          manifest = json.loads((root/'geography-build.json').read_text())
+          assert manifest['source_commit'] == 'f65896de7448a68f557b48486445d92cbe19599b'
+          assert (root/'hq1/index.html').is_file()
+          assert (root/'hq2/index.html').is_file()
+          PY
+      - name: Package staged site
+        run: tar --exclude=.git --exclude=.github -czf staged-site.tar.gz -C application .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nonamebesuto-staged-site
+          path: staged-site.tar.gz
+          retention-days: 30
+          if-no-files-found: error
+      - name: Commit validated geography to release candidate
+        run: |
+          cd application
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          touch .nojekyll
+          git add -- hq1 hq2 world space assets homes geography-build.json .nojekyll
+          git diff --cached --stat
+          git commit -m "Package validated shared geography for branch deployment"
+          git push origin HEAD:refs/heads/release/geography-20261217

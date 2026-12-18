@@ -26,8 +26,9 @@ export function isTravelReview(location) {
 function destination(base, direction, state) {
   const review = isTravelReview(base);
   const url = direction === 'hq1'
-    ? new URL(review ? '/hq1/' : 'https://1age.space/hq1/', base.origin)
+    ? new URL(review ? '/hq1/' : 'https://nonamebesuto.com/hq1/', base.origin)
     : new URL(review ? '/nnb/suite-2021-space.html' : 'https://nonamebesuto.com/suite-2021-space.html', base.origin);
+  url.searchParams.set('app', 'nnb');
   url.searchParams.set('avatar', 'besuto');
   const clean = besutoTravelState(new URLSearchParams(state));
   url.searchParams.set('headwear', clean.headwear);
