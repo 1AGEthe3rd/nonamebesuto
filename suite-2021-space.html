@@ -565,7 +565,9 @@ function reset(){
  if(!artTest&&routeParams.get('archiveReturn')==='1'&&signalTerminal){const p=signalTerminal.spot;player.position.set(p.x,p.y,p.z+2.7);support='deck';routeParams.delete('archiveReturn');history.replaceState(null,'',location.pathname+(routeParams.size?'?'+routeParams.toString():'')+location.hash);}
  clearInteractionInput();boxing.reset();previousStrike=null;
 }
+import {explore} from '/geo-host.mjs';
 function interact(){
+ if(travelling)return;
  if(mode==='explore'&&garageDoor.near(player.position)&&!travelling){garageDoor.toggle();return;}
  if(mode==='person'){closePerson();return;}
  if(mode==='signal'){closeSignal();return;}
@@ -574,12 +576,10 @@ function interact(){
  if(mode==='coach'){closeCoach();return;}
  if(mode==='boxing'){setMode('explore');nearBag=true;return;}
  if(nearExit()&&!travelling){
-  travelling=true;velocity.set(0,0,0);touch.clear();
-  music.suspend(true);gameAudio.suspend(true);
-   document.querySelector('#travelFade').hidden=false;
-  const outfit=artTest?.headwear??activeHeadwear??travelState.headwear;
-  const destination=hq1FromBesuto(location,{...travelState,headwear:outfit});
-  setTimeout(()=>location.assign(destination),matchMedia('(prefers-reduced-motion: reduce)').matches?0:150);
+  const headwear=artTest?.headwear??activeHeadwear??travelState.headwear;
+  explore({app:'nnb',venue:hq1FromBesuto(location,{...travelState,headwear}),params:{headwear},
+   suspendControls(){travelling=true;velocity.set(0,0,0);clearInteractionInput()},
+   restoreControls(){travelling=false;music.suspend(document.hidden);clearInteractionInput();player.position.set(storefront.x,0,storefront.z-2.15)}});
   return;
  }
  if(nearPerson()){openPerson();return;}
@@ -880,6 +880,7 @@ function tick(){
  if(graphicsLost||document.hidden||!loopEnabled)return;
  frameHandle=requestAnimationFrame(tick);
  const elapsed=Math.min(clock.getDelta(),.10);
+ if(travelling)return;
  timeDebt+=elapsed;
  while(timeDebt>=1/60){
   update(1/60);
