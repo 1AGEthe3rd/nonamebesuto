@@ -6,7 +6,10 @@
 <link rel="icon" href="./favicon-brand.svg">
 <link rel="stylesheet" href="./suite-2021-controls.css">
 <link rel="stylesheet" href="./besuto-startup.css">
-<style>html,body{background:#000}</style>
+<style>html,body{background:#000}
+body.nnb-capture #topbar,body.nnb-capture #context,body.nnb-capture #rewardToast{visibility:hidden!important}
+body.nnb-capture #touchControls{opacity:.18}
+</style>
 </head>
 <body>
 <div id="startup" role="status" aria-label="No Name Besuto startup" data-phase="intro">
@@ -74,7 +77,7 @@
   <button type="button" id="bagRoundStart">Start 60s round</button>
   <div id="bagRoundResults" role="status" hidden></div>
  </section>
- <div id="paused" hidden><button data-action="resume">Resume</button> <button type="button" id="journalOpen">Records</button> <button type="button" id="filmOpen">Film Studio</button> <button type="button" id="opportunityOpen">Opportunities</button> <label>Art style <select id="artStyle"><option value="original">Original</option><option value="vivid">Vivid</option><option value="electric">Electric</option><option value="ink">Ink</option><option value="besuto">Besuto</option><option value="anime">Anime development</option></select></label> <label><input type="checkbox" id="artRain"> Illustrated rain</label>
+ <div id="paused" hidden><button data-action="resume">Resume</button> <button type="button" id="journalOpen">Records</button> <button type="button" id="filmOpen">Film Studio</button> <button type="button" id="cleanHud" aria-pressed="false">Clean HUD</button> <button type="button" id="opportunityOpen">Opportunities</button> <label>Art style <select id="artStyle"><option value="original">Original</option><option value="vivid">Vivid</option><option value="electric">Electric</option><option value="ink">Ink</option><option value="besuto">Besuto</option><option value="anime">Anime development</option></select></label> <label><input type="checkbox" id="artRain"> Illustrated rain</label>
  <section id="musicPanel" aria-label="Soundtrack" style="display:grid;gap:8px;margin-top:10px">
   <span data-music-status aria-live="polite"></span>
   <button type="button" data-music-toggle aria-pressed="true">Music: On</button>
@@ -348,6 +351,10 @@ function showJournal(){
 }
 function closeJournal(){journalOpen=false;journalPanel.hidden=true;if(mode==='paused')paused.hidden=false;}
 document.querySelector('#opportunityOpen').onclick=()=>{if(mode!=='paused'||travelling)return;const url=new URL('./besuto-opportunities.html',location.href);url.search=location.search;url.searchParams.set('headwear',activeHeadwear??travelState.headwear);url.searchParams.set('lookSensitivity',String(sensitivity));music.suspend(true);gameAudio.suspend(true);location.assign(url.href);};
+const cleanHud=document.querySelector('#cleanHud');
+function setCleanHud(on){document.body.classList.toggle('nnb-capture',on);cleanHud.setAttribute('aria-pressed',String(on));cleanHud.textContent=on?'Restore HUD':'Clean HUD';}
+cleanHud.onclick=()=>setCleanHud(!document.body.classList.contains('nnb-capture'));
+addEventListener('keydown',event=>{if(event.code==='F8'&&!event.repeat&&!event.target.matches?.('input,textarea,select,[contenteditable]')){event.preventDefault();setCleanHud(!document.body.classList.contains('nnb-capture'));}});
 document.querySelector('#filmOpen').onclick=()=>{if(mode!=='paused'||travelling)return;const url=new URL('./besuto-film.html',location.href);url.search=location.search;url.searchParams.set('headwear',activeHeadwear??travelState.headwear);url.searchParams.set('lookSensitivity',String(sensitivity));music.suspend(true);gameAudio.suspend(true);location.assign(url.href);};
 document.querySelector('#journalOpen').onclick=()=>{if(mode!=='paused')return;journalOpen=true;showJournal();paused.hidden=true;journalPanel.hidden=false;gameAudio.emit('ui');};
 document.querySelector('#journalClose').onclick=closeJournal;
