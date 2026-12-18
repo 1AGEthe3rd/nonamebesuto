@@ -38,7 +38,7 @@ body.nnb-capture #touchControls{opacity:.18}
   <button data-action="jab">Jab</button><button data-action="cross">Cross</button>
   <button data-action="hook">Hook</button><button data-action="uppercut">Uppercut</button>
   <button data-hold="guard">Guard</button><button data-hold="slip">Slip</button>
-  <button data-action="exit">Exit</button>
+  <button type="button" id="shadowToggle">Shadow</button><button data-action="exit">Exit</button>
  </div>
  <section id="peoplePanel" hidden aria-label="Conversation"><header><strong id="personName"></strong><button id="personClose" type="button">Leave</button></header><p id="personRole"></p><p id="personLine" role="status"></p><button id="personNext" type="button">Next</button></section>
  <section id="signalPanel" hidden aria-label="Secret Signal puzzle">
@@ -140,6 +140,7 @@ import { TouchControls, directionPunch } from './shared/touch-controls.mjs';
 import { steer, turnToward } from './shared/player-locomotion.mjs';
 import { ThirdPersonCamera } from './shared/third-person-camera.mjs';
 import { Boxing, gloveContact } from './suite-2021-boxing.mjs';
+import { ShadowMode } from './besuto-shadow.mjs';
 import { createCharacter } from './suite-2021-character.mjs';
 import { createWeatherArt } from './besuto-weather-art.mjs';
 import { createBrandArt } from './besuto-brand-art.mjs';
@@ -214,6 +215,7 @@ document.addEventListener('pointerdown', event=>{
 touchInteract.onclick=interact;
 touchExit.onclick=interact;
 touchPause.onclick=togglePause;
+document.querySelector('#shadowToggle').onclick=()=>toggleShadow();
 let hudMode;
 
 const controls=new PlayerControls();
@@ -222,6 +224,29 @@ const player=fighter.root;
 player.visible=false;
 const velocity=new THREE.Vector3();
 const boxing=new Boxing();
+const shadowMode=new ShadowMode();
+const shadowFighter=createCharacter(THREE);
+const shadowRoot=shadowFighter.root;
+shadowRoot.traverse(node=>{
+ if(!node.isMesh)return;
+ node.material=new THREE.MeshBasicMaterial({color:0x182925,transparent:true,opacity:.78});
+});
+shadowRoot.visible=false;
+scene.add(shadowRoot);
+function stopShadow(){shadowMode.stop();shadowRoot.visible=false;}
+function shadowOccupancy(p){
+ const floor=walkableFloor(p.x,p.z,support,.64,5.25);
+ return !!floor&&Math.abs(floor.y-p.y)<.2&&Math.hypot(p.x-bagCenter.x,p.z-bagCenter.z)>bagRadius+.64;
+}
+function toggleShadow(){
+ if(shadowMode.active){stopShadow();return;}
+ if(!startupReady||artTest||travelling||mode!=='boxing')return;
+ if(!shadowMode.start(player.position,player.rotation.y)||!shadowOccupancy(shadowMode.position)){stopShadow();return;}
+ shadowRoot.visible=true;
+}
+window.addEventListener('keydown',event=>{
+ if(event.code==='KeyH'&&!event.repeat&&mode==='boxing'){event.preventDefault();toggleShadow();}
+});
 const coach=null; // Generic trainer removed pending fashion-model redesign.
 const spaceCabinet=null;
 const runCabinet=null;
@@ -514,6 +539,7 @@ function clearInteractionInput(){
 }
 function setMode(next){
  if(mode===next)return;
+ if(next!=='boxing')stopShadow();
  if(journalOpen)closeJournal();
  if(next==='explore'){bagRound.clear();coach?.demo.stop();}
  clearInteractionInput();
@@ -784,6 +810,14 @@ function update(dt){
    for(const contact of contacts){
     footstepCount++;
     footstepSound(footSurface(player.position.x,player.position.z,support)?.material??'concrete',contact.speed);
+   }
+  }
+  if(shadowMode.active){
+   const opponent=shadowMode.update(dt,player.position,{strike:boxing.strike,canOccupy:shadowOccupancy});
+   if(opponent){
+    shadowRoot.position.set(opponent.position.x,opponent.position.y,opponent.position.z);
+    shadowRoot.rotation.y=opponent.yaw;
+    shadowFighter.animate(dt,0,true,opponent.strike,opponent.guard,0,'orthodox',false,false);
    }
   }
   updateBag(dt,boxing.strike);
