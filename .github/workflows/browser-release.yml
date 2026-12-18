@@ -1,0 +1,20 @@
+name: Browser release smoke
+on:
+  push:
+    branches: ['feature/gym-mechanics-20261218']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false @playwright/test
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8000 > /tmp/nnb-server.log 2>&1 &
+          npx playwright test tests/browser-release.spec.mjs --timeout=90000 --workers=1
