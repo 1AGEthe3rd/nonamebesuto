@@ -32,9 +32,11 @@ export function contactSides(phase,next){
 export function upperBodyPose(phase,speed,turn=0){
  const angle=phase*2*Math.PI, swing=Math.sin(angle);
  const pace=smooth(speed/1.5);
- return {chestYaw:.065*swing*pace, chestRoll:.018*Math.cos(angle)*pace,
-  chestPitch:.012*pace+.012*Math.cos(angle*2)*pace,headYaw:-.055*swing*pace,
-  turnLean:clamp(turn,-2.5,2.5)*.018,armSwing:.15*pace};
+ const effort=clamp(speed/1.7,0,1);
+ const counterSwing=Math.sin(angle+.12);
+ return {chestYaw:.085*counterSwing*pace, chestRoll:.014*Math.cos(angle)*pace,
+  chestPitch:.018*effort+.009*Math.cos(angle*2)*pace,headYaw:-.065*counterSwing*pace,
+  turnLean:clamp(turn,-2.5,2.5)*.018,armSwing:.19*pace};
 }
 export function treadHeight(z,start,end,height,steps){
  const ratio=clamp((start-z)/(start-end),0,1);
