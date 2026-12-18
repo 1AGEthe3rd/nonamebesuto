@@ -841,8 +841,9 @@ function render(dt){
  const leaving=nearExit(),talking=nearCoach(),playing=nearArcade(),dressing=nearWardrobe(),decoding=nearSignal(),resident=nearPerson();
  context.hidden=touchInteract.hidden=mode!=='explore'||!(garageDoor.near(player.position)||nearBag||leaving||talking||playing||dressing||decoding||resident);
  if(!context.hidden){
-  const label=leaving?'Exit to HQ1':resident?'Talk to '+resident.person.name:decoding?'Inspect':dressing?'Gear':playing?'Play':talking?'Talk':'Train';
-  context.textContent='E · '+(leaving||talking||playing||dressing||decoding||resident?label:'Train at heavy bag');
+  const garageNearby=garageDoor.near(player.position);
+  const label=garageNearby?(garageDoor.state().target?'Close garage':'Open garage'):leaving?'Exit to HQ1':resident?'Talk to '+resident.person.name:decoding?'Inspect':dressing?'Gear':playing?'Play':talking?'Talk':'Train';
+  context.textContent='E · '+(garageNearby||leaving||talking||playing||dressing||decoding||resident?label:'Train at heavy bag');
   touchInteract.textContent=label;
  }
  contactShadow.position.copy(player.position);contactShadow.position.y+=.026;
