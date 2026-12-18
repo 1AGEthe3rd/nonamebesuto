@@ -17,4 +17,4 @@ jobs:
         with:
           node-version: '22'
       - name: Run application regression tests
-        run: node --test tests/shadow-release.test.mjs
+        run: node --test tests/shadow-release.test.mjs tests/music-release.test.mjs
