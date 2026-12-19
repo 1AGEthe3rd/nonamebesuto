@@ -3,7 +3,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 export function walkCycle(speedMeters){
  const speed=clamp(speedMeters,0,1.7);
- return {length:.94+.22*smooth(speed/1.5),stance:.64,lift:.045+.025*smooth(speed/1.5)};
+ return {length:.98+.26*smooth(speed/1.5),stance:.62,lift:.065+.035*smooth(speed/1.5)};
 }
 export function advanceWalk(phase,distance,cycle){
  return (phase+Math.max(0,distance)/cycle.length)%1;
@@ -34,9 +34,9 @@ export function upperBodyPose(phase,speed,turn=0){
  const pace=smooth(speed/1.5);
  const effort=clamp(speed/1.7,0,1);
  const counterSwing=Math.sin(angle+.12);
- return {chestYaw:.085*counterSwing*pace, chestRoll:.014*Math.cos(angle)*pace,
-  chestPitch:.018*effort+.009*Math.cos(angle*2)*pace,headYaw:-.065*counterSwing*pace,
-  turnLean:clamp(turn,-2.5,2.5)*.018,armSwing:.19*pace};
+ return {chestYaw:.125*counterSwing*pace, chestRoll:.026*Math.cos(angle)*pace,
+  chestPitch:.025*effort+.012*Math.cos(angle*2)*pace,headYaw:-.095*counterSwing*pace,
+  turnLean:clamp(turn,-2.5,2.5)*.018,armSwing:.25*pace};
 }
 export function treadHeight(z,start,end,height,steps){
  const ratio=clamp((start-z)/(start-end),0,1);
