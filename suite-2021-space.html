@@ -243,7 +243,7 @@ function toggleShadow(){
  if(shadowMode.active){stopShadow();return;}
  if(!startupReady||artTest||travelling||mode!=='boxing')return;
  if(!shadowMode.start(player.position,player.rotation.y,shadowOccupancy)||!shadowOccupancy(shadowMode.position)){stopShadow();return;}
- shadowRoot.visible=true;document.querySelector('#shadowToggle').setAttribute('aria-pressed','true');
+ shadowRoot.position.set(shadowMode.position.x,shadowMode.position.y,shadowMode.position.z);shadowRoot.rotation.y=Math.atan2(player.position.x-shadowMode.position.x,player.position.z-shadowMode.position.z);shadowRoot.visible=true;document.querySelector('#shadowToggle').setAttribute('aria-pressed','true');
 }
 window.addEventListener('keydown',event=>{
  if(event.code==='KeyH'&&!event.repeat&&mode==='boxing'){event.preventDefault();toggleShadow();}
@@ -823,7 +823,7 @@ function update(dt){
    if(opponent){
     shadowRoot.position.set(opponent.position.x,opponent.position.y,opponent.position.z);
     shadowRoot.rotation.y=opponent.yaw;
-    shadowFighter.animate(dt,opponent.speed,true,opponent.strike,opponent.guard,0,'orthodox',false,false);
+    shadowFighter.animate(dt,opponent.speed,true,opponent.strike,opponent.guard,opponent.slip,'orthodox',false,false);
    }
   }
   updateBag(dt,boxing.strike);
