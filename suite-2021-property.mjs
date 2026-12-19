@@ -104,7 +104,7 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
   }
   // Street-facing openings follow the relative arrangement in gallery photos 1 and 13.
   const facade=D/2;
-  const door={left:17,right:21,height:7.5};
+  const door={left:17,right:24,height:7.5};
   const apron=material(0x62625f), asphalt=material(0x41474a);
   box(160,.5,65,0,-.28,D/2+32.5,asphalt);
   box(100,.17,7,0,-.085,D/2+3.5,apron);
@@ -120,7 +120,7 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
   for(const [left,right] of [[-50,-20],[16.3,17],[36,50]]){
    solid(box(right-left,glazingHeight,.5,(left+right)/2,glazingHeight/2,facade,wall));
   }
-  for(const [left,right] of [[-20,-2],[9,16.3],[21,36]]){
+  for(const [left,right] of [[-20,-2],[9,16.3],[24,36]]){
    solid(box(right-left,glazingHeight,.16,(left+right)/2,glazingHeight/2,facade,glass));
    for(let x=left;x<=right+.05;x+=(right-left)/4)box(.19,glazingHeight,.23,x,glazingHeight/2,facade,steel);
    for(let y=.14;y<=glazingHeight;y+=2.12)box(right-left,.17,.22,(left+right)/2,y,facade,steel);
@@ -159,12 +159,12 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
   }
   updateGarage(0);
   const garageDoor={toggle(){garage.target=1-garage.target;},update:updateGarage,near(p){return Math.hypot(p.x-4,p.z-facade)<8;},state(){return {...garage};}};
-  solid(box(4,glazingHeight-door.height,.16,19,(glazingHeight+door.height)/2,facade,glass));
+  solid(box(7,glazingHeight-door.height,.16,20.5,(glazingHeight+door.height)/2,facade,glass));
   box(.17,door.height,.24,door.left,door.height/2,facade,steel);
   box(.17,door.height,.24,door.right,door.height/2,facade,steel);
-  box(4,.18,.24,19,door.height,facade,steel);
-  box(3.65,.15,.10,19,.076,facade,steel);
-  signLabel('2021',19,8.45,facade+.26,2.2,.5,'#ffffff','rgba(20,35,43,.78)');
+  box(7,.18,.24,20.5,door.height,facade,steel);
+  box(6.65,.05,.10,20.5,.026,facade,steel);
+  signLabel('2021',20.5,8.45,facade+.26,2.2,.5,'#ffffff','rgba(20,35,43,.78)');
   // Wall panel seams and paint follow the warehouse photos. Extents remain estimated.
   for(let z=-23;z<26;z+=5.5)box(.025,11,.045,-W/2+.26,5.5,z,white);
   box(47,4.4,.035,-25,6.9,-D/2+.265,blueGray);
@@ -174,16 +174,16 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
   function sidePanel(back,front,bottom,top,finish=blueGray){
    return solid(box(.32,top-bottom,front-back,lobbySide,(bottom+top)/2,(back+front)/2,finish));
   }
-  sidePanel(11.5,13,0,9.3);
-  sidePanel(13,16.3,7.15,9.3);
-  sidePanel(16.3,18,0,9.3);
+  sidePanel(11.5,12,0,9.3);
+  sidePanel(12,17.5,7.15,9.3);
+  sidePanel(17.5,18,0,9.3);
   sidePanel(18,22.5,0,3.5);
   sidePanel(18,22.5,6.3,9.3);
   sidePanel(18,22.5,3.5,6.3,glass);
   sidePanel(22.5,26,0,9.3);
   for(const z of [18,22.5])box(.37,3,.12,lobbySide,4.9,z,blackTrim);
   for(const y of [3.5,6.3])box(.37,.12,4.5,lobbySide,y,20.25,blackTrim);
-  for(const [back,front] of [[11.5,13],[16.3,26]])
+  for(const [back,front] of [[11.5,12],[17.5,26]])
    box(.38,.25,front-back,lobbySide,.125,(back+front)/2,blackTrim);
   solid(box(22,9.3,.34,28,4.65,11.6,blueGray));
   box(22,.25,.4,28,.125,11.6,blackTrim);
