@@ -655,9 +655,12 @@ window.addEventListener('blur',()=>{
 });
 
 const radius=.64, height=5.25;
+let constructionUntil=0;
+function unfinishedNotice(){constructionUntil=performance.now()+1800;}
+function updateConstructionNotice(){const bubble=document.getElementById('constructionNotice');if(bubble)bubble.style.opacity=mode==='explore'&&performance.now()<constructionUntil?'1':'0';}
 function moveAxis(x,z){
  const floor=walkableFloor(x,z,support,radius,height);
- if(!floor)return;
+ if(!floor){if(mode==='explore'&&support==='ground'&&player.position.z>30&&(z>64||Math.abs(x)>50-radius))unfinishedNotice();return;}
  if(floor.kind==='ground'&&residents.people.some(n=>Math.hypot(x-n.spot.x,z-n.spot.z)<1.15&&Math.hypot(x-n.spot.x,z-n.spot.z)<=Math.hypot(player.position.x-n.spot.x,player.position.z-n.spot.z)))return;
  if(floor.kind==='deck'&&signalTerminal){const p=signalTerminal.spot;const before=Math.hypot(player.position.x-p.x,player.position.z-p.z),after=Math.hypot(x-p.x,z-p.z);if(after<1.25&&after<=before)return;}
  // A swinging bag can overlap the player after a hit. Permit movement out of
@@ -879,6 +882,7 @@ function tick(){
  frameHandle=0;
  if(graphicsLost||document.hidden||!loopEnabled)return;
  frameHandle=requestAnimationFrame(tick);
+ updateConstructionNotice();
  const elapsed=Math.min(clock.getDelta(),.10);
  if(travelling)return;
  timeDebt+=elapsed;
@@ -974,4 +978,5 @@ if(startupReady){
  });
 }
 </script>
+<div id="constructionNotice" role="status" aria-live="polite" style="position:fixed;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:80;width:max-content;max-width:85vw;padding:12px 18px;border-radius:20px;background:rgba(20,25,30,.94);color:#fff;box-shadow:0 4px 20px #0005;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s;font:14px system-ui"><strong>🚧 Building in progress</strong><div style="margin-top:4px;font-size:12px">We're creating something new here. Check back soon!</div></div>
 </body></html>
