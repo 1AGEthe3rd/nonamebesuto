@@ -235,7 +235,10 @@ shadowRoot.traverse(node=>{
 shadowRoot.visible=false;
 scene.add(shadowRoot);
 function stopShadow(){shadowMode.stop();shadowRoot.visible=false;document.querySelector('#shadowToggle').setAttribute('aria-pressed','false');}
+let ringSession=false,wasInRing=false;
+function inRing(p){return support==='ground'&&Math.abs(p.x-27)<8.4&&Math.abs(p.z+13)<8.4;}
 function shadowOccupancy(p){
+ if(ringSession&&!inRing(p))return false;
  const floor=walkableFloor(p.x,p.z,support,.64,5.25);
  return !!floor&&Math.abs(floor.y-p.y)<.2&&Math.hypot(p.x-bagCenter.x,p.z-bagCenter.z)>bagRadius+.64;
 }
@@ -540,7 +543,7 @@ function clearInteractionInput(){
 }
 function setMode(next){
  if(mode===next)return;
- if(next!=='boxing')stopShadow();
+ if(next!=='boxing'){stopShadow();ringSession=false;}
  if(journalOpen)closeJournal();
  if(next==='explore'){bagRound.clear();coach?.demo.stop();}
  clearInteractionInput();
@@ -776,11 +779,16 @@ function update(dt){
    }
   const distance=Math.hypot(player.position.x-bagCenter.x,player.position.z-bagCenter.z);
   nearBag=support==='ground'&&distance<5.7;
-  if(isBoxing&&distance>10){interact();return;}
+  const insideRing=inRing(player.position);
+  if(ringSession&&!insideRing){setMode('explore');}
+  if(insideRing&&!wasInRing&&mode==='explore'&&!artTest){ringSession=true;setMode('boxing');toggleShadow();}
+  wasInRing=insideRing;
+  if(isBoxing&&!ringSession&&mode==='boxing'&&distance>10){interact();return;}
   const trainingActive=mode==='boxing';
   const priorHeading=player.rotation.y;
   if(trainingActive||moving>.08){
-   const target=trainingActive?Math.atan2(bagCenter.x-player.position.x,bagCenter.z-player.position.z):
+   const sparTarget=ringSession&&shadowMode.position?shadowMode.position:bagCenter;
+   const target=trainingActive?Math.atan2(sparTarget.x-player.position.x,sparTarget.z-player.position.z):
     Math.atan2(player.position.x-oldX,player.position.z-oldZ);
    player.rotation.y=turnToward(player.rotation.y,target,dt,trainingActive?17:9+Math.min(moving,10)*.35);
   }
@@ -827,7 +835,7 @@ function update(dt){
    }
   }
   updateBag(dt,boxing.strike);
-  if(trainingActive&&bagRound.advance(dt)){gameAudio.emit('bell');observeReward('bag',bagRound.snapshot());logActivity('bag',bagRound.hits,bagRound.snapshot());}
+  if(trainingActive&&!ringSession&&bagRound.advance(dt)){gameAudio.emit('bell');observeReward('bag',bagRound.snapshot());logActivity('bag',bagRound.hits,bagRound.snapshot());}
  }
 }
 function render(dt){
