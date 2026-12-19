@@ -17,8 +17,8 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
   const scene=new THREE.Scene();
   scene.background=new THREE.Color(0x9daeb6);
   scene.fog=new THREE.Fog(0x9daeb6,145,285);
-  scene.add(new THREE.HemisphereLight(0xe6f1e9,0x767368,1.8));
-  const daylight=new THREE.DirectionalLight(0xffe8ca,1.35);
+  scene.add(new THREE.HemisphereLight(0xffdfb2,0x393b27,.85));
+  const daylight=new THREE.DirectionalLight(0xffc487,.65);
   daylight.position.set(-30,40,35);scene.add(daylight);
   const warm=new THREE.PointLight(0xffd9a4,95,85,2);
   warm.position.set(5,13,-7);scene.add(warm);
@@ -54,11 +54,11 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
    }
    const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=maxAnisotropy;return t;
   }
-  const concrete=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#9c8a72',false,true),roughness:.96});
-  const wall=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#d0cec7'),roughness:.92});
-  const blue=material(0x243d50,.65),dark=material(0x303a3b,.7),glass=new THREE.MeshStandardMaterial({color:0x8ba9ad,roughness:.18,metalness:.12,transparent:true,opacity:.3,side:THREE.DoubleSide});
-  const wood=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#76563a',true),roughness:.86});
-  const oakTexture=surfaceTexture('#ac7540',true);
+  const concrete=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#63584a',false,true),roughness:.96});
+  const wall=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#383c32'),roughness:.92});
+  const blue=material(0x343e29,.65),dark=material(0x151916,.7),glass=new THREE.MeshStandardMaterial({color:0x8ba9ad,roughness:.18,metalness:.12,transparent:true,opacity:.3,side:THREE.DoubleSide});
+  const wood=new THREE.MeshStandardMaterial({color:0xffffff,map:surfaceTexture('#503626',true),roughness:.86});
+  const oakTexture=surfaceTexture('#70472c',true);
   const plankCanvas=oakTexture.image;
   const plankContext=plankCanvas.getContext('2d');
   for(let row=0;row<22;row++){
@@ -70,14 +70,14 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
    plankContext.fillRect((row*157)%510,y,1.5,23);
   }
   const hardwood=new THREE.MeshStandardMaterial({map:oakTexture,roughness:.67});
-  const paintedTimber=new THREE.MeshStandardMaterial({map:surfaceTexture('#ceccc3',true),roughness:.91});
-  const blueGray=material(0x627c91);
+  const paintedTimber=new THREE.MeshStandardMaterial({map:surfaceTexture('#3c382d',true),roughness:.91});
+  const blueGray=material(0x414b32);
   const blackTrim=material(0x242423);
-  const galvanized=material(0x88959b,.32,.57);
-  const diffuser=new THREE.MeshStandardMaterial({color:0xffefdd,emissive:0xffe9c9,emissiveIntensity:1.1,roughness:.55});
+  const galvanized=material(0x343a33,.32,.57);
+  const diffuser=new THREE.MeshStandardMaterial({color:0xffd19a,emissive:0xffa94f,emissiveIntensity:1.1,roughness:.55});
   function osbTexture(){
    const c=document.createElement('canvas');c.width=512;c.height=512;
-   const ctx=c.getContext('2d');ctx.fillStyle='#b28a5c';ctx.fillRect(0,0,512,512);
+   const ctx=c.getContext('2d');ctx.fillStyle='#705035';ctx.fillRect(0,0,512,512);
    for(let i=0;i<12500;i++){
     const x=random()*512,y=random()*512,w=2+random()*16,h=.6+random()*2.6;
     const tones=['rgba(58,38,22,.28)','rgba(225,190,139,.38)','rgba(139,91,49,.30)','rgba(244,218,177,.24)'];
@@ -86,7 +86,7 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
    const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=maxAnisotropy;return t;
   }
   const osb=new THREE.MeshStandardMaterial({color:0xffffff,map:osbTexture(),roughness:.92,side:THREE.DoubleSide});
-  const steel=material(0x414b4a,.42,.55),white=material(0xe0ddd5);
+  const steel=material(0x151916,.42,.55),white=material(0x292b25);
   const solidMeshes=[];
   const boxGeometry=new THREE.BoxGeometry(1,1,1);
   const beamGeometry=new THREE.CylinderGeometry(1,1,1,10);
@@ -380,7 +380,7 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
   }
   // Walk-in training ring, flush canvas with a rope opening on the front side.
   const ringX=27,ringZ=-13,ringHalf=9;
-  const canvasMat=material(0x29363e),ropeMat=material(0xe7e5df),redPad=material(0xb62935),bluePad=material(0x244d88);
+  const canvasMat=material(0x303b27),ropeMat=material(0xe7e5df),redPad=material(0xb62935),bluePad=material(0x244d88);
   box(19,.06,19,ringX,.03,ringZ,canvasMat);
   for(const dx of [-ringHalf,ringHalf])for(const dz of [-ringHalf,ringHalf]){
    solid(box(.45,4.5,.45,ringX+dx,2.25,ringZ+dz,dx<0?redPad:bluePad));
@@ -391,6 +391,12 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
    for(const dx of [-5.5,5.5])solid(box(7,.12,.12,ringX+dx,y,ringZ+ringHalf,ropeMat));
   }
   signLabel('BESUTO BOXING',ringX,5,ringZ-ringHalf,8,1);
+  const glow=new THREE.MeshStandardMaterial({color:0x8cff32,emissive:0x69ff19,emissiveIntensity:2.2,roughness:.45});
+  for(const x of [-ringHalf,ringHalf])for(const z of [-ringHalf,ringHalf])box(.48,.12,.48,ringX+x,4.48,ringZ+z,glow);
+  for(const x of [-15.5,-6.5,4])box(7,.12,.12,x,9.35,facade-.35,glow);
+  for(const x of [-34,-12,12,34])for(const z of [-21,-7,7,21])pointLight(x,H-3,z,55);
+  for(const x of [ringX-5,ringX+5])pointLight(x,9,ringZ,100);
+  signLabel('ベスト · 訓練場',ringX,6.5,ringZ-ringHalf,9,1.2,'#9aff55','rgba(12,17,12,.95)');
   // Roof structure remains open to view; no solid false ceiling.
 
   scene.updateMatrixWorld(true);
