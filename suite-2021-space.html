@@ -227,6 +227,16 @@ const boxing=new Boxing();
 const shadowMode=new ShadowMode();
 const shadowFighter=createCharacter(THREE);
 const shadowRoot=shadowFighter.root;
+let shadowAuthored=null,shadowOutfit=null,shadowLoading=null;
+async function syncShadowOutfit(){
+ const id=activeHeadwear??travelState.headwear;
+ if(shadowOutfit===id||shadowLoading===id)return;
+ shadowLoading=id;
+ try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs');const response=await fetch('./assets/besuto/'+outfitAsset(id));if(!response.ok)throw Error('Shadow outfit unavailable');const model=await loadAuthoredBesuto(THREE,await response.blob());if(shadowLoading!==id)return;
+ model.root.traverse(n=>{if(n.isMesh)n.material=new THREE.MeshBasicMaterial({color:0x111b16,transparent:true,opacity:.88,side:THREE.DoubleSide});});
+ if(shadowAuthored)scene.remove(shadowAuthored.root);shadowAuthored=model;shadowOutfit=id;model.root.visible=false;scene.add(model.root);
+ }catch(e){console.warn('Shadow model:',e);}finally{if(shadowLoading===id)shadowLoading=null;}
+}
 const shadowMaterial=new THREE.MeshBasicMaterial({color:0x182925,transparent:true,opacity:.78});
 shadowRoot.traverse(node=>{
  if(!node.isMesh)return;
@@ -234,7 +244,7 @@ shadowRoot.traverse(node=>{
 });
 shadowRoot.visible=false;
 scene.add(shadowRoot);
-function stopShadow(){shadowMode.stop();shadowRoot.visible=false;document.querySelector('#shadowToggle').setAttribute('aria-pressed','false');}
+function stopShadow(){shadowMode.stop();shadowRoot.visible=false;if(shadowAuthored)shadowAuthored.root.visible=false;document.querySelector('#shadowToggle').setAttribute('aria-pressed','false');}
 let ringSession=false,wasInRing=false;
 function inRing(p){return support==='ground'&&Math.abs(p.x-27)<8.4&&Math.abs(p.z+13)<8.4;}
 function shadowOccupancy(p){
@@ -245,6 +255,7 @@ function shadowOccupancy(p){
 function toggleShadow(){
  if(shadowMode.active){stopShadow();return;}
  if(!startupReady||artTest||travelling||mode!=='boxing')return;
+ syncShadowOutfit();
  if(!shadowMode.start(player.position,player.rotation.y,shadowOccupancy)||!shadowOccupancy(shadowMode.position)){stopShadow();return;}
  shadowRoot.position.set(shadowMode.position.x,shadowMode.position.y,shadowMode.position.z);shadowRoot.rotation.y=Math.atan2(player.position.x-shadowMode.position.x,player.position.z-shadowMode.position.z);shadowRoot.visible=true;document.querySelector('#shadowToggle').setAttribute('aria-pressed','true');
 }
@@ -404,7 +415,7 @@ function renderWardrobe(){
 }
 let fashionBusy=false,fashionSession=0;
 function refreshFashion(){const list=document.querySelector('#fashionCollection');list.replaceChildren();for(const outfit of COLLECTION){const button=document.createElement('button');button.type='button';button.dataset.outfit=outfit.id;button.disabled=fashionBusy||!authored;button.setAttribute('aria-pressed',String(activeHeadwear===outfit.id));const name=document.createElement('strong');name.textContent=outfit.title+(activeHeadwear===outfit.id?' · Wearing':'');const detail=document.createElement('small');detail.textContent=outfit.description;button.append(name,detail);button.onclick=()=>selectFashion(outfit.id);list.append(button);}}
-async function selectFashion(id){if(mode!=='wardrobe'||fashionBusy||!outfitAsset(id)||id===activeHeadwear)return;fashionBusy=true;const session=fashionSession;refreshFashion();const status=document.querySelector('#fashionStatus');status.textContent='Loading outfit…';try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs');const response=await fetch('./assets/besuto/'+outfitAsset(id));if(!response.ok)throw Error('Asset unavailable');const next=await loadAuthoredBesuto(THREE,await response.blob());if(mode!=='wardrobe'||session!==fashionSession){status.textContent='Outfit change cancelled.';return;}const previous=authored;syncVisual(next);next.setGloveColor(progress.reward()?.color);next.root.visible=previous.root.visible;scene.add(next.root);artStyles.setCharacter(next.root);authored=next;activeHeadwear=id;scene.remove(previous.root);const url=new URL(location.href);url.searchParams.set('headwear',id);history.replaceState(null,'',url.href);status.textContent='Outfit equipped.';gameAudio.emit('ui');}catch{status.textContent='Could not load outfit. Your current outfit is unchanged.';}finally{fashionBusy=false;refreshFashion();}}
+async function selectFashion(id){if(mode!=='wardrobe'||fashionBusy||!outfitAsset(id)||id===activeHeadwear)return;fashionBusy=true;const session=fashionSession;refreshFashion();const status=document.querySelector('#fashionStatus');status.textContent='Loading outfit…';try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs');const response=await fetch('./assets/besuto/'+outfitAsset(id));if(!response.ok)throw Error('Asset unavailable');const next=await loadAuthoredBesuto(THREE,await response.blob());if(mode!=='wardrobe'||session!==fashionSession){status.textContent='Outfit change cancelled.';return;}const previous=authored;syncVisual(next);next.setGloveColor(progress.reward()?.color);next.root.visible=previous.root.visible;scene.add(next.root);artStyles.setCharacter(next.root);authored=next;activeHeadwear=id;syncShadowOutfit();scene.remove(previous.root);const url=new URL(location.href);url.searchParams.set('headwear',id);history.replaceState(null,'',url.href);status.textContent='Outfit equipped.';gameAudio.emit('ui');}catch{status.textContent='Could not load outfit. Your current outfit is unchanged.';}finally{fashionBusy=false;refreshFashion();}}
 function refreshWardrobe(){
  refreshFashion();
  const list=document.querySelector('#wardrobeRewards');list.replaceChildren();
@@ -831,7 +842,7 @@ function update(dt){
    if(opponent){
     shadowRoot.position.set(opponent.position.x,opponent.position.y,opponent.position.z);
     shadowRoot.rotation.y=opponent.yaw;
-    shadowFighter.animate(dt,opponent.speed,true,opponent.strike,opponent.guard,opponent.slip,'orthodox',false,false);
+    if(shadowAuthored&&shadowOutfit===(activeHeadwear??travelState.headwear)){shadowRoot.visible=false;shadowAuthored.root.visible=true;shadowAuthored.root.position.copy(shadowRoot.position);shadowAuthored.root.rotation.y=opponent.yaw;shadowAuthored.animate(dt,opponent.speed,{active:true,strike:opponent.strike,guard:opponent.guard,slip:opponent.slip,stance:'orthodox'});}else{shadowRoot.visible=true;if(shadowAuthored)shadowAuthored.root.visible=false;shadowFighter.animate(dt,opponent.speed,true,opponent.strike,opponent.guard,opponent.slip,'orthodox',false,false);}
    }
   }
   updateBag(dt,boxing.strike);
