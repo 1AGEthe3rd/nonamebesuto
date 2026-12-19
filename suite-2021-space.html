@@ -194,10 +194,10 @@ let artTest, authored, activeHeadwear, travelling=false, travelReady=false;
 const travelState=besutoTravelState(location.search);
 const routeParams=new URLSearchParams(location.search);
 const arrivedFromHQ1=routeParams.get('from')==='hq1'&&routeParams.get('venue')==='hq1-nnb-gym';
-const storefront={x:19,z:28.75};
+const storefront={x:20.5,z:28.75};
 function nearExit(){
  return travelReady&&support==='ground'&&mode==='explore'&&
-  Math.hypot(player.position.x-storefront.x,player.position.z-storefront.z)<3.6;
+  Math.abs(player.position.x-storefront.x)<3.5&&Math.abs(player.position.z-storefront.z)<4.5;
 }
 addEventListener('pageshow',()=>{travelling=false;document.querySelector('#travelFade').hidden=true;});
 
