@@ -7,7 +7,7 @@
 #introTop { margin:0 0 13px; animation:wordIn 1.2s 11s both; }
 #introBottom { margin:13px 0 0; animation:wordIn 1.2s 11s both; }
 #introRunner { animation:runnerEnter 10s cubic-bezier(.17,.76,.32,1) both; }
-#introRunPose { transform-box:fill-box; transform-origin:50% 75%; animation:runnerStride .42s ease-in-out infinite; }
+#introRunPose { transform-box:fill-box; transform-origin:50% 75%; animation:runnerStride .5s ease-in-out 20; }
 #introLeft { animation:slideLeft 1.4s 10s both; }
 #introRight { animation:slideRight 1.4s 10s both; }
 #startup[data-phase="fade"] #introLockup { animation:logoOut .45s ease both; }
@@ -25,3 +25,16 @@
 @media(prefers-reduced-motion:reduce){#introTop,#introBottom,#introRunner,#introRunPose,#introLeft,#introRight,#startup[data-phase="fade"] #introLockup,#startup[data-phase="reveal"]{animation:none}}
 
 #startup[data-phase='hold'] #introRunPose,#startup[data-phase='fade'] #introRunPose,#startup[data-phase='reveal'] #introRunPose{animation:none}
+
+/* Articulate the original glyph, not a replacement silhouette. */
+#introRunnerBody { animation:glyphRun .5s linear 20; }
+#introRunnerHead { animation:headRun .5s ease-in-out 20; }
+@keyframes glyphRun {
+ 0%,100% { d:path("M552 523 H747 L761 521 L782 538 C759 590 736 630 710 658 L818 759 L789 784 L689 683 C649 726 599 757 550 783 L526 757 C625 702 704 631 741 558 H552 Z"); }
+ 25% { d:path("M590 494 H747 L761 521 L782 538 C759 590 736 630 710 658 L778 721 L751 745 L689 683 C650 720 612 686 583 728 L555 709 C625 702 704 631 741 558 H590 Z"); }
+ 50% { d:path("M565 535 H747 L761 521 L782 538 C759 590 736 630 710 658 L606 770 L579 747 L689 683 C735 712 788 733 830 760 L808 787 C625 702 704 631 741 558 H565 Z"); }
+ 75% { d:path("M610 504 H747 L761 521 L782 538 C759 590 736 630 710 658 L646 722 L617 701 L689 683 C730 719 755 697 797 736 L775 763 C625 702 704 631 741 558 H610 Z"); }
+}
+@keyframes headRun { 0%,100%{transform:translate(0,0)} 25%,75%{transform:translate(4px,-12px)} 50%{transform:translate(-3px,3px)} }
+@media(prefers-reduced-motion:reduce){#introRunnerBody,#introRunnerHead{animation:none}}
+#startup:not([data-phase='intro']) #introRunnerBody,#startup:not([data-phase='intro']) #introRunnerHead{animation:none}
