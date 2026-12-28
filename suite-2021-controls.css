@@ -92,3 +92,6 @@ body.touch-active #training, body.touch-active #context { display: none; }
 #signalActions{flex-wrap:wrap}#peoplePanel{max-height:75dvh;overflow:auto}#coachStoryPanel{overscroll-behavior:contain}
 
 #fashionCollection{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#fashionCollection button{display:flex;flex-direction:column;gap:4px;text-align:left;min-width:0;padding:8px}#fashionCollection button[aria-pressed=true]{outline:2px solid #1bfd9c}#fashionCollection small{font-size:11px}#wardrobePanel h3{font-size:13px;margin:8px 0}#fashionStatus{font-size:12px;min-height:16px}@media(max-width:420px){#fashionCollection{grid-template-columns:1fr}}
+#athleticActions {position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:5px;bottom:var(--bottom)}
+#touchControls #athleticActions button {position:static;min-height:44px;font-size:11px;padding:6px;opacity:.75}
+@media(max-width:350px){#athleticActions{bottom:calc(var(--bottom) + var(--stick) + 4px)}}

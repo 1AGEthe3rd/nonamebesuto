@@ -31,9 +31,8 @@ export class Boxing {
     this.strike.time += elapsed;
     if (this.strike.time < this.strike.duration) return;
     const next = this.queued;
-    const remainder = this.strike.time - this.strike.duration;
     this.reset();
-    if (next) { this.punch(next); this.strike.time = remainder; }
+    if (next) this.punch(next); // Preserve frame zero for the next anticipation pose.
   }
 }
 

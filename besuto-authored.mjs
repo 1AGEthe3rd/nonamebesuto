@@ -25,6 +25,19 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     throw new Error('Export a skinned mesh with an armature.');
   }
 
+  // Blender samples every joint even when a translation or scale never
+  // leaves bind pose. Drop a channel only if *every* clip leaves it there.
+  const animated=new Set();
+  const rest=new Map();
+  gltf.scene.traverse(node=>{
+    if(!node.isBone)return;
+    for(const property of ['position','scale'])rest.set(node.name+'.'+property,node[property].toArray());
+  });
+  for(const clip of gltf.animations)for(const track of clip.tracks){
+    const bind=rest.get(track.name);
+    if(!bind||track.values.some((v,i)=>Math.abs(v-bind[i%3])>1e-6))animated.add(track.name);
+  }
+  for(const clip of gltf.animations)clip.tracks=clip.tracks.filter(t=>animated.has(t.name));
   const clips = ['Idle', 'Walk', 'Run'].map(name => {
     const clip = THREE.AnimationClip.findByName(gltf.animations, name);
     if (!clip || clip.duration <= 0 || !clip.tracks.length) {
@@ -102,22 +115,46 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     position:root.worldToLocal(worldPos(leg.hand)),
     rotation:root.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(leg.hand.getWorldQuaternion(new THREE.Quaternion()))
   })):[];
+  const face=meshes.filter(m=>m.morphTargetDictionary);
+  let blinkAt=2.4,life=0,focus=0,poseWeight=0,lastPose='rest',accel=0,previousSpeed=0;
+  function expression(dt,state){
+    life+=dt;
+    if(life>blinkAt+.2)blinkAt=life+2.3+1.45*(1+Math.sin(life*7.11));
+    const a=state?.performance;
+    const blink=Math.max(0,1-Math.abs(life-blinkAt)/.092);
+    const gaze=Math.sin(life*.81)*.48+Math.tanh(6*Math.sin(life*1.42))*.32;
+    focus+=((state?.active?1:0)-focus)*(1-Math.exp(-dt*6));
+    const smile=state?.athletic?.mood==='accomplished'?state.athletic.reaction:0;
+    const shut=Math.max(blink,.46*smile,a?.pose==='breathe'?a.weight:0,a?.pose==='nod'?.64*a.weight:0);
+    const values={Blink:shut,Left:Math.max(0,-gaze)*(1-focus)*(1-shut),Right:Math.max(0,gaze)*(1-focus)*(1-shut),
+      Focus:focus*(1-smile),Lift:smile||(a&&['study','scratch','nod'].includes(a.pose)?a.weight:0)};
+    for(const m of face)for(const key in values){
+      const index=m.morphTargetDictionary[key];
+      if(index!==undefined)m.morphTargetInfluences[index]=values[key];
+    }
+  }
   let animationHip=hips?.position.clone();
   let phase=0,walkWeight=0,stepContacts=[],turnLean=0;
   const plants=[null,null];
   const travel=vec(0,0,1);
-  let stanceWeight=0,slipWeight=0,rhythm=0;
+  let stanceWeight=0,slipWeight=0,rhythm=0,leadBias=-1;
+  const pivot=[0,0];
 
-  function poseWalk(dt,speed,state){
+  function prepareGait(dt,speed,state){
     if(!gaitReady)return;
     const meters=Math.max(0,speed)/unitsPerMeter;
     const tracking=Number.isFinite(state?.travelX)&&Number.isFinite(state?.travelZ);
     const distance=tracking?Math.hypot(state.travelX,state.travelZ)/unitsPerMeter:meters*dt;
     const fighting=!!state?.active;
+    const act=state?.performance;
+    const breath=Math.sin(life*1.61+.42*Math.sin(life*.47))*(act?.pose==='breathe'?2.2:1);
+    const stepSide=act?.step??0;
+    accel+=((meters-previousSpeed)/Math.max(.001,dt)-accel)*(1-Math.exp(-dt*9));
+    previousSpeed=meters;
     const moving=meters>.035;
     const run=THREE.MathUtils.smoothstep(meters,1.55,4.5);
     const blend=1-Math.exp(-dt*20);
-    stanceWeight+=((fighting?1:0)-stanceWeight)*blend;
+    stanceWeight+=((fighting?(act?.training?act.weight:1):0)-stanceWeight)*blend;
     walkWeight+=((moving?1:0)-walkWeight)*blend;
     if(tracking&&moving&&distance>0){
       travel.set(state.travelX,0,state.travelZ).normalize()
@@ -130,22 +167,37 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     if(fighting)cycle.length*=.81;
     const previous=phase;
     phase=advanceWalk(phase,distance,cycle);
-    if(!fighting&&speed>.7&&walkWeight>.35){
+    if(!fighting&&!state?.jump&&speed>.7&&walkWeight>.35){
       for(const side of contactSides(previous,phase))stepContacts.push({side,speed});
     }
+    // The imported clip and the IK solver sample the same contact phase.
+    for(let i=1;i<=2;i++){
+      actions[i].paused=true;
+      actions[i].time=phase*clips[i].duration;
+    }
+    return {meters,tracking,fighting,act,breath,stepSide,moving,run,cycle};
+  }
+  function poseWalk(dt,speed,state,gait){
+    if(!gait)return;
+    const {meters,tracking,fighting,act,breath,stepSide,moving,run,cycle}=gait;
     const upper=upperBodyPose(phase,meters,state?.turnRate??0);
     turnLean+=(upper.turnLean-turnLean)*(1-Math.exp(-dt*10));
     const beat=phase*Math.PI*2;
-    const lead=state?.stance==='southpaw'?1:-1;
+    const nextLead=state?.stance==='southpaw'?1:-1;
+    leadBias+=(nextLead-leadBias)*(1-Math.exp(-dt*10));
+    const lead=leadBias;
+    const sport=state?.athletic;
+    const feint=sport?.feint??0;
+    const roll=sport?.roll??0;
     slipWeight+=((fighting?state.slip||0:0)-slipWeight)*(1-Math.exp(-dt*15));
     rhythm+=dt*6.7;
     const {turn,drive,load,side:hand}=punchMotion(state?.strike);
-    const dip=.145*Math.abs(slipWeight)+(state?.strike?.rise?.085:.026)*load;
+    const dip=(state?.crouch??0)*.26+roll*.15+.025*feint+(act?.duck??0)*.11+.145*Math.abs(slipWeight)+(state?.strike?.rise?.085:.026)*load;
     const bounce=.014*Math.sin(rhythm)*stanceWeight*(1-drive);
     const reach=cycle.length*cycle.stance*.5;
     const drop=reach*reach/(2*.8)*(.58+.42*Math.cos(2*beat));
-    const shift=vec(-.018*Math.sin(beat)*walkWeight+.065*slipWeight-.035*hand*drive,
-      -.014-.078*stanceWeight-drop*walkWeight-dip+bounce,.062*drive);
+    const shift=vec(-.018*Math.sin(beat)*walkWeight+.065*slipWeight-.035*hand*drive+.07*stepSide+.013*Math.sin(life*.94)*(1-walkWeight),
+      -.014-.078*stanceWeight-drop*walkWeight-dip+bounce+.005*breath+(state?.jump??0),.062*drive+.031*feint);
     hips.position.copy(hips.parent.worldToLocal(worldPos(hips).add(
       root.localToWorld(shift).sub(root.localToWorld(vec())))));
     hips.updateMatrixWorld(true);
@@ -160,19 +212,36 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       bone.updateMatrixWorld(true);
     }
     localOffset(hips,0,turn*.38,0,1);
-    const twist=-lead*.26*stanceWeight;
-    const lean=.01+.07*run+.09*stanceWeight;
+    const twist=-lead*(.26+.13*feint)*stanceWeight;
+    const lean=.23*(state?.crouch??0)+.16*roll+.009*breath+THREE.MathUtils.clamp(accel*.009,-.09,.13)+.01+.07*run+.09*stanceWeight;
     localOffset(chest,lean+upper.chestPitch+.17*Math.abs(slipWeight)+.06*drive,twist+upper.chestYaw+turn*.62,upper.chestRoll+turnLean-.23*slipWeight,1);
     localOffset(head,-lean*.72,upper.headYaw-twist*.8-turn*.82,-upper.chestRoll*.7-turnLean*.5,1);
+    if(sport?.reaction){
+      const good=sport.mood==='accomplished';
+      const beat=sport.reaction*Math.sin(life*(good?7:13));
+      localOffset(head,good?.12*beat:0,good?0:.16*beat,0,1);
+    }
+    const nod=act?.pose==='nod'?act.weight*Math.sin(act.time*5)*.115:0;
+    localOffset(head,nod,.12*Math.sin(life*.79)*(1-stanceWeight)*(1-walkWeight),0,1);
+    chest.scale.set(1+breath*.008,1,1+breath*.014);
     if(boxingReady){
       // Direct segment angles keep the elbow close even as the shoulder turns.
       for(let i=0;i<arms.length;i++){
         const arm=arms[i],side=i===0?-1:1;
         const angles=armAngles(phase+i*.5,meters,walkWeight*travel.z);
+        const gather=(state?.jump??0)*1.12+(state?.crouch??0)*.44;
+        angles.upper+=gather*.45;
+        angles.fore+=gather*1.25;
         function swing(bone,child,angle,out){
           const origin=root.worldToLocal(worldPos(bone));
           const target=origin.add(vec(side*out,-Math.cos(angle),Math.sin(angle)));
+          const authored=state?.flight?bone.quaternion.clone():null;
           aimBone(bone,child,root.localToWorld(target));
+          // Preserve the keyed follow-through on takeoff and the landing catch.
+          if(state?.flight){
+            bone.quaternion.slerp(authored,.7*Math.sin(Math.PI*state.flight/.68));
+            bone.updateMatrixWorld(true);
+          }
         }
         swing(arm.upper,arm.fore,angles.upper,.17);
         swing(arm.fore,arm.hand,angles.fore,.045-.17*run);
@@ -186,12 +255,21 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       const side=i===0?-1:1;
       target.x+=side*(-.037-.026*walkWeight+.105*stanceWeight);
       target.z+=side*lead*(.16*stanceWeight);
+      // Step through a lead switch instead of teleporting the feet.
+      const switchPhase=(lead*nextLead+1)/2;
+      const swingPhase=side===nextLead?switchPhase*1.65:(switchPhase-.39)*1.65;
+      if(swingPhase>0&&swingPhase<1)target.y+=.086*Math.sin(swingPhase*Math.PI)*stanceWeight;
+      pivot[i]+=((side===hand?turn*.48:0)-pivot[i])*(1-Math.exp(-dt*23));
       target.addScaledVector(travel,step.forward*walkWeight);
-      target.y+=step.lift*walkWeight;
+      target.x+=stepSide*(side*stepSide>0?.145:.065);
+      const air=state?.jump??0;
+      target.y+=step.lift*walkWeight+air*(side<0?1.44:1.17);
+      target.z+=air*(side<0?.29:-.30);
+      if(stepSide*side>0)target.y+=Math.sin(Math.abs(stepSide)*Math.PI)*.065;
       const worldTarget=root.localToWorld(target);
       // Hold the planted ankle in world space through acceleration and pivots.
       // Release on toe-off or a sharp reversal beyond the leg's reach.
-      if(tracking&&moving&&step.planted){
+      if(tracking&&moving&&step.planted&&!state?.jump){
         const anchor=plants[i];
         if(anchor&&anchor.distanceTo(worldTarget)<.19*unitsPerMeter){
           worldTarget.x=anchor.x;worldTarget.z=anchor.z;
@@ -209,9 +287,9 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       // Knees bend forward. Reuse the stable two-bone solver used for gloves.
       const pole=root.localToWorld(vec(rest.position.x*1.55,.48,.65));
       solveLimb(leg,worldTarget,pole);
-      const roll=new THREE.Quaternion().setFromAxisAngle(vec(1,0,0),step.roll*walkWeight);
+      const roll=new THREE.Quaternion().setFromAxisAngle(vec(1,0,0),step.roll*walkWeight+air*(side<0?.24:.77));
       const wanted=orientation.clone().multiply(roll).multiply(rest.rotation);
-      if(side===hand)wanted.premultiply(new THREE.Quaternion().setFromAxisAngle(vec(0,1,0),turn*.48));
+      if(pivot[i])wanted.premultiply(new THREE.Quaternion().setFromAxisAngle(vec(0,1,0),pivot[i]));
       const local=leg.hand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(wanted);
       leg.hand.quaternion.copy(local);
       leg.hand.updateMatrixWorld(true);
@@ -223,6 +301,31 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
   phoneScreen.position.z=.005;phone.add(phoneBody,phoneScreen);phone.visible=false;root.add(phone);
   let idleTime=0,idleWeight=0;
   function poseSignatureIdle(dt,speed,state){
+    const act=state?.performance;
+    if(act&&!Number.isFinite(state.signatureTime)){
+      phone.visible=false;
+      const pose=state.poised?'compose':act.pose;
+      const targetWeight=state.poised?1:act.training?0:act.weight;
+      if(targetWeight>0)lastPose=pose;
+      poseWeight+=(targetWeight-poseWeight)*(1-Math.exp(-dt*13));
+      if(!boxingReady||poseWeight<.001)return;
+      for(let i=0;i<2;i++){
+        const side=i?1:-1,arm=arms[i],w=Math.sin(life*2.4)*.018;
+        let point,pole=vec(side*.34,1.04,-.08);
+        switch(lastPose){
+          case 'compose':point=vec(side*.074,1.017+i*.065,-.245);pole=vec(side*.41,1.12,-.32);break;
+          case 'study':point=i?vec(.024,1.435,.224):vec(.074,1.15,.25);break;
+          case 'fold':point=vec(-side*.17,1.255+i*.098,.205);break;
+          case 'gloves':point=vec(side*.102,1.31+side*w,.365);break;
+          case 'scratch':if(i)point=vec(.175,1.66,-.175);pole=vec(.6,1.61,.13);break;
+          case 'loosen':point=i?vec(-.23,1.41,.335):vec(.092,1.345,.385);break;
+          case 'recover':point=vec(side*.17,.90,.23);break;
+          case 'nod':if(!i)point=vec(-.23,1.27+w,.25);break;
+        }
+        if(point)solveLimb(arm,worldPos(arm.hand).lerp(root.localToWorld(point),poseWeight),root.localToWorld(pole));
+      }
+      return;
+    }
     const eligible=speed<.12&&!state?.active&&!state?.strike;
     idleTime=eligible?idleTime+dt:0;
     const directed=eligible&&Number.isFinite(state?.signatureTime);
@@ -267,21 +370,29 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
   let trainingBlend = 0;
   let gaitSpeed = 0;
   function poseBoxing(dt, state) {
-    trainingBlend += ((state?.active && boxingReady ? 1 : 0)-trainingBlend)*(1-Math.exp(-dt*22));
+    trainingBlend += ((state?.active && boxingReady ? (state.performance?.training?state.performance.weight:1) : 0)-trainingBlend)*(1-Math.exp(-dt*22));
     if (!boxingReady || trainingBlend < .002) return;
-    root.updateMatrixWorld(true);
     const motion=punchMotion(state?.strike);
     const lead=state?.stance==='southpaw'?1:0;
     for (let i=0;i<arms.length;i++) {
       const arm=arms[i], side=i===0?-1:1;
       const {x,y,z,elbow}=glovePose(i,lead,state,motion);
-      const target=root.localToWorld(vec(x+.15*slipWeight,y-.16*Math.abs(slipWeight),z));
+      const duck=.23*(state?.crouch??0)+.16*(state?.athletic?.roll??0);
+      const fake=i===lead?state?.athletic?.feint??0:0;
+      const target=root.localToWorld(vec(x+.15*slipWeight,y-.16*Math.abs(slipWeight)-duck,z+.125*fake));
       target.lerp(worldPos(arm.hand),1-trainingBlend);
       solveLimb(arm,target,root.localToWorld(vec(side*elbow,.92+(state?.strike?.arc&&state.strike.side===i?.46*motion.drive:0),.07)));
     }
   }
   const mixer = new THREE.AnimationMixer(gltf.scene);
   const actions = clips.map(clip => mixer.clipAction(clip));
+  const layers=['Compose','Study','Loosen','Guard','Spring'].flatMap(name=>{
+    const clip=THREE.AnimationClip.findByName(gltf.animations,name);
+    if(!clip)return [];
+    const action=mixer.clipAction(clip).play().setEffectiveWeight(0);
+    if(name!=='Guard'){action.setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;}
+    return [{name,action,weight:0}];
+  });
   const weights = [1, 0, 0];
   actions.forEach((action, i) => action.play().setEffectiveWeight(weights[i]));
   return {
@@ -289,12 +400,13 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     setGloveColor(color){for(const [material,original] of gloveMaterials){if(color==null)material.color.copy(original);else material.color.setHex(color);}return gloveMaterials.size;},
     gearState(){return {materials:gloveMaterials.size,colors:[...gloveMaterials.keys()].map(m=>m.color.getHex())};},
     takeFootsteps(){return stepContacts.splice(0);},
-    resetGait(){phase=0;walkWeight=0;stepContacts=[];turnLean=0;plants.fill(null);travel.set(0,0,1);stanceWeight=slipWeight=rhythm=0;},
+    resetGait(){phase=0;walkWeight=0;stepContacts=[];turnLean=0;plants.fill(null);travel.set(0,0,1);stanceWeight=slipWeight=rhythm=0;leadBias=-1;pivot.fill(0);
+      gaitSpeed=poseWeight=trainingBlend=idleWeight=idleTime=accel=previousSpeed=0;
+      for(const layer of layers){layer.weight=0;layer.action.reset().setEffectiveWeight(0);}},
     gaitState(){return {phase,weight:walkWeight,feet:legs.map(leg=>leg.hand?root.worldToLocal(worldPos(leg.hand)).toArray():null)};},
     glovePosition(side, target) {
       const arm=arms[side];
       if (!boxingReady || !arm) return false;
-      root.updateMatrixWorld(true);
       const wrist=worldPos(arm.hand);
       const direction=wrist.clone().sub(worldPos(arm.fore)).normalize();
       target.copy(wrist).addScaledVector(direction,.055*unitsPerMeter);
@@ -319,6 +431,20 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       for (const resource of resources) resource.dispose();
     },
     animate(dt, speed, training) {
+      const act=training?.performance;
+      if(act?.training)training={...training,active:true,strike:act.strike,slip:act.slip};
+      expression(dt,training);
+      const clip=training?.flight?'Spring':training?.active?'Guard':training?.poised?'Compose':
+        ({compose:'Compose',study:'Study',loosen:'Loosen',gloves:'Study',recover:'Study'})[act?.pose];
+      let total=0;
+      for(const layer of layers){
+        const playing=training?.flight||training?.poised||(training?.active&&!act?.training);
+        const goal=clip===layer.name?(playing?1:act?.weight??1):0;
+        if(goal>0&&layer.weight<.001)layer.action.reset().play();
+        layer.weight+=(goal-layer.weight)*(1-Math.exp(-dt*7));
+        layer.action.setEffectiveWeight(layer.weight);
+        total+=layer.weight;
+      }
       stepContacts.length=0;
       gaitSpeed += (Math.max(0,speed)-gaitSpeed)*(1-Math.exp(-dt*10));
       const walk = Math.min(gaitSpeed / 3.8, 1);
@@ -327,10 +453,9 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       const blend = 1 - Math.exp(-dt * 12);
       for (let i = 0; i < actions.length; i++) {
         weights[i] += (targets[i] - weights[i]) * blend;
-        actions[i].setEffectiveWeight(weights[i]);
+        actions[i].setEffectiveWeight(weights[i]*Math.max(0,1-total));
       }
-      actions[1].setEffectiveTimeScale(THREE.MathUtils.clamp(gaitSpeed / 5, .40, 1.35));
-      actions[2].setEffectiveTimeScale(THREE.MathUtils.clamp(gaitSpeed / 12.5, .65, 1.3));
+      const gait=prepareGait(dt,speed,training);
       // Restore animation values before mixing so an unchanged animation channel cannot retain our IK override.
       posedBones.forEach((bone,i)=>bone.quaternion.copy(animationQuaternions[i]));
       if(hips&&animationHip)hips.position.copy(animationHip);
@@ -339,7 +464,7 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
 
       posedBones.forEach((bone,i)=>animationQuaternions[i].copy(bone.quaternion));
       if(hips)animationHip.copy(hips.position);
-      poseWalk(dt,speed,training);
+      poseWalk(dt,speed,training,gait);
       poseSignatureIdle(dt,speed,training);
       poseBoxing(dt,training);
     },

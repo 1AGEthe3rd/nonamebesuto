@@ -144,10 +144,13 @@ def bone(name, start, end, parent=None):
 
 
 bone("Hips", (0,0,.72), (0,0,.91))
-bone("Chest", (0,0,.91), (0,0,1.29), "Hips")
-bone("Head", (0,0,1.29), (0,0,1.68), "Chest")
+bone("Spine", (0,0,.91), (0,0,1.05), "Hips")
+bone("Chest", (0,0,1.05), (0,0,1.245), "Spine")
+bone("Neck", (0,0,1.245), (0,0,1.29), "Chest")
+bone("Head", (0,0,1.29), (0,0,1.68), "Neck")
 for side, suffix in [(-1,"L"),(1,"R")]:
-    bone("UpperArm."+suffix, (side*.253,0,1.212),(side*.335,-.015,1.031),"Chest")
+    bone("Clavicle."+suffix,(side*.04,0,1.195),(side*.253,0,1.212),"Chest")
+    bone("UpperArm."+suffix, (side*.253,0,1.212),(side*.335,-.015,1.031),"Clavicle."+suffix)
     bone("Forearm."+suffix, (side*.335,-.015,1.031),(side*.383,-.035,.838),"UpperArm."+suffix)
     bone("Hand."+suffix, (side*.383,-.035,.838),(side*.40,-.049,.73),"Forearm."+suffix)
     bone("Thigh."+suffix, (side*.125,0,.77),(side*.153,.007,.49),"Hips")
@@ -261,6 +264,9 @@ def balaclava():
     volume("Drawcord lock",0,-.193,1.223,.016,.013,.023,binding,"Chest",.7)
 
 
+def face_depth(x,z):
+    return -mask_ry*sqrt(max(.04,1-(x/mask_rx)**2-((z-mask_center)/mask_rz)**2))
+
 def add_rainwear():
     shell = material("Military olive laminated rain shell", (.085,.113,.055), .43)
     binding = material("Rain shell tape and reinforcement", (.042,.059,.031), .68)
@@ -270,8 +276,6 @@ def add_rainwear():
     iris = material("Deep brown iris", (.126,.056,.024), .34)
     pupil = material("Eye pupil and eyebrows", (.012,.008,.006), .54)
 
-    def face_depth(x,z):
-        return -mask_ry*sqrt(max(.04,1-(x/mask_rx)**2-((z-mask_center)/mask_rz)**2))
 
     for side in [-1,1]:
         x=.103*side
@@ -516,6 +520,26 @@ for obj in rig.children:
     for vertex in obj.data.vertices:
         vertex.co = fighter_fit(vertex.co,region)
     obj.data.update()
+    # Curved facial patches stay on the mask surface as the lids meet.
+    if RAINWEAR and obj.name.startswith(("Visible eye","Brown iris","Pupil","Eye catchlight","Upper eyelid","Expressive eyebrow")):
+        obj.shape_key_add(name="Basis")
+        brow=obj.name.startswith("Expressive")
+        for key in (["Focus","Lift"] if brow else ["Blink"] + (["Left","Right"] if obj.name.startswith(("Brown iris","Pupil","Eye catchlight")) else [])):
+            shape=obj.shape_key_add(name=key)
+            for v in shape.data:
+                x,y,z=v.co
+                u=x/.49
+                h=(z-1.555)/.52+1.29
+                depth=face_depth(u,h)
+                if key=="Blink":
+                    h=1.612+.009*(abs(u)-.103)/.063 + .012*(h-1.612)
+                elif key=="Focus":
+                    h-=.025*(.17-abs(u))/.13
+                elif key=="Lift":
+                    h+=.016
+                else:
+                    u+=.016 if key=="Right" else -.016
+                v.co=(u*.49,y+.50*(face_depth(u,h)-depth),1.555+(h-1.29)*.52)
 
 bpy.context.view_layer.objects.active = rig
 bpy.ops.object.mode_set(mode="EDIT")
@@ -526,32 +550,107 @@ bpy.ops.object.mode_set(mode="OBJECT")
 
 rig.animation_data_create()
 bpy.context.scene.render.fps = 24
-for name, length, stride in [("Idle",60,0),("Walk",32,.41),("Run",22,.68)]:
+# Contact, compression, pass, lift, opposite contact, push, fold, reach.
+# Each row keys thigh, knee, ankle, humerus, elbow, hip drop and shoulder roll.
+cycles={
+    "Walk":[(.39,.16,-.22,-.25,.27,-.012,.044),
+            (.28,.32,-.035,-.19,.24,-.018,.064),
+            (.01,.16,.07,-.07,.29,.006,.022),
+            (-.18,.12,.06,.13,.38,.012,-.025),
+            (-.34,.17,.14,.22,.46,-.012,-.044),
+            (-.29,.53,.32,.18,.39,-.018,-.064),
+            (.09,.73,.24,.03,.33,.006,-.022),
+            (.41,.49,-.02,-.18,.29,.012,.025)],
+    "Run":[(.48,.32,-.14,-.48,.96,-.01,.095),
+           (.22,.63,.02,-.36,.82,-.026,.102),
+           (-.19,.45,.13,-.22,.89,.002,.034),
+           (-.50,.33,.36,.11,1.08,.026,-.067),
+           (-.57,.76,.55,.36,1.2,-.01,-.095),
+           (-.12,1.35,.44,.33,1.32,-.026,-.102),
+           (.55,1.42,.25,.055,1.24,.002,-.034),
+           (.82,.98,.06,-.34,1.05,.026,.067)]
+}
+
+def pose(name, x=0, y=0, z=0):
+    rig.pose.bones[name].rotation_euler=(x,y,z)
+
+for name,spacing in [("Idle",8),("Walk",4),("Run",3)]:
     action=bpy.data.actions.new(name)
     rig.animation_data.action=action
-    for frame in set(range(1,length+1,2)) | {1,length}:
-        phase=2*pi*(frame-1)/(length-1)
-        swing=sin(phase)
+    for k in range(9):
+        frame=1+k*spacing
         for b in rig.pose.bones:
             b.rotation_mode="XYZ"
             b.rotation_euler=(0,0,0)
             b.location=(0,0,0)
-        def pose(name, x=0, y=0, z=0):
-            rig.pose.bones[name].rotation_euler=(x,y,z)
-        pose("Chest", .085 if name=="Run" else .028,.041*swing*bool(stride),.028*swing)
-        pose("Head", -.025+.021*cos(phase), .04*sin(phase), -.020*swing)
-        rig.pose.bones["Hips"].location.y=(.008*cos(phase) if not stride else .018*(abs(swing)-.65))
-        for side,suffix in [(-1,"L"),(1,"R")]:
-            wave=side*swing
-            lift=max(0,wave)
-            pose("Thigh."+suffix,stride*wave)
-            pose("Shin."+suffix,-stride*1.15*lift)
-            pose("Boot."+suffix,stride*(.48*lift-.18*wave))
-            pose("UpperArm."+suffix,-stride*.82*wave,0,side*.038)
-            pose("Forearm."+suffix,-(.44 if name=="Run" else .15)-stride*.23*lift)
+        if name=="Idle":
+            phase=2*pi*k/8
+            pose("Chest",.028,0,.017*sin(phase))
+            pose("Head",-.025+.021*cos(phase),.04*sin(phase),-.016*sin(phase))
+            rig.pose.bones["Hips"].location.y=.005*cos(phase)
+            for suffix in ["L","R"]:
+                pose("Forearm."+suffix,-.15)
+        else:
+            cycle=cycles[name]
+            drop,roll=cycle[k%8][-2:]
+            rig.pose.bones["Hips"].location.y=drop
+            pose("Hips",0,-.55*roll,.25*roll)
+            pose("Spine",.035 if name=="Run" else .009,.47*roll,-.36*roll)
+            pose("Chest",.044 if name=="Run" else .013,.77*roll,.21*roll)
+            pose("Neck",-.025,-.52*roll,-.1*roll)
+            for side,suffix in [(-1,"L"),(1,"R")]:
+                thigh,knee,foot,arm,elbow,_,_=cycle[(k+(4 if side>0 else 0))%8]
+                pose("Clavicle."+suffix,arm*.115,0,-side*roll*.4)
+                pose("Thigh."+suffix,thigh)
+                pose("Shin."+suffix,-knee)
+                pose("Boot."+suffix,foot)
+                pose("UpperArm."+suffix,-arm,0,side*.038)
+                pose("Forearm."+suffix,-elbow)
         for b in rig.pose.bones:
             b.keyframe_insert("rotation_euler",frame=frame)
         rig.pose.bones["Hips"].keyframe_insert("location",frame=frame)
+    track=rig.animation_data.nla_tracks.new()
+    track.name=name
+    track.strips.new(name,1,action)
+    rig.animation_data.action=None
+    track.mute=True
+
+# Original performance keys at 24 fps. Values are spine pitch, rib twist,
+# neck pitch, head yaw, shoulder lift, and left/right arm reach in radians.
+gestures = {
+    "Spring":[(1,0,0,0,0,0,0,0),(3,.18,-.04,-.08,.03,-.06,-.31,-.36),
+              (7,-.09,.1,.015,-.06,.16,.85,.64),(10,-.04,.08,.03,-.05,.18,.91,.71),
+              (13,.035,0,.07,.04,.07,.42,.33),(16,.21,-.05,-.03,.05,-.02,.12,.16),
+              (18,0,0,0,0,0,0,0)],
+    "Study":[(1,0,0,0,0,0,0,0),(10,-.035,.04,-.05,.13,.02,0,0),
+             (30,.08,-.11,.16,-.18,.07,.32,.66),(53,.06,-.08,.12,-.12,.05,.31,.62),
+             (68,.065,-.075,.14,-.06,.055,.3,.64),(96,.045,-.04,.08,.02,.04,.24,.58)],
+    "Compose":[(1,0,0,0,0,0,0,0),(14,.025,-.03,.06,.08,.08,.08,.05),
+               (34,-.065,.065,-.06,-.22,-.06,-.31,-.34),(62,-.05,.04,-.04,-.15,-.04,-.28,-.3),
+               (96,-.045,-.02,-.02,.16,-.035,-.28,-.3)],
+    "Loosen":[(1,0,0,0,0,0,0,0),(14,.05,.14,.12,-.18,.11,.42,.24),
+              (33,-.065,-.19,-.04,.14,.18,.96,.66),(52,.02,-.22,.06,.19,.13,.91,.61),
+              (78,-.03,.12,-.09,-.16,.055,.54,.38),(96,0,0,0,0,0,0,0)],
+    "Guard":[(1,.025,-.06,.08,.05,.075,.54,.49),(18,.04,.025,.115,-.03,.055,.46,.44),
+             (33,.012,.055,.06,-.04,.085,.58,.51),(56,.025,-.06,.08,.05,.075,.54,.49)]
+}
+for name,keys in gestures.items():
+    action=bpy.data.actions.new(name)
+    rig.animation_data.action=action
+    for frame,bend,twist,nod,look,lift,left,right in keys:
+        for b in rig.pose.bones:
+            b.rotation_euler=(0,0,0)
+            b.location=(0,0,0)
+        pose("Spine",bend,twist*.38)
+        pose("Chest",bend*.35,twist*.62)
+        pose("Neck",nod,look*.4)
+        pose("Head",nod*.4,look*.6)
+        for sign,suffix,angle in [(-1,"L",left),(1,"R",right)]:
+            pose("Clavicle."+suffix, lift,0,sign*twist*.25)
+            pose("UpperArm."+suffix,-angle)
+            pose("Forearm."+suffix,-abs(angle)*1.3)
+        for b in rig.pose.bones:
+            b.keyframe_insert("rotation_euler",frame=frame)
     track=rig.animation_data.nla_tracks.new()
     track.name=name
     track.strips.new(name,1,action)

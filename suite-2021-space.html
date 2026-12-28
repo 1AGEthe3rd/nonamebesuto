@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000"><title>No Name ベスト</title>
 <link rel="icon" href="./favicon-brand.svg">
-<link rel="stylesheet" href="./suite-2021-controls.css">
+<link rel="stylesheet" href="./suite-2021-controls.css?v=build001">
 <link rel="stylesheet" href="./besuto-startup.css">
 <style>html,body{background:#000}
 body.nnb-capture #topbar,body.nnb-capture #context,body.nnb-capture #rewardToast{visibility:hidden!important}
@@ -105,6 +105,10 @@ body.nnb-capture #touchControls{opacity:.18}
    <button type="button" data-touch-punch="hook">Hook</button>
    <button type="button" data-touch-punch="uppercut">Uppercut</button>
   </div>
+  <div id="athleticActions" hidden>
+   <button type="button" data-touch-hold="crouch">Crouch</button>
+   <button type="button" id="jumpAction">Jump</button>
+  </div>
   <button type="button" class="touch-action" id="touchInteract" hidden>Train</button>
   <button type="button" class="touch-action" id="touchPause" aria-label="Pause"><span class="pause-glyph" aria-hidden="true"></span></button>
   <button type="button" class="touch-action" id="touchGuard" data-touch-hold="guard" hidden>Guard</button>
@@ -149,8 +153,12 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.m
 import { PlayerControls } from './shared/player-controls.mjs';
 import { TouchControls, directionPunch } from './shared/touch-controls.mjs';
 import { steer, turnToward } from './shared/player-locomotion.mjs?v=fighter2';
+import {Performance} from './besuto-performance.mjs';
+const director=new Performance();
+import {Athletics} from './besuto-athletics.mjs';
+const athletics=new Athletics();
 import { ThirdPersonCamera } from './shared/third-person-camera.mjs';
-import { Boxing, gloveContact } from './suite-2021-boxing.mjs';
+import { Boxing, gloveContact } from './suite-2021-boxing.mjs?v=build001';
 import { ShadowMode } from './besuto-shadow.mjs';
 import { createCharacter } from './suite-2021-character.mjs';
 import { createWeatherArt } from './besuto-weather-art.mjs';
@@ -211,6 +219,8 @@ function nearExit(){
 }
 addEventListener('pageshow',()=>{travelling=false;document.querySelector('#travelFade').hidden=true;});
 
+const athleticActions=document.querySelector('#athleticActions');
+document.querySelector('#jumpAction').addEventListener('pointerdown',()=>controls.pressed.add('Space'));
 const touchRoot=document.querySelector('#touchControls');
 const touch=new TouchControls(touchRoot);
 const touchInteract=document.querySelector('#touchInteract');
@@ -242,7 +252,7 @@ async function syncShadowOutfit(){
  const id=activeHeadwear??travelState.headwear;
  if(shadowOutfit===id||shadowLoading===id)return;
  shadowLoading=id;
- try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=boxing1');const response=await fetch('./assets/besuto/'+outfitAsset(id)+'?v=fighter2');if(!response.ok)throw Error('Shadow outfit unavailable');const model=await loadAuthoredBesuto(THREE,await response.blob());if(shadowLoading!==id)return;
+ try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=build001');const response=await fetch('./assets/besuto/'+outfitAsset(id)+'?v=build001');if(!response.ok)throw Error('Shadow outfit unavailable');const model=await loadAuthoredBesuto(THREE,await response.blob());if(shadowLoading!==id)return;
  model.root.traverse(n=>{if(n.isMesh)n.material=new THREE.MeshBasicMaterial({color:0x111b16,transparent:true,opacity:.88,side:THREE.DoubleSide});});
  if(shadowAuthored)scene.remove(shadowAuthored.root);shadowAuthored=model;shadowOutfit=id;model.root.visible=false;scene.add(model.root);
  }catch(e){console.warn('Shadow model:',e);}finally{if(shadowLoading===id)shadowLoading=null;}
@@ -425,7 +435,7 @@ function renderWardrobe(){
 }
 let fashionBusy=false,fashionSession=0;
 function refreshFashion(){const list=document.querySelector('#fashionCollection');list.replaceChildren();for(const outfit of COLLECTION){const button=document.createElement('button');button.type='button';button.dataset.outfit=outfit.id;button.disabled=fashionBusy||!authored;button.setAttribute('aria-pressed',String(activeHeadwear===outfit.id));const name=document.createElement('strong');name.textContent=outfit.title+(activeHeadwear===outfit.id?' · Wearing':'');const detail=document.createElement('small');detail.textContent=outfit.description;button.append(name,detail);button.onclick=()=>selectFashion(outfit.id);list.append(button);}}
-async function selectFashion(id){if(mode!=='wardrobe'||fashionBusy||!outfitAsset(id)||id===activeHeadwear)return;fashionBusy=true;const session=fashionSession;refreshFashion();const status=document.querySelector('#fashionStatus');status.textContent='Loading outfit…';try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=boxing1');const response=await fetch('./assets/besuto/'+outfitAsset(id)+'?v=fighter2');if(!response.ok)throw Error('Asset unavailable');const next=await loadAuthoredBesuto(THREE,await response.blob());if(mode!=='wardrobe'||session!==fashionSession){status.textContent='Outfit change cancelled.';return;}const previous=authored;syncVisual(next);next.setGloveColor(progress.reward()?.color);next.root.visible=previous.root.visible;scene.add(next.root);artStyles.setCharacter(next.root);authored=next;activeHeadwear=id;syncShadowOutfit();scene.remove(previous.root);const url=new URL(location.href);url.searchParams.set('headwear',id);history.replaceState(null,'',url.href);status.textContent='Outfit equipped.';gameAudio.emit('ui');}catch{status.textContent='Could not load outfit. Your current outfit is unchanged.';}finally{fashionBusy=false;refreshFashion();}}
+async function selectFashion(id){if(mode!=='wardrobe'||fashionBusy||!outfitAsset(id)||id===activeHeadwear)return;fashionBusy=true;const session=fashionSession;refreshFashion();const status=document.querySelector('#fashionStatus');status.textContent='Loading outfit…';try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=build001');const response=await fetch('./assets/besuto/'+outfitAsset(id)+'?v=build001');if(!response.ok)throw Error('Asset unavailable');const next=await loadAuthoredBesuto(THREE,await response.blob());if(mode!=='wardrobe'||session!==fashionSession){status.textContent='Outfit change cancelled.';return;}const previous=authored;syncVisual(next);next.setGloveColor(progress.reward()?.color);next.root.visible=previous.root.visible;scene.add(next.root);artStyles.setCharacter(next.root);authored=next;activeHeadwear=id;syncShadowOutfit();scene.remove(previous.root);const url=new URL(location.href);url.searchParams.set('headwear',id);history.replaceState(null,'',url.href);status.textContent='Outfit equipped.';gameAudio.emit('ui');}catch{status.textContent='Could not load outfit. Your current outfit is unchanged.';}finally{fashionBusy=false;refreshFashion();}}
 function refreshWardrobe(){
  refreshFashion();
  const list=document.querySelector('#wardrobeRewards');list.replaceChildren();
@@ -564,6 +574,7 @@ function clearInteractionInput(){
 }
 function setMode(next){
  if(mode===next)return;
+ if(mode!=='paused'&&(next==='boxing'||next==='explore'))athletics.reset();
  if(next!=='boxing'){stopShadow();ringSession=false;}
  if(journalOpen)closeJournal();
  if(next==='explore'){bagRound.clear();coach?.demo.stop();}
@@ -581,6 +592,7 @@ function syncVisual(model){
  model.root.updateMatrixWorld(true);
 }
 function reset(){
+ director.reset();athletics.reset();
  bagRound.clear();
  (authored??artTest?.model)?.resetGait?.();
  player.position.set(artTest?artTest.stage.x:0,0,artTest?artTest.stage.z:18);player.rotation.y=Math.PI;
@@ -700,7 +712,13 @@ function moveAxis(x,z){
  support=floor.kind;
 }
 
-const followCamera=new ThirdPersonCamera(THREE,camera,[...cameraObstacles,bracket],9.5,4.15);
+// Include gameplay props added after the property's obstacle snapshot.
+const sightBlockers=[...cameraObstacles,bracket,bag];
+if(wardrobe){
+ wardrobe.root.updateMatrixWorld(true);
+ sightBlockers.push(...wardrobe.root.children);
+}
+const followCamera=new ThirdPersonCamera(THREE,camera,sightBlockers,9.5,4.15);
 reset();
 function positionCamera(dt){
  if(mode==='plan'){
@@ -710,8 +728,9 @@ function positionCamera(dt){
  const portrait=innerHeight>innerWidth;
  const distance=boxing?(portrait?9.15:8.5):(portrait?10.45:9.5);
  const reviewCloseup=previewFlags.get('gear')==='1'&&!boxing;
- followCamera.follow(player.position,yaw,pitch,dt,reviewCloseup?6.5:distance,
-  boxing?3.82:reviewCloseup?3.15:4.03, boxing?.86:.48);
+ const [azimuth,tilt,range,target,offset]=director.frame(yaw,pitch,reviewCloseup?6.5:distance,
+  boxing?3.82:reviewCloseup?3.15:4.03,boxing?.86:.48,portrait);
+ followCamera.follow(player.position,azimuth,tilt,dt,range,target,offset);
  player.visible=contactShadow.visible=followCamera.distance>2.45;
 }
 function getGlove(side,target){
@@ -778,6 +797,9 @@ function update(dt){
   const response=(axis)=>Math.sign(axis)*Math.abs(axis)**1.35;
   // Right stick controls the third-person camera orbit, not the facing direction.
   // Positive X moves the camera right; negative Y raises it.
+  if(director.mix&&(dragPointer!==null||Math.hypot(look.x,look.y)>.015)){
+   yaw=director.takeCamera(yaw);
+  }
   yaw-=response(look.x)*2.65*sensitivity*dt;
   pitch=THREE.MathUtils.clamp(pitch+response(look.y)*1.85*sensitivity*dt,-.38,.78);
   const isBoxing=mode==='boxing';
@@ -790,9 +812,14 @@ function update(dt){
   steer(velocity,move,yaw+(support==='stair'?0:followCamera.orbitOffset),dt,{
    sprint,analogRun,guard,boxing:isBoxing,stairs:support==='stair',walk:controls.keys.has('KeyZ'),
   });
+  const athletic=athletics.tick(dt,{ground:support==='ground',boxing:isBoxing,move,slip,guard,
+   jump:pressed.has('Space')||edges.includes(0),dash:pressed.has('KeyX'),
+   crouch:controls.keys.has('KeyC')||touch.held.has('crouch')||buttons[6],
+   feint:pressed.has('KeyF')||edges.includes(10),strike:boxing.strike});
+  const {jump,crouch,boost}=athletic;
   const oldX=player.position.x,oldZ=player.position.z;
-  moveAxis(oldX+velocity.x*dt,oldZ);
-  moveAxis(player.position.x,oldZ+velocity.z*dt);
+  moveAxis(oldX+velocity.x*dt*boost,oldZ);
+  moveAxis(player.position.x,oldZ+velocity.z*dt*boost);
   const moving=Math.hypot(player.position.x-oldX,player.position.z-oldZ)/Math.max(dt,.001);
    if(!artTest&&mode==='explore')for(const token of collectibles.update(dt,player.position,support,collection)){
     rewardToast.textContent='EMBLEM FOUND · '+token.name+' · '+collection.found.size+'/'+TOKENS.length;rewardToast.hidden=false;rewardTime=4;gameAudio.emit('ui');
@@ -830,14 +857,24 @@ function update(dt){
     unlockSound();
     for(const name of attack)boxing.punch(name);
    }
+   const prior=boxing.strike;
    boxing.advance(dt);
+   if(!ringSession&&prior&&prior!==boxing.strike)athletics.result(prior.checked);
   }
   fighter.animate(dt,moving,trainingActive,boxing.strike,guard,slip?(lx<0?-1:1):0,
    boxing.stance,support==='stair',trainingActive&&lz>0);
   const visual=authored??artTest?.model;
   syncVisual(visual);
   const turnRate=Math.atan2(Math.sin(player.rotation.y-priorHeading),Math.cos(player.rotation.y-priorHeading))/Math.max(dt,.001);
-  visual?.animate(dt,moving,{active:trainingActive,strike:boxing.strike,guard,slip:slip?(lx<0?-1:1):0,
+  const busy=trainingActive||!!artTest||moving>.04||dragPointer!==null||controls.keys.size||
+   pressed.size||edges.length||buttons.some(Boolean)||touch.held.size||heldActions.size||
+   Math.hypot(lx,lz,look.x,look.y)>.015||athletics.flight>0||touch.sticks.some(node=>node.dataset.active);
+  // Reserve clearance for a full extension. Autonomous performance never
+  // translates the collision capsule or dispatches combat input.
+  const room=!busy&&support==='ground'&&distance>5.7&&!insideRing&&!nearPerson()&&!nearWardrobe()&&
+   !!walkableFloor(player.position.x,player.position.z,support,2.7,height);
+  const performance=director.tick(dt,{busy,yaw,heading:player.rotation.y,room});
+  visual?.animate(dt,moving,{performance,athletic,jump,crouch,flight:athletics.flight,poised:!trainingActive&&controls.keys.has('KeyB'),active:trainingActive,strike:boxing.strike,guard,slip:athletic.slip,
    bagDepth:trainingActive&&!ringSession?(distance-bagRadius)*.3048:undefined,
    stance:boxing.stance,stairs:support==='stair',turnRate,
    travelX:player.position.x-oldX,travelZ:player.position.z-oldZ,
@@ -867,7 +904,7 @@ function render(dt){
   hudMode=mode;
   touchRoot.hidden=mode==='paused'||mode==='plan'||mode==='coach'||mode==='arcade'||mode==='wardrobe'||mode==='signal'||mode==='person';
   coachPanel.hidden=mode!=='coach';
-  touchLook.hidden=mode!=='explore';
+  touchLook.hidden=athleticActions.hidden=mode!=='explore';
   for(const node of boxingTouch)node.hidden=mode!=='boxing';
   training.hidden=mode!=='boxing';
   paused.hidden=mode!=='paused'||journalOpen;
@@ -928,6 +965,8 @@ function resize(){
  camera.fov=camera.aspect<1?71:63;
  camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);
+ // Resizing clears the drawing buffer. Fixed-step review has no RAF to refill it.
+ if(!loopEnabled&&!graphicsLost)window.suiteReview?.step(0);
 }
 addEventListener('resize',resize);
 resize();
@@ -950,9 +989,9 @@ if(previewFlags.get('artTest')==='1'){
 }
 if(!artTest){
  try{
-  const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=boxing1');
+  const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=build001');
   const loadOutfit=async headwear=>{
-   const response=await fetch('./assets/besuto/'+BESUTO_OUTFITS[headwear]+'?v=fighter2');
+   const response=await fetch('./assets/besuto/'+BESUTO_OUTFITS[headwear]+'?v=build001');
    if(!response.ok)throw Error('Besuto asset could not load');
    const model=await loadAuthoredBesuto(THREE,await response.blob());
    model.root.visible=false;
@@ -979,7 +1018,7 @@ const testMode=previewFlags.get('test')==='1';
 const manual=testMode&&previewFlags.get('manual')==='1';
 if(testMode){
  window.suiteReview={
-  state:()=>({artStyle:artStyles.current,schedule:gymSchedule(),mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),round:bagRound.snapshot(),journal:journal.snapshot(),people:residents.people.map(n=>({id:n.person.id,position:n.spot})),story:storyState(),rhythm:rhythm.snapshot(storyEvidence()),beyond:beyond.snapshot(storyEvidence()),signal:signalTerminal?{position:signalTerminal.spot,near:nearSignal(),game:signal.state()}:null,collection:{...collection.snapshot(),placements:collectibles.items.map(i=>({id:i.token.id,...i.spot,visible:i.root.visible}))},progress:progress.snapshot(),gear:authored?.gearState(),wardrobe:wardrobe?{position:wardrobe.spot,near:nearWardrobe()}:null,arcade:spaceCabinet?{position:spaceCabinet.spot,near:nearArcade()==='space',game:spaceGame.state()}:null,runArcade:runCabinet?{position:runCabinet.spot,near:nearArcade()==='run',game:runGame.state()}:null,reflexArcade:reflexCabinet?{position:reflexCabinet.spot,near:nearArcade()==='reflex',game:reflexGame.state()}:null,boxingArcade:boxingCabinet?{position:boxingCabinet.spot,near:nearArcade()==='boxing',game:boxingGame.state()}:null,coach:coach?{position:coach.spot,near:nearCoach(),lesson:coachLesson,demo:coach.demo.active,completed:coach.demo.completed}:null,footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
+  state:()=>({performance:director.action,orbit:director.offset,artStyle:artStyles.current,schedule:gymSchedule(),mode,support,nearBag,authored:!!authored,headwear:activeHeadwear??travelState.headwear,authoredVisible:!!authored?.root.visible,legacyVisible:player.visible,startupReady,boxingReady:!!authored?.boxingReady,gaitReady:!!authored?.gaitReady,gait:authored?.gaitState(),music:music.state(),audio:gameAudio.state(),round:bagRound.snapshot(),journal:journal.snapshot(),people:residents.people.map(n=>({id:n.person.id,position:n.spot})),story:storyState(),rhythm:rhythm.snapshot(storyEvidence()),beyond:beyond.snapshot(storyEvidence()),signal:signalTerminal?{position:signalTerminal.spot,near:nearSignal(),game:signal.state()}:null,collection:{...collection.snapshot(),placements:collectibles.items.map(i=>({id:i.token.id,...i.spot,visible:i.root.visible}))},progress:progress.snapshot(),gear:authored?.gearState(),wardrobe:wardrobe?{position:wardrobe.spot,near:nearWardrobe()}:null,arcade:spaceCabinet?{position:spaceCabinet.spot,near:nearArcade()==='space',game:spaceGame.state()}:null,runArcade:runCabinet?{position:runCabinet.spot,near:nearArcade()==='run',game:runGame.state()}:null,reflexArcade:reflexCabinet?{position:reflexCabinet.spot,near:nearArcade()==='reflex',game:reflexGame.state()}:null,boxingArcade:boxingCabinet?{position:boxingCabinet.spot,near:nearArcade()==='boxing',game:boxingGame.state()}:null,coach:coach?{position:coach.spot,near:nearCoach(),lesson:coachLesson,demo:coach.demo.active,completed:coach.demo.completed}:null,footstepCount,surface:footSurface(player.position.x,player.position.z,support),queued:boxing.queued,nearExit:nearExit(),contactCount,cameraLength:followCamera.distance,cameraOrbitOffset:followCamera.orbitOffset,position:player.position.toArray(),
    speed:Math.hypot(velocity.x,velocity.z),guard:touch.held.has("guard"),
    camera:camera.position.toArray(),bag:bagCenter.toArray(),glove:glove.toArray(),yaw,pitch,strike:boxing.strike?.time??null}),
   setArtStyle(id){return id==='besuto'&&artStyles.apply('besuto');},
