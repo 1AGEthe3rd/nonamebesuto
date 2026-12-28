@@ -133,7 +133,8 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       if(index!==undefined)m.morphTargetInfluences[index]=values[key];
     }
   }
-  let animationHip=hips?.position.clone();
+  const restHip=hips?.position.clone();
+  let animationHip=restHip?.clone();
   let phase=0,walkWeight=0,stepContacts=[],turnLean=0;
   const plants=[null,null];
   const travel=vec(0,0,1);
@@ -196,8 +197,18 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     const bounce=.014*Math.sin(rhythm)*stanceWeight*(1-drive);
     const reach=cycle.length*cycle.stance*.5;
     const drop=reach*reach/(2*.8)*(.58+.42*Math.cos(2*beat));
+    // On level ground the support leg sets pelvis height. Adding the clip's
+    // compression to the IK drop kept both knees bent through mid-stance.
+    const upright=state?.stairs||state?.flight?0:(1-stanceWeight)*(1-run);
+    hips.position.lerp(restHip,upright*walkWeight);
+    function legClearance(p){
+      const foot=footStep(p,cycle);
+      return .82-Math.sqrt(.82**2-foot.forward**2)-foot.lift*.82;
+    }
+    const extension=Math.max(0,legClearance(phase),legClearance(phase+.5));
+    const lowering=THREE.MathUtils.lerp(.014+drop*walkWeight,.006+extension*walkWeight,upright);
     const shift=vec(-.018*Math.sin(beat)*walkWeight+.065*slipWeight-.035*hand*drive+.07*stepSide+.013*Math.sin(life*.94)*(1-walkWeight),
-      -.014-.078*stanceWeight-drop*walkWeight-dip+bounce+.005*breath+(state?.jump??0),.062*drive+.031*feint);
+      -lowering-.078*stanceWeight-dip+bounce+.005*breath+(state?.jump??0),.062*drive+.031*feint);
     hips.position.copy(hips.parent.worldToLocal(worldPos(hips).add(
       root.localToWorld(shift).sub(root.localToWorld(vec())))));
     hips.updateMatrixWorld(true);
@@ -263,7 +274,7 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       target.addScaledVector(travel,step.forward*walkWeight);
       target.x+=stepSide*(side*stepSide>0?.145:.065);
       const air=state?.jump??0;
-      target.y+=step.lift*walkWeight+air*(side<0?1.44:1.17);
+      target.y+=step.lift*walkWeight*(1-.18*upright)+air*(side<0?1.44:1.17);
       target.z+=air*(side<0?.29:-.30);
       if(stepSide*side>0)target.y+=Math.sin(Math.abs(stepSide)*Math.PI)*.065;
       const worldTarget=root.localToWorld(target);
