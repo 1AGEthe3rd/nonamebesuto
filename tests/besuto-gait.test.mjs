@@ -41,3 +41,15 @@ test('stair samples follow the modeled tread surfaces',()=>{
  assert.equal(treadHeight(-2.5,-2,-17,10.5,15),.7);
  assert.equal(treadHeight(-17,-2,-17,10.5,15),10.5);
 });
+test('running shortens ground contact, raises the knee and keeps stance velocity matched',()=>{
+ const walk=walkCycle(1.4);
+ for(const speed of [2.6,3.4,4.5]){
+  const cycle=walkCycle(speed);
+  assert.ok(cycle.stance<walk.stance && cycle.lift>walk.lift);
+  const step=footStep(.08,cycle);
+  const next=footStep(advanceWalk(.08,speed/60,cycle),cycle);
+  assert.ok(step.planted && next.planted);
+  assert.ok(Math.abs(step.forward-next.forward-speed/60)<1e-8);
+  assert.equal(step.roll,0);
+ }
+});

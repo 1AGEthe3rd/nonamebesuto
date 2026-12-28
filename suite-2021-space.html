@@ -148,18 +148,17 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.m
 
 import { PlayerControls } from './shared/player-controls.mjs';
 import { TouchControls, directionPunch } from './shared/touch-controls.mjs';
-import { steer, turnToward } from './shared/player-locomotion.mjs';
+import { steer, turnToward } from './shared/player-locomotion.mjs?v=fighter1';
 import { ThirdPersonCamera } from './shared/third-person-camera.mjs';
 import { Boxing, gloveContact } from './suite-2021-boxing.mjs';
 import { ShadowMode } from './besuto-shadow.mjs';
 import { createCharacter } from './suite-2021-character.mjs';
 import { createWeatherArt } from './besuto-weather-art.mjs';
-import { createBrandArt } from './besuto-brand-art.mjs';
 import { createCombatArt } from './besuto-combat-art.mjs';
 import { createArtStyles, saveArtStyle } from './besuto-art-styles.mjs';
-import { createSuite2021Property } from './suite-2021-property.mjs';
+import { createSuite2021Property } from './suite-2021-property.mjs?v=fighter1';
 import { BESUTO_OUTFITS, DEFAULT_BESUTO_OUTFIT, besutoTravelState, hq1FromBesuto } from './shared/besuto-travel.mjs';
-import { addTrainingPresentation } from './suite-2021-presentation.mjs';
+import { addTrainingPresentation } from './suite-2021-presentation.mjs?v=fighter1';
 import { createMusicPlayer } from './besuto-music.mjs';
 import { createGameAudio } from './besuto-audio.mjs';
 import { BagRound } from './besuto-round.mjs';
@@ -198,7 +197,7 @@ const artStyles=createArtStyles(THREE,scene,renderer);artStyles.apply('besuto');
 
 const combatArt=createCombatArt(THREE,scene);
 const weatherArt=createWeatherArt(THREE,scene);const rainToggle=document.querySelector('#artRain');try{rainToggle.checked=localStorage.getItem('nnb.art.rain.v1')==='1';}catch{}rainToggle.onchange=()=>{try{localStorage.setItem('nnb.art.rain.v1',rainToggle.checked?'1':'0');}catch{}};
-const brandArt=createBrandArt(THREE,scene);let lastBrandStyle=null;
+let lastBrandStyle=null;
 const grid=new THREE.GridHelper(100,100,0x8cff32,0x52615a);grid.position.y=.012;grid.scale.set(1,1,.575);grid.visible=false;scene.add(grid);
 let mode='explore',nearBag=false;
 let artTest, authored, activeHeadwear, travelling=false, travelReady=false;
@@ -243,7 +242,7 @@ async function syncShadowOutfit(){
  const id=activeHeadwear??travelState.headwear;
  if(shadowOutfit===id||shadowLoading===id)return;
  shadowLoading=id;
- try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs');const response=await fetch('./assets/besuto/'+outfitAsset(id));if(!response.ok)throw Error('Shadow outfit unavailable');const model=await loadAuthoredBesuto(THREE,await response.blob());if(shadowLoading!==id)return;
+ try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=fighter1');const response=await fetch('./assets/besuto/'+outfitAsset(id)+'?v=fighter1');if(!response.ok)throw Error('Shadow outfit unavailable');const model=await loadAuthoredBesuto(THREE,await response.blob());if(shadowLoading!==id)return;
  model.root.traverse(n=>{if(n.isMesh)n.material=new THREE.MeshBasicMaterial({color:0x111b16,transparent:true,opacity:.88,side:THREE.DoubleSide});});
  if(shadowAuthored)scene.remove(shadowAuthored.root);shadowAuthored=model;shadowOutfit=id;model.root.visible=false;scene.add(model.root);
  }catch(e){console.warn('Shadow model:',e);}finally{if(shadowLoading===id)shadowLoading=null;}
@@ -426,7 +425,7 @@ function renderWardrobe(){
 }
 let fashionBusy=false,fashionSession=0;
 function refreshFashion(){const list=document.querySelector('#fashionCollection');list.replaceChildren();for(const outfit of COLLECTION){const button=document.createElement('button');button.type='button';button.dataset.outfit=outfit.id;button.disabled=fashionBusy||!authored;button.setAttribute('aria-pressed',String(activeHeadwear===outfit.id));const name=document.createElement('strong');name.textContent=outfit.title+(activeHeadwear===outfit.id?' · Wearing':'');const detail=document.createElement('small');detail.textContent=outfit.description;button.append(name,detail);button.onclick=()=>selectFashion(outfit.id);list.append(button);}}
-async function selectFashion(id){if(mode!=='wardrobe'||fashionBusy||!outfitAsset(id)||id===activeHeadwear)return;fashionBusy=true;const session=fashionSession;refreshFashion();const status=document.querySelector('#fashionStatus');status.textContent='Loading outfit…';try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs');const response=await fetch('./assets/besuto/'+outfitAsset(id));if(!response.ok)throw Error('Asset unavailable');const next=await loadAuthoredBesuto(THREE,await response.blob());if(mode!=='wardrobe'||session!==fashionSession){status.textContent='Outfit change cancelled.';return;}const previous=authored;syncVisual(next);next.setGloveColor(progress.reward()?.color);next.root.visible=previous.root.visible;scene.add(next.root);artStyles.setCharacter(next.root);authored=next;activeHeadwear=id;syncShadowOutfit();scene.remove(previous.root);const url=new URL(location.href);url.searchParams.set('headwear',id);history.replaceState(null,'',url.href);status.textContent='Outfit equipped.';gameAudio.emit('ui');}catch{status.textContent='Could not load outfit. Your current outfit is unchanged.';}finally{fashionBusy=false;refreshFashion();}}
+async function selectFashion(id){if(mode!=='wardrobe'||fashionBusy||!outfitAsset(id)||id===activeHeadwear)return;fashionBusy=true;const session=fashionSession;refreshFashion();const status=document.querySelector('#fashionStatus');status.textContent='Loading outfit…';try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=fighter1');const response=await fetch('./assets/besuto/'+outfitAsset(id)+'?v=fighter1');if(!response.ok)throw Error('Asset unavailable');const next=await loadAuthoredBesuto(THREE,await response.blob());if(mode!=='wardrobe'||session!==fashionSession){status.textContent='Outfit change cancelled.';return;}const previous=authored;syncVisual(next);next.setGloveColor(progress.reward()?.color);next.root.visible=previous.root.visible;scene.add(next.root);artStyles.setCharacter(next.root);authored=next;activeHeadwear=id;syncShadowOutfit();scene.remove(previous.root);const url=new URL(location.href);url.searchParams.set('headwear',id);history.replaceState(null,'',url.href);status.textContent='Outfit equipped.';gameAudio.emit('ui');}catch{status.textContent='Could not load outfit. Your current outfit is unchanged.';}finally{fashionBusy=false;refreshFashion();}}
 function refreshWardrobe(){
  refreshFashion();
  const list=document.querySelector('#wardrobeRewards');list.replaceChildren();
@@ -812,7 +811,7 @@ function update(dt){
    const sparTarget=ringSession&&shadowMode.position?shadowMode.position:bagCenter;
    const target=trainingActive?Math.atan2(sparTarget.x-player.position.x,sparTarget.z-player.position.z):
     Math.atan2(player.position.x-oldX,player.position.z-oldZ);
-   player.rotation.y=turnToward(player.rotation.y,target,dt,trainingActive?17:9+Math.min(moving,10)*.35);
+   player.rotation.y=turnToward(player.rotation.y,target,dt,trainingActive?20:16+Math.min(moving,10)*.4);
   }
   if(trainingActive){
    if(pressed.has('KeyT')&&!boxing.strike)boxing.stance=boxing.stance==='orthodox'?'southpaw':'orthodox';
@@ -840,6 +839,7 @@ function update(dt){
   const turnRate=Math.atan2(Math.sin(player.rotation.y-priorHeading),Math.cos(player.rotation.y-priorHeading))/Math.max(dt,.001);
   visual?.animate(dt,moving,{active:trainingActive,strike:boxing.strike,guard,slip:slip?(lx<0?-1:1):0,
    stance:boxing.stance,stairs:support==='stair',turnRate,
+   travelX:player.position.x-oldX,travelZ:player.position.z-oldZ,
    sampleFloor:(x,z)=>footSurface(x,z,support)?.y});
   if(!trainingActive){
    const contacts=visual?.takeFootsteps?.()??[];
@@ -891,7 +891,7 @@ function render(dt){
  // Never draw the procedural contact rig in public gameplay.
  if(!artTest)player.visible=false;
  const reviewCamera=artTest?.present(camera,true,dt);
- if(lastBrandStyle!==artStyles.current){lastBrandStyle=artStyles.current;brandArt.apply(lastBrandStyle);for(const cabinet of [spaceCabinet,runCabinet,boxingCabinet,reflexCabinet])cabinet?.redraw(lastBrandStyle);}
+ if(lastBrandStyle!==artStyles.current){lastBrandStyle=artStyles.current;for(const cabinet of [spaceCabinet,runCabinet,boxingCabinet,reflexCabinet])cabinet?.redraw(lastBrandStyle);}
  weatherArt.update(mode==='paused'?0:dt,artStyles.current,rainToggle.checked);
  combatArt.update(dt,artStyles.current);
  renderer.render(scene,reviewCamera??camera);
@@ -949,9 +949,9 @@ if(previewFlags.get('artTest')==='1'){
 }
 if(!artTest){
  try{
-  const {loadAuthoredBesuto}=await import('./besuto-authored.mjs');
+  const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=fighter1');
   const loadOutfit=async headwear=>{
-   const response=await fetch('./assets/besuto/'+BESUTO_OUTFITS[headwear]);
+   const response=await fetch('./assets/besuto/'+BESUTO_OUTFITS[headwear]+'?v=fighter1');
    if(!response.ok)throw Error('Besuto asset could not load');
    const model=await loadAuthoredBesuto(THREE,await response.blob());
    model.root.visible=false;

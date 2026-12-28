@@ -276,17 +276,27 @@ def add_rainwear():
     for side in [-1,1]:
         x=.103*side
         z=1.612
-        y=face_depth(x,z)
-        volume("Visible eye",x,y-.005,z,.062,.029,.034,eye_white,"Head",.87)
-        volume("Brown iris",x-.004*side,y-.030,z,.023,.009,.025,iris,"Head")
-        volume("Pupil",x-.004*side,y-.038,z,.011,.004,.015,pupil,"Head")
-        volume("Eye catchlight",x-.013,y-.041,z+.008,.007,.003,.007,white,"Head")
-        line("Upper eyelid",[(x+d,face_depth(x+d,z)-.008,z+h)
-                             for d,h in [(-.060,.002),(-.037,.021),(0,.030),(.040,.020),(.061,.001)]],
-             .004,pupil,"Head")
-        line("Expressive eyebrow",[(x+d,face_depth(x+d,z+h)-.011,z+h)
-                                   for d,h in [(-.056,.056),(-.027,.072),(.010,.075),(.051,.060)]],
-             .009,pupil,"Head")
+        # Concentric curved patches sit flush on the face, even in profile.
+        def patch(name, cx, cz, width, height, depth, finish, almond=False):
+            points = []
+            for row in range(9):
+                for col in range(25):
+                    u = (col-12)/12
+                    v = (row-4)/4
+                    px = cx + width*u
+                    edge = max(.0001,1-u*u)**(.82 if almond else .5)
+                    pz = cz + height*v*edge + (.009*u*side if almond else 0)
+                    points.append((px,face_depth(px,pz)-depth,pz))
+            mesh(name,points,[(i,i+1,i+26,i+25) for i in range(200) if i%25!=24],finish,fixed("Head"))
+        patch("Visible eye",x,z,.063,.024,.003,eye_white,True)
+        patch("Brown iris",x,z,.021,.022,.005,iris)
+        patch("Pupil",x,z,.012,.017,.007,pupil)
+        patch("Eye catchlight",x-.007,z+.009,.004,.004,.009,white)
+        for name, profile, radius in [
+            ("Upper eyelid",[(-.063,-.009),(-.032,.015),(0,.024),(.034,.023),(.064,.009)],.005),
+            ("Expressive eyebrow",[(-.060,.040),(-.032,.047),(.024,.068),(.055,.065)],.009)]:
+            line(name,[(x+side*d,face_depth(x+side*d,z+h)-.007,z+h)
+                       for d,h in profile],radius,pupil,"Head")
     # Build a fitted face covering around an actual opening for the eyes and brows.
     segments = 96
     rows = 36
@@ -346,9 +356,9 @@ def add_rainwear():
     line("Bound hood opening",hood_vertices[:72]+[hood_vertices[0]],.013,binding,"Head")
     line("Taped crown seam",[hood_vertices[row*72+18] for row in range(25)],.006,binding,"Head")
     for side in [-1,1]:
-        line("Hood cinch cord",[(side*.129,-.20,1.35),(side*.11,-.202,1.28),
-                                (side*.142,-.19,1.22),(side*.134,-.204,1.16)],.005,web,"Chest")
-        volume("Hood cord lock",side*.136,-.207,1.228,.015,.016,.023,binding,"Chest")
+        line("Hood cinch cord",[(side*.082,-.115,1.32),(side*.10,-.139,1.268),
+                                (side*.142,-.163,1.22),(side*.134,-.178,1.16)],.005,web,"Chest")
+        volume("Hood cord lock",side*.136,-.171,1.228,.015,.016,.023,binding,"Chest")
 
     loft("Layered military rain jacket",[
         (.70,0,0,.229,.175),(.73,0,0,.249,.189),(.79,0,0,.240,.183),
@@ -445,7 +455,7 @@ for side,suffix in [(-1,"L"),(1,"R")]:
        (.126,.182*x,.014,.089,.092),(.167,.183*x,.013,.116,.102),
        (.229,.178*x,.012,.125,.119),(.275,.176*x,.009,.122,.109),
        (.329,.169*x,.007,.14,.126),(.383,.165*x,.013,.129,.108),
-       (.462,.154*x,.009,.133,.106),(.52,.146*x,.005,.139,.118),
+       (.462,.154*x,.009,.114,.104),(.52,.146*x,.005,.124,.116),
        (.613,.139*x,.003,.144,.133),(.697,.130*x,0,.147,.128),
        (.774,.125*x,0,.128,.106),(.812,.124*x,0,.092,.073),
     ],pants,joint_blend(thigh,shin,.49,.19),.83)
@@ -479,6 +489,38 @@ if not RAINWEAR:
     for i,path in enumerate(besuto_strokes):
         line("Back ベスト stroke "+str(i), [(-x,.184,z) for x,z in path], .0034,white,"Chest")
     volume("Original green mark",-.106,.184,1.106,.007,.005,.007,green,"Chest")
+
+# Retarget the garment panels, accessories and skeleton in the same rest space.
+# Keep the soles at zero and the crown just under 1.9 metres.
+def fighter_fit(point, region):
+    x,y,z = point
+    if region == "Head":
+        return x*.49,y*.50-.025,1.555+(z-1.29)*.52
+    if region.startswith(("UpperArm","Forearm","Hand")):
+        # Long sleeves, with a separate glove volume at the wrist.
+        return x*.84,y*.84,1.455+(max(z,.838)-1.212)*1.52+min(0,z-.838)*.86
+    if region.startswith(("Thigh","Shin","Boot")):
+        height = min(z,.19)*.78 + max(0,z-.19)*1.415
+        taper = .76 + .10*max(0,1-abs(z-.63)/.2)
+        return x*taper,y*.83,height
+    height = .969+(z-.77)*1.10
+    chest = max(0,min(1,(z-.89)/.27))
+    return x*(.74+.18*chest),y*(.74+.12*chest),height
+
+for obj in rig.children:
+    if obj.type != "MESH":
+        continue
+    region = obj.vertex_groups[0].name
+    for vertex in obj.data.vertices:
+        vertex.co = fighter_fit(vertex.co,region)
+    obj.data.update()
+
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.mode_set(mode="EDIT")
+for joint in rig.data.edit_bones:
+    start,end = fighter_fit(joint.head,joint.name),fighter_fit(joint.tail,joint.name)
+    joint.head,joint.tail = start,end
+bpy.ops.object.mode_set(mode="OBJECT")
 
 rig.animation_data_create()
 bpy.context.scene.render.fps = 24

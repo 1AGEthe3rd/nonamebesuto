@@ -2,8 +2,8 @@
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 export function walkCycle(speedMeters){
- const speed=clamp(speedMeters,0,1.7);
- return {length:.98+.26*smooth(speed/1.5),stance:.62,lift:.065+.035*smooth(speed/1.5)};
+ const pace=smooth(speedMeters/1.55),run=smooth((speedMeters-1.55)/2.95);
+ return {length:.58+.64*pace+1.04*run,stance:.58-.26*run,lift:.055+.055*pace+.14*run};
 }
 export function advanceWalk(phase,distance,cycle){
  return (phase+Math.max(0,distance)/cycle.length)%1;
@@ -14,10 +14,10 @@ export function footStep(phase,cycle){
  if(p<cycle.stance){
   const t=p/cycle.stance;
   // Constant backward foot speed relative to the body during ground contact.
-  return {forward:span*(.5-t),lift:0,roll:.18*(1-smooth(t/.18))-.20*smooth((t-.78)/.22),planted:true};
+  return {forward:span*(.5-t),lift:0,roll:0,planted:true};
  }
  const t=(p-cycle.stance)/(1-cycle.stance);
- return {forward:span*(smooth(t)-.5),lift:cycle.lift*Math.sin(Math.PI*t)**2,roll:-.20*(1-smooth(t))+.18*smooth(t),planted:false};
+ return {forward:span*(smooth(t)-.5),lift:cycle.lift*Math.sin(Math.PI*t)**2,roll:Math.sin(Math.PI*t)**2*(.35+.42*Math.cos(Math.PI*t)),planted:false};
 }
 
 // Foot contacts are derived from the actual cycle, not a repeating audio timer.

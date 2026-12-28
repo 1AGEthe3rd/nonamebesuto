@@ -14,26 +14,6 @@ export function addTrainingPresentation(THREE, scene, bag) {
   badge.position.set(0, .46, .88);
   bag.add(badge);
 
-  const signCanvas = document.createElement('canvas');
-  signCanvas.width = 768;
-  signCanvas.height = 192;
-  const ctx = signCanvas.getContext('2d');
-  ctx.fillStyle = '#171e1d';
-  ctx.fillRect(0, 0, 768, 192);
-  ctx.fillStyle = '#617060';
-  ctx.fillRect(18, 18, 732, 2);
-  ctx.fillRect(18, 172, 732, 2);
-  ctx.fillStyle = '#d9e4d7';
-  ctx.font = '700 67px system-ui, "Hiragino Sans", "Noto Sans CJK JP", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('NO NAME ベスト', 384, 96, 696);
-  const lettering = new THREE.CanvasTexture(signCanvas);
-  lettering.colorSpace = THREE.SRGBColorSpace;
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(12, 3), new THREE.MeshBasicMaterial({map:lettering}));
-  sign.position.set(5.8, 7, -28.39);
-  scene.add(sign);
-
   const floorInk = new THREE.MeshBasicMaterial({
     color: 0x6d795d, transparent:true, opacity:.64, depthWrite:false,
   });

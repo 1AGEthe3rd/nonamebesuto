@@ -40,3 +40,13 @@ test('one analog joystick covers walking and running without a sprint button', (
   assert.ok(movementSpeed(1,{analogRun:true,boxing:true})<5);
   assert.ok(movementSpeed(1,{analogRun:true,stairs:true})<5);
 });
+test('a released stick brakes quickly and reversing direction transfers weight promptly',()=>{
+ for(const hz of [30,60,120]){
+  const v={x:0,z:14.8};
+  for(let frame=0;frame<hz/6;frame++) steer(v,{x:0,y:0},0,1/hz,{});
+  assert.ok(v.z<.15);
+  v.z=4;
+  for(let frame=0;frame<hz/12;frame++) steer(v,{x:0,y:-1},0,1/hz,{boxing:true});
+  assert.ok(v.z< -3);
+ }
+});
