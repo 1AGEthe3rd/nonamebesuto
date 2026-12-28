@@ -252,7 +252,7 @@ async function syncShadowOutfit(){
  const id=activeHeadwear??travelState.headwear;
  if(shadowOutfit===id||shadowLoading===id)return;
  shadowLoading=id;
- try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=stride002');const response=await fetch('./assets/besuto/'+outfitAsset(id)+'?v=build001');if(!response.ok)throw Error('Shadow outfit unavailable');const model=await loadAuthoredBesuto(THREE,await response.blob());if(shadowLoading!==id)return;
+ try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=stride002');const response=await fetch('./assets/besuto/'+outfitAsset(id)+'?v=plain001');if(!response.ok)throw Error('Shadow outfit unavailable');const model=await loadAuthoredBesuto(THREE,await response.blob());if(shadowLoading!==id)return;
  model.root.traverse(n=>{if(n.isMesh)n.material=new THREE.MeshBasicMaterial({color:0x111b16,transparent:true,opacity:.88,side:THREE.DoubleSide});});
  if(shadowAuthored)scene.remove(shadowAuthored.root);shadowAuthored=model;shadowOutfit=id;model.root.visible=false;scene.add(model.root);
  }catch(e){console.warn('Shadow model:',e);}finally{if(shadowLoading===id)shadowLoading=null;}
@@ -435,7 +435,7 @@ function renderWardrobe(){
 }
 let fashionBusy=false,fashionSession=0;
 function refreshFashion(){const list=document.querySelector('#fashionCollection');list.replaceChildren();for(const outfit of COLLECTION){const button=document.createElement('button');button.type='button';button.dataset.outfit=outfit.id;button.disabled=fashionBusy||!authored;button.setAttribute('aria-pressed',String(activeHeadwear===outfit.id));const name=document.createElement('strong');name.textContent=outfit.title+(activeHeadwear===outfit.id?' · Wearing':'');const detail=document.createElement('small');detail.textContent=outfit.description;button.append(name,detail);button.onclick=()=>selectFashion(outfit.id);list.append(button);}}
-async function selectFashion(id){if(mode!=='wardrobe'||fashionBusy||!outfitAsset(id)||id===activeHeadwear)return;fashionBusy=true;const session=fashionSession;refreshFashion();const status=document.querySelector('#fashionStatus');status.textContent='Loading outfit…';try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=stride002');const response=await fetch('./assets/besuto/'+outfitAsset(id)+'?v=build001');if(!response.ok)throw Error('Asset unavailable');const next=await loadAuthoredBesuto(THREE,await response.blob());if(mode!=='wardrobe'||session!==fashionSession){status.textContent='Outfit change cancelled.';return;}const previous=authored;syncVisual(next);next.setGloveColor(progress.reward()?.color);next.root.visible=previous.root.visible;scene.add(next.root);artStyles.setCharacter(next.root);authored=next;activeHeadwear=id;syncShadowOutfit();scene.remove(previous.root);const url=new URL(location.href);url.searchParams.set('headwear',id);history.replaceState(null,'',url.href);status.textContent='Outfit equipped.';gameAudio.emit('ui');}catch{status.textContent='Could not load outfit. Your current outfit is unchanged.';}finally{fashionBusy=false;refreshFashion();}}
+async function selectFashion(id){if(mode!=='wardrobe'||fashionBusy||!outfitAsset(id)||id===activeHeadwear)return;fashionBusy=true;const session=fashionSession;refreshFashion();const status=document.querySelector('#fashionStatus');status.textContent='Loading outfit…';try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=stride002');const response=await fetch('./assets/besuto/'+outfitAsset(id)+'?v=plain001');if(!response.ok)throw Error('Asset unavailable');const next=await loadAuthoredBesuto(THREE,await response.blob());if(mode!=='wardrobe'||session!==fashionSession){status.textContent='Outfit change cancelled.';return;}const previous=authored;syncVisual(next);next.setGloveColor(progress.reward()?.color);next.root.visible=previous.root.visible;scene.add(next.root);artStyles.setCharacter(next.root);authored=next;activeHeadwear=id;syncShadowOutfit();scene.remove(previous.root);const url=new URL(location.href);url.searchParams.set('headwear',id);history.replaceState(null,'',url.href);status.textContent='Outfit equipped.';gameAudio.emit('ui');}catch{status.textContent='Could not load outfit. Your current outfit is unchanged.';}finally{fashionBusy=false;refreshFashion();}}
 function refreshWardrobe(){
  refreshFashion();
  const list=document.querySelector('#wardrobeRewards');list.replaceChildren();
@@ -991,7 +991,7 @@ if(!artTest){
  try{
   const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=stride002');
   const loadOutfit=async headwear=>{
-   const response=await fetch('./assets/besuto/'+BESUTO_OUTFITS[headwear]+'?v=build001');
+   const response=await fetch('./assets/besuto/'+BESUTO_OUTFITS[headwear]+'?v=plain001');
    if(!response.ok)throw Error('Besuto asset could not load');
    const model=await loadAuthoredBesuto(THREE,await response.blob());
    model.root.visible=false;
