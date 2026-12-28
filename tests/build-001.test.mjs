@@ -75,6 +75,7 @@ test('the three exported skins carry the same performance skeleton and clips',()
   for(const clip of ['Walk','Run','Guard','Idle','Loosen','Study','Compose','Spring'])
    assert.ok(manifest.animations.some(a=>a.name===clip&&a.channels.length>10),clip);
   if(outfit==='besuto-rainwear'){
+   assert.ok(!nodes.some(name=>/Continuous woven forearm|Olive short sleeve/.test(name)));
    const keys=manifest.meshes.flatMap(m=>m.extras?.targetNames??[]);
    for(const name of ['Left','Right','Blink','Lift','Focus'])assert.ok(keys.includes(name));
   }

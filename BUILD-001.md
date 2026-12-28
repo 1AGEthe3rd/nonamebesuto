@@ -147,7 +147,7 @@ Keep the current live deployment in place pending founder review.
   software rendering only. With concurrent captures, short live mobile-layout
   samples measured about 0.5–1.2 frames per second. The desktop recorder also
   ran below real time. Encoded frame rates describe sampling, not device FPS.
-  The current rainwear mesh has 44,220 triangles in 90 mesh objects and one
+  The current rainwear mesh has 42,828 triangles in 86 mesh objects and one
   skin. Character CPU work and gym draw calls should be profiled on a physical
   phone and a hardware-accelerated desktop before rollout.
 * No physical iPhone, hardware controller, long-session thermal test or
@@ -160,3 +160,23 @@ Keep the current live deployment in place pending founder review.
   gloves can meet behind the back, but fingers do not interlock. Rare poses,
   wardrobe permutations, stairs and all camera obstacles have not received
   exhaustive visual review. These remain acceptance gaps.
+
+## Capture verification
+
+The continuous MP4 decoded to exactly 3,000 distinct consecutive frames in
+300 seconds. No black frames or freezes were detected. One brief still moment
+in the movement reel corresponds to the authored pause before the idle orbit.
+Review of the long take identified occasional forearm poke-through in deep
+folds. After capture, the rainwear export lost four hidden under-sleeve meshes
+and the glove transitions gained clearance around the coat. The rerendered
+pose check is separate from the earlier recordings.
+
+The final 39-frame pose check showed the sleeve staying intact as the gloves
+rose and lowered. The isolated software desktop sample at 480 × 300 averaged
+2.74 fixed-step captures per wall-clock second including JPEG readback. This
+is a capture measurement, not a real-device benchmark.
+
+The Git bundle includes the walking and boxing work since commit `404b257`.
+From an NNB clone containing that commit, import the review branch without
+touching main with `git fetch /path/to/NNB-001.bundle refs/heads/besuto/build-001:refs/heads/review-001`.
+Then use `git worktree add ../nnb-review review-001`.

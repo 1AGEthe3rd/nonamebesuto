@@ -322,7 +322,14 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
           case 'recover':point=vec(side*.17,.90,.23);break;
           case 'nod':if(!i)point=vec(-.23,1.27+w,.25);break;
         }
-        if(point)solveLimb(arm,worldPos(arm.hand).lerp(root.localToWorld(point),poseWeight),root.localToWorld(pole));
+        if(point){
+          const wrist=root.worldToLocal(worldPos(arm.hand)).lerp(point,poseWeight);
+          // Carry the bulky glove around the coat during the transition.
+          const arc=Math.sin(Math.PI*poseWeight);
+          wrist.z+=arc*(point.z<0?-.14:.175);
+          wrist.x+=side*arc*.044;
+          solveLimb(arm,root.localToWorld(wrist),root.localToWorld(pole));
+        }
       }
       return;
     }

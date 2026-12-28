@@ -439,15 +439,18 @@ for side,suffix in [(-1,"L"),(1,"R")]:
     arm, fore, hand = ("UpperArm."+suffix,"Forearm."+suffix,"Hand."+suffix)
     thigh, shin, shoe = ("Thigh."+suffix,"Shin."+suffix,"Boot."+suffix)
     x=side
-    loft("Continuous woven forearm "+suffix,[
-        (.802,.388*x,-.032,.061,.06),(.85,.38*x,-.031,.071,.066),
-        (.927,.358*x,-.024,.083,.070),(1.018,.334*x,-.016,.08,.072),
-        (1.103,.301*x,-.004,.081,.075),(1.152,.28*x,0,.088,.082)],
-        brown,joint_blend(arm,fore,1.025,.145))
-    loft("Olive short sleeve "+suffix,[
-        (1.052,.315*x,-.007,.088,.081),(1.067,.308*x,-.006,.106,.093),
-        (1.142,.282*x,0,.114,.111),(1.211,.255*x,0,.088,.104),
-        (1.239,.229*x,0,.048,.084)],olive,fixed(arm),.91)
+    # The rain shell already covers this entire span. Hidden underlayers
+    # can pierce a folded elbow when their skin weights interpolate differently.
+    if not RAINWEAR:
+        loft("Continuous woven forearm "+suffix,[
+            (.802,.388*x,-.032,.061,.06),(.85,.38*x,-.031,.071,.066),
+            (.927,.358*x,-.024,.083,.070),(1.018,.334*x,-.016,.08,.072),
+            (1.103,.301*x,-.004,.081,.075),(1.152,.28*x,0,.088,.082)],
+            brown,joint_blend(arm,fore,1.025,.145))
+        loft("Olive short sleeve "+suffix,[
+            (1.052,.315*x,-.007,.088,.081),(1.067,.308*x,-.006,.106,.093),
+            (1.142,.282*x,0,.114,.111),(1.211,.255*x,0,.088,.104),
+            (1.239,.229*x,0,.048,.084)],olive,fixed(arm),.91)
     volume("Padded leather glove "+suffix,.404*x,-.043,.747,.123,.109,.144,leather,hand,.78)
     volume("Inward thumb "+suffix,.337*x,-.100,.748,.065,.064,.078,leather,hand,.88)
     volume("Glove wrap "+suffix,.385*x,-.034,.841,.087,.091,.051,sole if RAINWEAR else web,hand)
