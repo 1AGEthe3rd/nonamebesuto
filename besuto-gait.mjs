@@ -50,3 +50,25 @@ export function armAngles(phase,speed,weight=1){
  return {upper:-.12-.16*run+(.21+.12*run)*swing,
          fore:.23+.79*run+(.24+.11*run)*swing};
 }
+
+// Rotate the sole about its contact point. The offset is applied after ankle
+// locking so the heel can rise while the ball of the foot stays on the floor.
+export function walkingFoot(phase,cycle,weight){
+ const step=footStep(phase,cycle);
+ const p=((phase%1)+1)%1;
+ const t=step.planted?p/cycle.stance:(p-cycle.stance)/(1-cycle.stance);
+ const angle=step.planted
+  ? -.12*(1-smooth(t/.19))+.24*smooth((t-.75)/.25)
+  : .24+.10*smooth(t/.22)-.34*smooth((t-.22)/.49)-.12*smooth((t-.71)/.29);
+ const pivot=angle>0?.208:-.090;
+ const dz=pivot*(1-Math.cos(angle))+.148*Math.sin(angle);
+ const dy=pivot*Math.sin(angle)-.148*(1-Math.cos(angle));
+ step.roll+=(angle-step.roll)*weight;
+ step.rock=dz*weight;
+ step.height=dy*weight+step.lift*(1-.18*weight);
+ if(!step.planted){
+  // Match the supporting foot's rearward velocity at both ends of swing.
+  step.forward-=cycle.length*(1-cycle.stance)*t*(1-t)*(1-2*t)*weight;
+ }
+ return step;
+}

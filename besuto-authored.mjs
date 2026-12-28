@@ -1,5 +1,5 @@
 import {punchMotion,glovePose} from './besuto-boxing-pose.mjs?v=boxing1';
-import {armAngles,walkCycle,advanceWalk,footStep,contactSides,upperBodyPose} from './besuto-gait.mjs?v=fighter2';
+import {armAngles,walkCycle,advanceWalk,walkingFoot,contactSides,upperBodyPose} from './besuto-gait.mjs?v=stride002';
 // The authored model is an optional visual layer over the existing gameplay actor.
 export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .3048, loaderUrl =
     'https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/loaders/GLTFLoader.js' } = {}) {
@@ -162,6 +162,11 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
         .applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()).invert());
     }
     const cycle=walkCycle(meters);
+    if(!fighting&&!state?.stairs&&!state?.flight){
+      const walk=(1-run)*THREE.MathUtils.smoothstep(meters,.3,1.45);
+      cycle.length*=1+.105*walk;
+      cycle.stance-=.041*walk;
+    }
     if(state?.stairs){cycle.length*=.82;cycle.lift+=.075;}
     // Shorter steps keep the feet apart on lateral shuffles and retreats.
     cycle.length*=1-.57*Math.abs(travel.x)-.19*Math.max(0,-travel.z);
@@ -201,13 +206,14 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     // compression to the IK drop kept both knees bent through mid-stance.
     const upright=state?.stairs||state?.flight?0:(1-stanceWeight)*(1-run);
     hips.position.lerp(restHip,upright*walkWeight);
-    function legClearance(p){
-      const foot=footStep(p,cycle);
-      return .82-Math.sqrt(.82**2-foot.forward**2)-foot.lift*.82;
+    const stride=upright*THREE.MathUtils.smoothstep(travel.z,.45,1);
+    const feet=[phase,phase+.5].map(p=>walkingFoot(p,cycle,stride));
+    function legClearance(foot){
+      return .82-Math.sqrt(.82**2-(foot.forward+foot.rock)**2)-foot.height;
     }
-    const extension=Math.max(0,legClearance(phase),legClearance(phase+.5));
+    const extension=Math.max(0,...feet.map(legClearance));
     const lowering=THREE.MathUtils.lerp(.014+drop*walkWeight,.006+extension*walkWeight,upright);
-    const shift=vec(-.018*Math.sin(beat)*walkWeight+.065*slipWeight-.035*hand*drive+.07*stepSide+.013*Math.sin(life*.94)*(1-walkWeight),
+    const shift=vec(-(.018+.011*stride)*Math.sin(beat-.16*stride)*walkWeight+.065*slipWeight-.035*hand*drive+.07*stepSide+.013*Math.sin(life*.94)*(1-walkWeight),
       -lowering-.078*stanceWeight-dip+bounce+.005*breath+(state?.jump??0),.062*drive+.031*feint);
     hips.position.copy(hips.parent.worldToLocal(worldPos(hips).add(
       root.localToWorld(shift).sub(root.localToWorld(vec())))));
@@ -222,10 +228,11 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       bone.quaternion.premultiply(new THREE.Quaternion().slerp(relative,weight));
       bone.updateMatrixWorld(true);
     }
-    localOffset(hips,0,turn*.38,0,1);
+    const rotation=.068*Math.cos(beat)*stride*walkWeight;
+    localOffset(hips,0,turn*.38+rotation,.03*Math.sin(beat)*stride*walkWeight,1);
     const twist=-lead*(.26+.13*feint)*stanceWeight;
     const lean=.23*(state?.crouch??0)+.16*roll+.009*breath+THREE.MathUtils.clamp(accel*.009,-.09,.13)+.01+.07*run+.09*stanceWeight;
-    localOffset(chest,lean+upper.chestPitch+.17*Math.abs(slipWeight)+.06*drive,twist+upper.chestYaw+turn*.62,upper.chestRoll+turnLean-.23*slipWeight,1);
+    localOffset(chest,lean+upper.chestPitch+.17*Math.abs(slipWeight)+.06*drive,twist+upper.chestYaw+turn*.62-rotation*1.65,upper.chestRoll+turnLean-.23*slipWeight,1);
     localOffset(head,-lean*.72,upper.headYaw-twist*.8-turn*.82,-upper.chestRoll*.7-turnLean*.5,1);
     if(sport?.reaction){
       const good=sport.mood==='accomplished';
@@ -261,7 +268,7 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     const orientation=root.getWorldQuaternion(new THREE.Quaternion());
     for(let i=0;i<legs.length;i++){
       const leg=legs[i],rest=restFeet[i];
-      const step=footStep(phase+i*.5,cycle);
+      const step=feet[i];
       const target=rest.position.clone();
       const side=i===0?-1:1;
       target.x+=side*(-.037-.026*walkWeight+.105*stanceWeight);
@@ -274,7 +281,7 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       target.addScaledVector(travel,step.forward*walkWeight);
       target.x+=stepSide*(side*stepSide>0?.145:.065);
       const air=state?.jump??0;
-      target.y+=step.lift*walkWeight*(1-.18*upright)+air*(side<0?1.44:1.17);
+      target.y+=step.height*walkWeight+air*(side<0?1.44:1.17);
       target.z+=air*(side<0?.29:-.30);
       if(stepSide*side>0)target.y+=Math.sin(Math.abs(stepSide)*Math.PI)*.065;
       const worldTarget=root.localToWorld(target);
@@ -286,6 +293,7 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
           worldTarget.x=anchor.x;worldTarget.z=anchor.z;
         }else plants[i]=worldTarget.clone();
       }else plants[i]=null;
+      worldTarget.addScaledVector(vec(0,0,1).applyQuaternion(orientation),step.rock*walkWeight*unitsPerMeter);
       if(state?.sampleFloor){
         const floor=state.sampleFloor(worldTarget.x,worldTarget.z);
         if(Number.isFinite(floor)){

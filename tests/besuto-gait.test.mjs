@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {armAngles,walkCycle,advanceWalk,footStep,contactSides,upperBodyPose,treadHeight} from '../besuto-gait.mjs';
+import {walkingFoot,armAngles,walkCycle,advanceWalk,footStep,contactSides,upperBodyPose,treadHeight} from '../besuto-gait.mjs';
 test('walk gait has continuous contact and swing with alternating feet',()=>{
  const c=walkCycle(1.5),a=footStep(.2,c),b=footStep(.7,c);
  assert.ok(a.planted&&!b.planted);
@@ -64,4 +64,19 @@ test('gloves follow the opposite leg with a limited backswing',()=>{
   for(let i=0;i<100;i++)assert.ok(wrist(i/100)>-.12);
  }
  assert.deepEqual(armAngles(0,0),armAngles(.5,0));
+});
+
+test('walking rolls through heel, sole and toe without moving the contact point',()=>{
+ const cycle=walkCycle(1.5);
+ for(let i=0;i<100;i++){
+  const foot=walkingFoot(i/100*cycle.stance,cycle,1);
+  const pivot=foot.roll>0?.208:-.09;
+  const c=Math.cos(foot.roll),s=Math.sin(foot.roll);
+  assert.ok(Math.abs(foot.rock+pivot*c-.148*s-pivot)<1e-8);
+  assert.ok(Math.abs(foot.height+.148-.148*c-pivot*s)<1e-8);
+ }
+ for(const p of [cycle.stance,1]){
+  const before=walkingFoot(p-1e-7,cycle,1),after=walkingFoot(p+1e-7,cycle,1);
+  for(const key of ['height','roll','rock','forward'])assert.ok(Math.abs(before[key]-after[key])<1e-5);
+ }
 });
