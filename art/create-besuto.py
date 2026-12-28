@@ -498,7 +498,9 @@ def fighter_fit(point, region):
         return x*.49,y*.50-.025,1.555+(z-1.29)*.52
     if region.startswith(("UpperArm","Forearm","Hand")):
         # Long sleeves, with a separate glove volume at the wrist.
-        return x*.84,y*.84,1.455+(max(z,.838)-1.212)*1.52+min(0,z-.838)*.86
+        height = 1.455 + (max(z,1.031)-1.212)*1.78 + (max(min(z,1.031),.838)-1.031)*1.39 + min(0,z-.838)*.80
+        center = (.253 + .13*max(0,min(1,(1.212-z)/.374))) * (1 if x>0 else -1)
+        return center*.84+(x-center)*.76,y*.76,height
     if region.startswith(("Thigh","Shin","Boot")):
         height = min(z,.19)*.78 + max(0,z-.19)*1.415
         taper = .76 + .10*max(0,1-abs(z-.63)/.2)

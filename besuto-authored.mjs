@@ -1,4 +1,4 @@
-import {walkCycle,advanceWalk,footStep,contactSides,upperBodyPose} from './besuto-gait.mjs?v=fighter1';
+import {armAngles,walkCycle,advanceWalk,footStep,contactSides,upperBodyPose} from './besuto-gait.mjs?v=fighter2';
 // The authored model is an optional visual layer over the existing gameplay actor.
 export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .3048, loaderUrl =
     'https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/loaders/GLTFLoader.js' } = {}) {
@@ -136,9 +136,10 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     turnLean+=(upper.turnLean-turnLean)*(1-Math.exp(-dt*10));
     const beat=phase*Math.PI*2;
     const lead=state?.stance==='southpaw'?1:-1;
-    const crouch=.042+.062*stanceWeight+.048*walkWeight;
-    const shift=vec(-.027*Math.sin(beat)*walkWeight,
-      -crouch-(.017+.022*run)*Math.cos(2*beat)*walkWeight,0);
+    const reach=cycle.length*cycle.stance*.5;
+    const drop=reach*reach/(2*.8)*(.58+.42*Math.cos(2*beat));
+    const shift=vec(-.018*Math.sin(beat)*walkWeight,
+      -.014-.078*stanceWeight-drop*walkWeight,0);
     hips.position.copy(hips.parent.worldToLocal(worldPos(hips).add(
       root.localToWorld(shift).sub(root.localToWorld(vec())))));
     hips.updateMatrixWorld(true);
@@ -152,17 +153,22 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       bone.quaternion.premultiply(new THREE.Quaternion().slerp(relative,weight));
       bone.updateMatrixWorld(true);
     }
-    const twist=lead*(.10+.23*stanceWeight)*(1-.78*walkWeight);
-    const lean=.055+.13*run+.05*stanceWeight;
+    const twist=lead*.31*stanceWeight;
+    const lean=.01+.07*run+.09*stanceWeight;
     localOffset(chest,lean+upper.chestPitch,twist+upper.chestYaw,upper.chestRoll+turnLean,1);
     localOffset(head,-lean*.72,upper.headYaw-twist*.8,-upper.chestRoll*.7-turnLean*.5,1);
-    if(boxingReady&&!fighting){
+    if(boxingReady){
+      // Direct segment angles keep the elbow close even as the shoulder turns.
       for(let i=0;i<arms.length;i++){
-        const side=i===0?-1:1;
-        const swing=Math.cos(beat+i*Math.PI-.35)*walkWeight;
-        const target=vec(side*(.32-.095*run),1.01+.20*run+.11*Math.max(0,-swing),
-          .15+.04*run-swing*(upper.armSwing+.10*run));
-        solveLimb(arms[i],root.localToWorld(target),root.localToWorld(vec(side*.45,1.04,-.20)));
+        const arm=arms[i],side=i===0?-1:1;
+        const angles=armAngles(phase+i*.5,meters,walkWeight*travel.z);
+        function swing(bone,child,angle,out){
+          const origin=root.worldToLocal(worldPos(bone));
+          const target=origin.add(vec(side*out,-Math.cos(angle),Math.sin(angle)));
+          aimBone(bone,child,root.localToWorld(target));
+        }
+        swing(arm.upper,arm.fore,angles.upper,.17);
+        swing(arm.fore,arm.hand,angles.fore,.045-.17*run);
       }
     }
     const orientation=root.getWorldQuaternion(new THREE.Quaternion());
@@ -171,8 +177,8 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       const step=footStep(phase+i*.5,cycle);
       const target=rest.position.clone();
       const side=i===0?-1:1;
-      target.x+=side*(.024+.055*stanceWeight-.047*run);
-      target.z+=side*lead*(.085*(1-walkWeight)+.105*stanceWeight);
+      target.x+=side*(-.037-.026*walkWeight+.105*stanceWeight);
+      target.z+=side*lead*(.16*stanceWeight);
       target.addScaledVector(travel,step.forward*walkWeight);
       target.y+=step.lift*walkWeight;
       const worldTarget=root.localToWorld(target);
@@ -236,7 +242,7 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
     offset(chest,.012+.035*check-.018*pocket,.045*sway+.055*pocket*asym,.035*sway+.025*pocket*asym);
     offset(head,-.018+.20*check,.24*glance-.035*sway,-.018*sway);
     // Relaxed asymmetric arms; no pocket insertion until garment fit is verified.
-    if(boxingReady&&eligible){
+    if(boxingReady&&eligible&&(pocket||gesture||check)){
       root.updateMatrixWorld(true);
       for(let i=0;i<arms.length;i++){
         const arm=arms[i],side=i===0?-1:1;
@@ -244,8 +250,8 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
         target.lerp(root.localToWorld(vec(side*.16,.96,.13)),pocket*(i===0?.85:.55));
         if(i===0)target.lerp(root.localToWorld(collar?vec(-.17,1.43,.18):vec(.04,1.12,.22)),gesture);
         if(i===1){target.lerp(root.localToWorld(vec(.18,1.10,.23)),collar?0:gesture*.8);target.lerp(root.localToWorld(vec(.18,1.24,.30)),check);}
-        target.lerp(worldPos(arm.hand),1-idleWeight*(i===1?.65+.35*check:.65));
-        solveLimb(arm,target,root.localToWorld(vec(side*.45,1.05,.02)));
+        target.lerp(worldPos(arm.hand),1-idleWeight*Math.max(pocket*.55,gesture*.65,check));
+        solveLimb(arm,target,root.localToWorld(vec(side*.31,1.05,-.14)));
         if(i===1&&check>.85){phone.position.copy(root.worldToLocal(worldPos(arm.hand))).add(vec(0,.055,.025));phone.rotation.set(-.65,Math.PI,0);phone.visible=true;}
       }
     }
@@ -273,7 +279,7 @@ export async function loadAuthoredBesuto(THREE, file, { unitsPerMeter = 1 / .304
       }
       const target=root.localToWorld(end);
       target.lerp(worldPos(arm.hand),1-trainingBlend);
-      solveLimb(arm,target,root.localToWorld(vec(side*.51,1.03,.06)));
+      solveLimb(arm,target,root.localToWorld(vec(side*.31,.92,.07)));
     }
   }
   const mixer = new THREE.AnimationMixer(gltf.scene);

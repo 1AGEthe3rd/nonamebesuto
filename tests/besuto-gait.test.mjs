@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {walkCycle,advanceWalk,footStep,contactSides,upperBodyPose,treadHeight} from '../besuto-gait.mjs';
+import {armAngles,walkCycle,advanceWalk,footStep,contactSides,upperBodyPose,treadHeight} from '../besuto-gait.mjs';
 test('walk gait has continuous contact and swing with alternating feet',()=>{
  const c=walkCycle(1.5),a=footStep(.2,c),b=footStep(.7,c);
  assert.ok(a.planted&&!b.planted);
@@ -52,4 +52,16 @@ test('running shortens ground contact, raises the knee and keeps stance velocity
   assert.ok(Math.abs(step.forward-next.forward-speed/60)<1e-8);
   assert.equal(step.roll,0);
  }
+});
+
+test('gloves follow the opposite leg with a limited backswing',()=>{
+ for(const speed of [1,1.5,2.6,4.5]){
+  const wrist=p=>{
+   const {upper,fore}=armAngles(p,speed);
+   return .33*Math.sin(upper)+.27*Math.sin(fore);
+  };
+  assert.ok(wrist(.5)>wrist(0));
+  for(let i=0;i<100;i++)assert.ok(wrist(i/100)>-.12);
+ }
+ assert.deepEqual(armAngles(0,0),armAngles(.5,0));
 });

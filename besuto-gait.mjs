@@ -3,7 +3,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 export function walkCycle(speedMeters){
  const pace=smooth(speedMeters/1.55),run=smooth((speedMeters-1.55)/2.95);
- return {length:.58+.64*pace+1.04*run,stance:.58-.26*run,lift:.055+.055*pace+.14*run};
+ return {length:.58+.64*pace+1.04*run,stance:.58-.26*run,lift:.032+.033*pace+.115*run};
 }
 export function advanceWalk(phase,distance,cycle){
  return (phase+Math.max(0,distance)/cycle.length)%1;
@@ -34,11 +34,19 @@ export function upperBodyPose(phase,speed,turn=0){
  const pace=smooth(speed/1.5);
  const effort=clamp(speed/1.7,0,1);
  const counterSwing=Math.sin(angle+.12);
- return {chestYaw:.125*counterSwing*pace, chestRoll:.026*Math.cos(angle)*pace,
-  chestPitch:.025*effort+.012*Math.cos(angle*2)*pace,headYaw:-.095*counterSwing*pace,
-  turnLean:clamp(turn,-2.5,2.5)*.018,armSwing:.25*pace};
+ return {chestYaw:.065*counterSwing*pace, chestRoll:.026*Math.cos(angle)*pace,
+  chestPitch:.025*effort+.012*Math.cos(angle*2)*pace,headYaw:-.05*counterSwing*pace,
+  turnLean:clamp(turn,-2.5,2.5)*.018};
 }
 export function treadHeight(z,start,end,height,steps){
  const ratio=clamp((start-z)/(start-end),0,1);
  return height*Math.max(0,Math.ceil(ratio*steps-1e-9))/steps;
+}
+
+// Phase zero is same-side heel strike. Bias the arc forward as elbows bend.
+export function armAngles(phase,speed,weight=1){
+ const run=smooth((speed-1.55)/2.95);
+ const swing=-Math.cos(phase*2*Math.PI-.12)*weight*smooth(speed/1.45);
+ return {upper:-.12-.16*run+(.21+.12*run)*swing,
+         fore:.23+.79*run+(.24+.11*run)*swing};
 }
