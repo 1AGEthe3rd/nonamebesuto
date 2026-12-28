@@ -242,7 +242,7 @@ async function syncShadowOutfit(){
  const id=activeHeadwear??travelState.headwear;
  if(shadowOutfit===id||shadowLoading===id)return;
  shadowLoading=id;
- try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=fighter2');const response=await fetch('./assets/besuto/'+outfitAsset(id)+'?v=fighter2');if(!response.ok)throw Error('Shadow outfit unavailable');const model=await loadAuthoredBesuto(THREE,await response.blob());if(shadowLoading!==id)return;
+ try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=boxing1');const response=await fetch('./assets/besuto/'+outfitAsset(id)+'?v=fighter2');if(!response.ok)throw Error('Shadow outfit unavailable');const model=await loadAuthoredBesuto(THREE,await response.blob());if(shadowLoading!==id)return;
  model.root.traverse(n=>{if(n.isMesh)n.material=new THREE.MeshBasicMaterial({color:0x111b16,transparent:true,opacity:.88,side:THREE.DoubleSide});});
  if(shadowAuthored)scene.remove(shadowAuthored.root);shadowAuthored=model;shadowOutfit=id;model.root.visible=false;scene.add(model.root);
  }catch(e){console.warn('Shadow model:',e);}finally{if(shadowLoading===id)shadowLoading=null;}
@@ -425,7 +425,7 @@ function renderWardrobe(){
 }
 let fashionBusy=false,fashionSession=0;
 function refreshFashion(){const list=document.querySelector('#fashionCollection');list.replaceChildren();for(const outfit of COLLECTION){const button=document.createElement('button');button.type='button';button.dataset.outfit=outfit.id;button.disabled=fashionBusy||!authored;button.setAttribute('aria-pressed',String(activeHeadwear===outfit.id));const name=document.createElement('strong');name.textContent=outfit.title+(activeHeadwear===outfit.id?' · Wearing':'');const detail=document.createElement('small');detail.textContent=outfit.description;button.append(name,detail);button.onclick=()=>selectFashion(outfit.id);list.append(button);}}
-async function selectFashion(id){if(mode!=='wardrobe'||fashionBusy||!outfitAsset(id)||id===activeHeadwear)return;fashionBusy=true;const session=fashionSession;refreshFashion();const status=document.querySelector('#fashionStatus');status.textContent='Loading outfit…';try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=fighter2');const response=await fetch('./assets/besuto/'+outfitAsset(id)+'?v=fighter2');if(!response.ok)throw Error('Asset unavailable');const next=await loadAuthoredBesuto(THREE,await response.blob());if(mode!=='wardrobe'||session!==fashionSession){status.textContent='Outfit change cancelled.';return;}const previous=authored;syncVisual(next);next.setGloveColor(progress.reward()?.color);next.root.visible=previous.root.visible;scene.add(next.root);artStyles.setCharacter(next.root);authored=next;activeHeadwear=id;syncShadowOutfit();scene.remove(previous.root);const url=new URL(location.href);url.searchParams.set('headwear',id);history.replaceState(null,'',url.href);status.textContent='Outfit equipped.';gameAudio.emit('ui');}catch{status.textContent='Could not load outfit. Your current outfit is unchanged.';}finally{fashionBusy=false;refreshFashion();}}
+async function selectFashion(id){if(mode!=='wardrobe'||fashionBusy||!outfitAsset(id)||id===activeHeadwear)return;fashionBusy=true;const session=fashionSession;refreshFashion();const status=document.querySelector('#fashionStatus');status.textContent='Loading outfit…';try{const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=boxing1');const response=await fetch('./assets/besuto/'+outfitAsset(id)+'?v=fighter2');if(!response.ok)throw Error('Asset unavailable');const next=await loadAuthoredBesuto(THREE,await response.blob());if(mode!=='wardrobe'||session!==fashionSession){status.textContent='Outfit change cancelled.';return;}const previous=authored;syncVisual(next);next.setGloveColor(progress.reward()?.color);next.root.visible=previous.root.visible;scene.add(next.root);artStyles.setCharacter(next.root);authored=next;activeHeadwear=id;syncShadowOutfit();scene.remove(previous.root);const url=new URL(location.href);url.searchParams.set('headwear',id);history.replaceState(null,'',url.href);status.textContent='Outfit equipped.';gameAudio.emit('ui');}catch{status.textContent='Could not load outfit. Your current outfit is unchanged.';}finally{fashionBusy=false;refreshFashion();}}
 function refreshWardrobe(){
  refreshFashion();
  const list=document.querySelector('#wardrobeRewards');list.replaceChildren();
@@ -617,7 +617,7 @@ function interact(){
  const dx=player.position.x-bagCenter.x,dz=player.position.z-bagCenter.z;
  const length=Math.hypot(dx,dz);
  const nx=length>.01?dx/length:0,nz=length>.01?dz/length:1;
- const distance=bagRadius+1.02;
+ const distance=bagRadius+2.00;
  const x=bagCenter.x+nx*distance,z=bagCenter.z+nz*distance;
  const floor=walkableFloor(x,z,support,radius,height);
  if(floor){player.position.set(x,floor.y,z);support=floor.kind;}
@@ -730,7 +730,7 @@ function updateBag(dt, strike){
   getGlove(strike.side,glove);
   const isActive=Math.abs(strike.time-strike.peak)<.073;
   if(!strike.checked&&isActive&&
-     gloveContact(previousGlove,glove,bagCenter,bagRadius+.18,bagHalfHeight)){
+     gloveContact(previousGlove,glove,bagCenter,bagRadius+.29,bagHalfHeight)){
    strike.checked=true;contactCount++;bagRound.contact(strike);combatArt.hit(glove,artStyles.current);
    const dx=bagCenter.x-player.position.x,dz=bagCenter.z-player.position.z;
    const force=strike.strength/Math.max(.1,Math.hypot(dx,dz));
@@ -838,6 +838,7 @@ function update(dt){
   syncVisual(visual);
   const turnRate=Math.atan2(Math.sin(player.rotation.y-priorHeading),Math.cos(player.rotation.y-priorHeading))/Math.max(dt,.001);
   visual?.animate(dt,moving,{active:trainingActive,strike:boxing.strike,guard,slip:slip?(lx<0?-1:1):0,
+   bagDepth:trainingActive&&!ringSession?(distance-bagRadius)*.3048:undefined,
    stance:boxing.stance,stairs:support==='stair',turnRate,
    travelX:player.position.x-oldX,travelZ:player.position.z-oldZ,
    sampleFloor:(x,z)=>footSurface(x,z,support)?.y});
@@ -949,7 +950,7 @@ if(previewFlags.get('artTest')==='1'){
 }
 if(!artTest){
  try{
-  const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=fighter2');
+  const {loadAuthoredBesuto}=await import('./besuto-authored.mjs?v=boxing1');
   const loadOutfit=async headwear=>{
    const response=await fetch('./assets/besuto/'+BESUTO_OUTFITS[headwear]+'?v=fighter2');
    if(!response.ok)throw Error('Besuto asset could not load');
