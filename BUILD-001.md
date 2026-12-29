@@ -180,3 +180,23 @@ The Git bundle includes the walking and boxing work since commit `404b257`.
 From an NNB clone containing that commit, import the review branch without
 touching main with `git fetch /path/to/NNB-001.bundle refs/heads/besuto/build-001:refs/heads/review-001`.
 Then use `git worktree add ../nnb-review review-001`.
+
+## Local punch mechanics handoff
+
+Base commit 4211dec. This revision uses the two founder-provided Dec 29 recordings
+(10:38:09 and 10:39:10) as visual reference for weight transfer and heel timing.
+The motion curves and forefoot IK corrections are original. No reference video,
+audio or third-party motion was imported into the game.
+
+The pressure, shoulder and wrist envelopes share contact time with the existing
+bag logic. The jab steps and plants, the cross drives off the back foot, the
+hook pivots on the lead foot, and the uppercut compresses before rising.
+The pivot is estimated from boot geometry. The walking cycle supplies steps
+while traveling. No changes to input bindings, collision movement or damage.
+
+For review use J, K, U and I at the heavy bag, then switch stance with T.
+Compare planted and moving shots and check side views for boot slip.
+Tests cover both stances and the mathematical pivot, not physical device latency.
+Full Node suite passed 40 of 41 files. The unrelated music test assumes a
+second track and the local review also reported a missing soundtrack file.
+Local Chromium review registered all four bag strikes in desktop and mobile-sized layouts with keyboard input. No production push.
