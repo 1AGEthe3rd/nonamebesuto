@@ -14,3 +14,11 @@ test('soundtrack waits for readiness and gesture, advances, mutes and skips miss
  audio.fire('error');audio.fire('error');assert.equal(p.state().missing,NNB_TRACKS.length);
  assert.equal(controls.status.textContent,'Soundtrack files unavailable');
 });
+
+test('each configured soundtrack file ships with the game',async()=>{
+ const {stat}=await import('node:fs/promises');
+ for(const track of NNB_TRACKS){
+  const file=await stat(new URL('../'+track.file,import.meta.url));
+  assert.ok(file.isFile()&&file.size>0,track.title);
+ }
+});
