@@ -22,3 +22,20 @@ test('each configured soundtrack file ships with the game',async()=>{
   assert.ok(file.isFile()&&file.size>0,track.title);
  }
 });
+
+test('intro finishes once and waits for explicit replay',async()=>{
+ const controls=Object.fromEntries(['toggle','next','volume','status'].map(x=>[x,eventTarget()]));
+ const root={querySelector(s){return controls[s.match(/data-music-(\w+)/)[1]];}};
+ const audio=Object.assign(eventTarget(),{paused:true,getAttribute(){return this.src;},play(){this.paused=false},pause(){this.paused=true}});
+ const player=createMusicPlayer(root,{audio,once:true});
+ player.ready();player.gesture();
+ assert.equal(audio.volume,.15);
+ assert.equal(audio.loop,false);
+ await new Promise(resolve=>setImmediate(resolve));
+ audio.currentTime=115;audio.paused=true;audio.fire('ended');
+ player.gesture();player.suspend(true);player.suspend(false);
+ assert.ok(audio.paused);
+ controls.toggle.fire('click');
+ assert.equal(audio.currentTime,0);
+ assert.ok(!audio.paused);
+});

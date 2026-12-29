@@ -38,7 +38,7 @@ Every future change to shared input, locomotion or combat must exercise solo, sp
 
 Run node --test tests/*.test.mjs. Local Chromium used a manual simulation clock, keyboard, synthetic touch at 390×844 and 844×390, and simulated standard pad connection and disconnect. Station checks repositioned the player between drills, with separate walking tests up and down stairs. Three simulated minutes of repeated punches did not render every frame. Most gameplay checks skipped rendering between selected screenshots. A short 16-frame software-rendered sample at 640×360 measured about 0.7 FPS. Real mobile and GPU performance remain unverified.
 
-The founder supplied kung fu kai 23kai.mp3 for restoration as assets/audio/kung-fu-kai.mp3. The file is byte-identical to the upload and is used only as the existing NNB soundtrack. No additional distribution rights assumed. Full FFmpeg decode passed. Local Chromium verified touch-triggered playback in shadowboxing, mute and resume, and a seek near the end to check loop rollover with a single active track on the deck. Physical mobile playback still needs review.
+The founder supplied kung fu kai 23kai.mp3 for restoration as assets/audio/kung-fu-kai.mp3. The file is byte-identical to the upload and is used only as the existing NNB soundtrack. No additional distribution rights assumed. Full FFmpeg decode passed. Local Chromium verified touch-triggered playback in shadowboxing and mute and resume. The loading screen now requests one play at a default volume of 15%. Physical mobile playback still needs review.
 
 Still open for release review
 - Rowing, seated rest, hydration and detailed hand, shoe and equipment interaction animation. Bench is part of the entrance preparation area only. Current boot choice changes trim.

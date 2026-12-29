@@ -99,7 +99,7 @@ body.nnb-capture #touchControls{opacity:.18}
   <span data-music-status aria-live="polite"></span>
   <button type="button" data-music-toggle aria-pressed="true">Music: On</button>
   <button type="button" data-music-next>Next track</button>
-  <label>Music volume <input data-music-volume type="range" min="0" max="1" step=".05" value=".22"></label>
+  <label>Music volume <input data-music-volume type="range" min="0" max="1" step=".01" value=".15"></label>
  </section>
  <section id="sfxPanel" aria-label="Sound effects"><button type="button" id="sfxToggle" aria-pressed="true">Effects: On</button><label>Effects volume <input id="sfxVolume" type="range" min="0" max="1" step=".05" value=".65"></label></section></div>
  <div id="labStatus" hidden></div><div id="touchControls" aria-label="Touch controls">
@@ -154,6 +154,7 @@ body.nnb-capture #touchControls{opacity:.18}
 #artTest button { padding:5px 7px; border-radius:5px; border:1px solid #94aa98; color:#eef3ea; background:#243831; }
 #artTest button[aria-pressed="true"] { background:#d7eee2; color:#17211e; }
 </style>
+<script type="module" src="./besuto-startup-music.mjs"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
 
@@ -176,7 +177,7 @@ import { createArtStyles, saveArtStyle } from './besuto-art-styles.mjs';
 import { createSuite2021Property } from './suite-2021-property.mjs?v=fighter2';
 import { BESUTO_OUTFITS, DEFAULT_BESUTO_OUTFIT, besutoTravelState, hq1FromBesuto } from './shared/besuto-travel.mjs';
 import { addTrainingPresentation } from './suite-2021-presentation.mjs?v=fighter2';
-import { createMusicPlayer } from './besuto-music.mjs';
+import { music } from './besuto-startup-music.mjs';
 import { createGameAudio } from './besuto-audio.mjs';
 import { BagRound } from './besuto-round.mjs';
 import { createTrainer, LESSONS } from './besuto-trainer.mjs';
@@ -370,7 +371,7 @@ const drill=()=>!!station&&!station.target;
 const activity=()=>station?.id??(free?(shadowMode.active?'Spar':'Shadow'):'Heavy');
 const begin=()=>{session=new Session(log);setMode('boxing')};
 addEventListener('pagehide',()=>log.save());
-const music=createMusicPlayer(document.querySelector('#musicPanel'),{storage:musicStorage});
+
 document.addEventListener('visibilitychange',()=>music.suspend(document.hidden||travelling));
 addEventListener('pagehide',()=>music.suspend(true));
 addEventListener('pageshow',()=>music.suspend(document.hidden));
@@ -608,8 +609,8 @@ refreshSfx();
 sfxToggle.addEventListener('click',()=>{gameAudio.setEnabled(!gameAudio.state().enabled);refreshSfx();});
 sfxVolume.addEventListener('input',()=>gameAudio.setVolume(sfxVolume.value));
 function unlockSound(){gameAudio.unlock();}
-addEventListener('pointerdown',()=>{unlockSound();music.gesture();},{passive:true});
-addEventListener('keydown',()=>{unlockSound();music.gesture();});
+addEventListener('pointerdown',()=>{unlockSound();},{passive:true});
+addEventListener('keydown',()=>{unlockSound();});
 document.addEventListener('visibilitychange',()=>gameAudio.suspend(document.hidden||travelling));
 addEventListener('pagehide',()=>gameAudio.suspend(true));
 addEventListener('pageshow',()=>gameAudio.suspend(document.hidden));
@@ -1211,7 +1212,7 @@ if(startupReady){
   clearInteractionInput();
   clock.start();
   document.querySelector('#hud').hidden=false;
-   music.ready();gameAudio.ready();
+   gameAudio.ready();
   if(manual)window.suiteReview.step();
   else {loopEnabled=true;resumeLoop();}
  });
