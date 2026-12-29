@@ -8,9 +8,9 @@ test('soundtrack waits for readiness and gesture, advances, mutes and skips miss
  const audio=Object.assign(eventTarget(),{paused:true,volume:1,src:'',getAttribute(){return this.src;},play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true;}});
  const p=createMusicPlayer(root,{audio});
  p.ready();assert.ok(audio.paused);p.gesture();assert.equal(audio.src,NNB_TRACKS[0].file);assert.ok(!audio.paused);
- audio.fire('ended');assert.equal(audio.src,NNB_TRACKS[1].file);
+ audio.fire('ended');assert.equal(audio.src,NNB_TRACKS[1%NNB_TRACKS.length].file);
  controls.toggle.fire('click');assert.ok(audio.paused);controls.toggle.fire('click');assert.ok(!audio.paused);
  p.suspend(true);assert.ok(audio.paused);p.suspend(false);assert.ok(!audio.paused);
- audio.fire('error');audio.fire('error');assert.equal(p.state().missing,2);
+ audio.fire('error');audio.fire('error');assert.equal(p.state().missing,NNB_TRACKS.length);
  assert.equal(controls.status.textContent,'Soundtrack files unavailable');
 });

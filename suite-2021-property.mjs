@@ -378,23 +378,9 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
     if(x===12&&(z===-7||z===7))pointLight(x,H-2.5,z,47);
    }
   }
-  // Walk-in training ring, flush canvas with a rope opening on the front side.
-  const ringX=27,ringZ=-13,ringHalf=9;
-  const canvasMat=material(0x303b27),ropeMat=material(0xe7e5df),redPad=material(0xb62935),bluePad=material(0x244d88);
-  box(19,.06,19,ringX,.03,ringZ,canvasMat);
-  for(const dx of [-ringHalf,ringHalf])for(const dz of [-ringHalf,ringHalf]){
-   solid(box(.45,4.5,.45,ringX+dx,2.25,ringZ+dz,dx<0?redPad:bluePad));
-  }
-  for(const y of [1.35,2.25,3.15,4.05]){
-   for(const dx of [-ringHalf,ringHalf]){beam([ringX+dx,y,ringZ-ringHalf],[ringX+dx,y,ringZ+ringHalf],.055,ropeMat);solid(box(.12,.2,18,ringX+dx,y,ringZ,ropeMat));}
-   solid(box(18,.12,.12,ringX,y,ringZ-ringHalf,ropeMat));
-   for(const dx of [-5.5,5.5])solid(box(7,.12,.12,ringX+dx,y,ringZ+ringHalf,ropeMat));
-  }
   const glow=new THREE.MeshStandardMaterial({color:0x8cff32,emissive:0x69ff19,emissiveIntensity:2.2,roughness:.45});
-  for(const x of [-ringHalf,ringHalf])for(const z of [-ringHalf,ringHalf])box(.48,.12,.48,ringX+x,4.48,ringZ+z,glow);
   for(const x of [-15.5,-6.5,4])box(7,.12,.12,x,9.35,facade-.35,glow);
   for(const x of [-34,-12,12,34])for(const z of [-21,-7,7,21])pointLight(x,H-3,z,55);
-  for(const x of [ringX-5,ringX+5])pointLight(x,9,ringZ,100);
   // Roof structure remains open to view; no solid false ceiling.
 
   scene.updateMatrixWorld(true);

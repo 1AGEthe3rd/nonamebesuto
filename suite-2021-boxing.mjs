@@ -5,6 +5,8 @@ export const PUNCHES = {
   uppercut: { side: 1, duration: .49, peak: .24, turn: .48, arc: 0, rise: 1, strength: 12 },
 };
 
+PUNCHES.rearHook={...PUNCHES.hook,side:1};
+PUNCHES.leadUpper={...PUNCHES.uppercut,side:0};
 export class Boxing {
   stance = 'orthodox';
   strike = null;
@@ -17,7 +19,7 @@ export class Boxing {
       if (!this.queued) this.queued = name;
       return;
     }
-    this.strike = { ...punch, time: 0, checked: false,
+    this.strike = { ...punch, name, time: 0, checked: false,
       side: this.stance === 'southpaw' ? 1 - punch.side : punch.side };
   }
 

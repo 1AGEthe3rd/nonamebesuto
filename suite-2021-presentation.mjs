@@ -14,32 +14,6 @@ export function addTrainingPresentation(THREE, scene, bag) {
   badge.position.set(0, .46, .88);
   bag.add(badge);
 
-  const floorInk = new THREE.MeshBasicMaterial({
-    color: 0x6d795d, transparent:true, opacity:.64, depthWrite:false,
-  });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(2.76,2.81,64), floorInk);
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.set(0,.016,4);
-  scene.add(ring);
-  // Flush training-ring markings: preserve the existing walkable floor and bag access.
-  const ringGroup = new THREE.Group();
-  ringGroup.name = 'NNB illuminated training ring';
-  ringGroup.position.set(0, .023, 4);
-  const edge = new THREE.MeshBasicMaterial({color:0x91f5d0,depthWrite:false});
-  const dark = new THREE.MeshBasicMaterial({color:0x263a38,depthWrite:false});
-  const rail = new THREE.BoxGeometry(6.4,.008,.045);
-  for (const z of [-3.2,3.2]) {
-    const strip = new THREE.Mesh(rail,edge);
-    strip.position.z=z; ringGroup.add(strip);
-  }
-  for (const x of [-3.2,3.2]) {
-    const strip = new THREE.Mesh(rail,edge);
-    strip.rotation.y=Math.PI/2; strip.position.x=x; ringGroup.add(strip);
-  }
-  const corner = new THREE.BoxGeometry(.48,.009,.48);
-  for(const x of [-3.2,3.2]) for(const z of [-3.2,3.2]){
-    const pad = new THREE.Mesh(corner,dark);
-    pad.position.set(x,.006,z); ringGroup.add(pad);
-  }
-  scene.add(ringGroup);
+  const mat=new THREE.Mesh(new THREE.PlaneGeometry(99.5,47.5),new THREE.MeshStandardMaterial({color:0x303b32,roughness:.91}));
+  mat.rotation.x=-Math.PI/2;mat.position.set(0,.009,-4.75);scene.add(mat);
 }

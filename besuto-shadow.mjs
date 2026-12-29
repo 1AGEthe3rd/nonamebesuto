@@ -6,13 +6,13 @@ export class ShadowMode {
  start(position,yaw=0,canOccupy=()=>true){
   this.stop();
   if(![position.x,position.y,position.z,yaw].every(Number.isFinite))return false;
-  for(const offset of [0,.35,-.35,.7,-.7,1.05,-1.05])for(const distance of [3.2,2.5,4.2,5.2]){
+  for(const offset of [0,.35,-.35,.7,-.7,1.05,-1.05,1.57,-1.57,3.14])for(const distance of [8,6.5,5.2]){
    const a=yaw+offset,p={x:position.x+Math.sin(a)*distance,y:position.y,z:position.z+Math.cos(a)*distance};
    if(canOccupy(p)){this.position=p;this.active=true;return true;}
   }
   return false;
  }
- stop(){this.active=false;this.position=null;this.elapsed=0;this.cooldown=.55;this.guard=false;this.slip=0;this.hits=0;this.combo=[];this.boxing.reset();}
+ stop(){this.active=false;this.position=null;this.elapsed=0;this.cooldown=1.6;this.guard=false;this.slip=0;this.hits=0;this.combo=[];this.boxing.reset();}
  update(dt,player,{strike=null,canOccupy=()=>false}={}){
   if(!this.active||!this.position)return null;
   dt=Number.isFinite(dt)?Math.max(0,Math.min(.1,dt)):0;
@@ -22,7 +22,7 @@ export class ShadowMode {
   this.guard=!!strike&&!this.boxing.strike&&Math.sin(this.elapsed*5)>.05;
   this.slip=strike&&!this.boxing.strike&&!this.guard?(Math.sin(this.elapsed*4)>0?1:-1):0;
   let speed=0;
-  if(d>.001&&!this.boxing.strike){
+  if(this.elapsed>1.25&&d>.001&&!this.boxing.strike){
    const step=Math.max(-dt*2.4,Math.min(dt*3.1,(d-2.05)*2));
    const lateral=dt*(this.slip*2.1+Math.sin(this.elapsed*1.8)*1.1);
    for(const side of [1,-1,0]){

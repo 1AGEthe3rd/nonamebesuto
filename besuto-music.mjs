@@ -8,14 +8,14 @@ export function createMusicPlayer(root,{audio=new Audio(),storage=null}={}){
  let enabled=true,index=0,started=false,ready=false,suspended=false,failed=new Set(),pending=null,generation=0;
  audio.volume=.22;
  try{enabled=storage?.getItem('nnb.music.enabled')!=='0';const saved=storage?.getItem('nnb.music.volume');if(saved!=null&&Number.isFinite(Number(saved)))audio.volume=Math.max(0,Math.min(1,Number(saved)));}catch{}
- audio.preload='none';volume.value=String(audio.volume);
+ audio.loop=NNB_TRACKS.length===1;audio.preload='none';volume.value=String(audio.volume);
  const save=()=>{try{storage?.setItem('nnb.music.enabled',enabled?'1':'0');storage?.setItem('nnb.music.volume',String(audio.volume));}catch{}};
  const refresh=(message)=>{toggle.textContent=enabled?'Music: On':'Music: Off';toggle.setAttribute('aria-pressed',String(enabled));status.textContent=message??NNB_TRACKS[index].title;};
  function play(){
   if(!ready||!started||!enabled||suspended||pending||!audio.paused||failed.size===NNB_TRACKS.length)return;
   if(!audio.getAttribute('src'))audio.src=NNB_TRACKS[index].file;
   const token=generation;
-  const attempt=Promise.resolve(audio.play()).catch(error=>{if(token===generation&&error.name==='NotAllowedError')refresh('Tap Music to play');}).finally(()=>{if(pending===attempt)pending=null;});
+  const attempt=Promise.resolve(audio.play()).catch(error=>{if(token===generation&&error.name==='NotAllowedError')refresh('Tap anywhere to resume music');}).finally(()=>{if(pending===attempt)pending=null;});
   pending=attempt;
  }
  function invalidate(){generation++;pending=null;audio.pause();}

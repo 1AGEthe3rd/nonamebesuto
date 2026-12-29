@@ -42,7 +42,7 @@ export class BesutoProgress {
 }
 export function createWardrobe(THREE,scene,floor,avoid=[]){
  let spot;
- for(const [x,z] of [[9,23],[5,24],[-24,24],[-30,21]]){
+ for(const [x,z] of [[15,23],[14,22],[13,23],[12,24],[9,23],[5,24],[-24,24],[-30,21]]){
   if(avoid.some(p=>Math.hypot(x-p.x,z-p.z)<5))continue;
   const f=floor(x,z,'ground',1.35,5.9),approach=floor(x,z-2.7,'ground',.7,5.3);
   if(f&&approach&&f.kind==='ground'&&approach.kind==='ground'){spot={x,y:f.y,z};break;}
@@ -57,5 +57,18 @@ export function createWardrobe(THREE,scene,floor,avoid=[]){
  box(2.3,.13,1.45,0,5.2,0,green);
  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=64;const ctx=canvas.getContext('2d');ctx.fillStyle='#101717';ctx.fillRect(0,0,256,64);ctx.fillStyle='#1bfd9c';ctx.font='bold 25px monospace';ctx.textAlign='center';ctx.fillText('NNB GEAR',128,40);
  box(2.15,.46,.06,0,4.91,.79,new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas)}));
- scene.add(root);return {root,spot,near(p,support){return support==='ground'&&Math.hypot(p.x-spot.x,p.z-spot.z)<3.8&&p.z<spot.z-.5;}};
+ // Open cubbies and a preparation seat, to the left when viewed from the door.
+ box(2.2,3.3,.14,2.46,1.65,-.5,dark);
+ for(const y of [.16,1.58,3.24])box(2.25,.13,1.5,2.46,y,.12,olive);
+ for(const x of [1.4,3.52])box(.12,3.3,1.5,x,1.65,.12,dark);
+ for(const x of [2,2.92]){
+  box(.62,.55,1.12,x,.49,.18,black);box(.62,.35,.52,x,.93,-.12,black);
+  const mitt=new THREE.Mesh(new THREE.SphereGeometry(.4,12,10),black);
+  mitt.position.set(x,2.36,.13);mitt.scale.y=1.25;root.add(mitt);
+  box(.63,.3,.68,x,1.83,.14,olive);
+ }
+ box(3.1,.24,1.42,5.25,1.43,0,olive);
+ for(const x of [4.12,6.38])box(.24,1.36,1.36,x,.68,0,dark);
+ const lamp=new THREE.PointLight(0xffedd1,17,9);lamp.position.set(2.1,5.5,1.9);root.add(lamp);
+ scene.add(root);return {root,spot,near(p,support){return support==='ground'&&Math.hypot(Math.max(0,p.x-spot.x,spot.x-3.5-p.x),p.z-spot.z)<3.8&&p.z<spot.z-.5;}};
 }
