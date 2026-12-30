@@ -12,7 +12,7 @@ export const suite2021 = Object.freeze({
   }),
 });
 
-export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
+export function createSuite2021Property(THREE, { maxAnisotropy = 1, finishes } = {}) {
   const {width:W,depth:D,roofHeight:H}=suite2021.dimensions.estimated;
   const scene=new THREE.Scene();
   scene.background=new THREE.Color(0x9daeb6);
@@ -383,6 +383,7 @@ export function createSuite2021Property(THREE, { maxAnisotropy = 1 } = {}) {
   for(const x of [-34,-12,12,34])for(const z of [-21,-7,7,21])pointLight(x,H-3,z,55);
   // Roof structure remains open to view; no solid false ceiling.
 
+  finishes?.(scene,{concrete,wall,wood,oak:hardwood,paintedTimber,osb,steel,carpet,blue,blueGray,white,galvanized,diffuser,glow});
   scene.updateMatrixWorld(true);
   const solids=solidMeshes.map(mesh=>new THREE.Box3().setFromObject(mesh));
   const inDeck=(x,z)=>deckAreas.some(([l,r,b,f])=>x>=l&&x<=r&&z>=b&&z<=f);
