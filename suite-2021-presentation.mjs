@@ -153,3 +153,17 @@ export function addTrainingPresentation(T,scene,bag){
  mesh(new T.PlaneGeometry(.91,.91),ink,0,.55,1.109,bag);
  for(const y of [-2.08,2.06])mesh(new T.CylinderGeometry(1.105,1.105,.062,32),blue,0,y,0,bag);
 }
+
+// Preserve authored maps and skinned geometry while tuning material highlights.
+export function dressFighter(root){
+ root.traverse(node=>{
+  if(!node.isMesh)return;
+  for(const m of [node.material].flat()){
+   if(!m?.isMeshStandardMaterial)continue;
+   if(/leather/i.test(m.name))m.roughness=.36;
+   if(/rubber|nubuck/i.test(m.name))m.roughness=.62;
+   if(/twill|woven|jersey/i.test(m.name))m.roughness=.84;
+   if(/hardware/i.test(m.name)){m.metalness=.55;m.roughness=.32}
+  }
+ });
+}
