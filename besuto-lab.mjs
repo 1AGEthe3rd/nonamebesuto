@@ -67,11 +67,11 @@ export function createLab(T,scene,deckY){
  }
  const items=placements.map(([id,x,z])=>{
   const deck=x<0,y=deck?deckY:0,root=new T.Group();root.position.set(x,y,z);scene.add(root);
-  const s={id,x,y,z,root,level:deck?'deck':'ground',solid:1.25,offset:0,v:0};
+  const s={id,x,y,z,root,topY:id==="Weave"?5.35:6.3,level:deck?'deck':'ground',solid:1.25,offset:0,v:0};
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
   const ctx=canvas.getContext('2d'),tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;
   const panel=new T.Mesh(new T.PlaneGeometry(4,1),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));
-  panel.position.set(0,6.85,0);root.add(panel);
+  panel.position.set(0,6.85,0);root.add(panel);panel.visible=id==="Records";
   s.label=text=>{if(text===s.text)return;s.text=text;ctx.fillStyle='#111918';ctx.fillRect(0,0,512,128);ctx.fillStyle='#a1ffcb';ctx.textAlign='center';ctx.font='bold 49px sans-serif';ctx.fillText(text,256,82,490);tex.needsUpdate=true};
   s.label(id.toUpperCase());
   if(['Speed','Elastic','Precision','Reaction'].includes(id)){

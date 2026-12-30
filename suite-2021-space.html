@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000"><title>No Name ベスト</title>
 <link rel="icon" href="./favicon-brand.svg">
-<link rel="stylesheet" href="./suite-2021-controls.css?v=build002">
+<link rel="stylesheet" href="./suite-2021-controls.css?v=holo1">
 <link rel="stylesheet" href="./besuto-startup.css">
 <style>html,body{background:#000}
 body.nnb-capture #topbar,body.nnb-capture #context,body.nnb-capture #rewardToast{visibility:hidden!important}
@@ -159,7 +159,8 @@ body.nnb-capture #touchControls{opacity:.18}
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
 
 import { PlayerControls } from './shared/player-controls.mjs';
-import {createLab,Session,Log,Lesson} from './besuto-lab.mjs';
+import {holograms,route} from './besuto-holograms.mjs';
+import {createLab,Session,Log,Lesson} from './besuto-lab.mjs?v=holo1';
 import {stick} from './shared/gamepad-model.mjs';
 import { TouchControls } from './shared/touch-controls.mjs';
 import { steer, turnToward } from './shared/player-locomotion.mjs?v=fighter2';
@@ -620,6 +621,7 @@ function bagAudio(name,strength){
  gameAudio.emit(name,{strength,distance:Math.hypot(dx,dz),side:Math.max(-1,Math.min(1,(dx*Math.cos(yaw)-dz*Math.sin(yaw))/7))});
 }
 function clearInteractionInput(){
+ approach=null;
  touch.clear();controls.clear();heldActions.clear();
  dragPointer=null;velocity.set(0,0,0);
 }
@@ -755,6 +757,53 @@ window.addEventListener('blur',()=>{
 });
 
 const radius=.64, height=5.25;
+let approach=null;
+const equipment=[...lab.items,{id:'Heavy',level:'ground',x:0,y:0,z:4,topY:6.9}];
+if(wardrobe)equipment.push({...wardrobe.spot,id:'Gear',level:'ground',topY:5.5});
+if(signalTerminal)equipment.push({...signalTerminal.spot,id:'Signal',level:'deck',topY:4.2});
+function routeClear(x,z){
+ if(walkableFloor(x,z,support,radius,height)?.kind!==support||lab.blocked(x,z,support))return false;
+ if(support==='deck')return !signalTerminal||Math.hypot(x-signalTerminal.spot.x,z-signalTerminal.spot.z)>1.45;
+ if(wardrobe&&Math.abs(z-wardrobe.spot.z)<1.7&&x>wardrobe.spot.x-7.6&&x<wardrobe.spot.x+1.8)return false;
+ return Math.hypot(x-bagCenter.x,z-bagCenter.z)>bagRadius+radius+.2;
+}
+function atEquipment(item){
+ if(item.id==='Gear')return nearWardrobe();
+ if(item.id==='Heavy')return nearBag;
+ if(item.id==='Signal')return nearSignal();
+ return lab.near(player.position,support)===item;
+}
+function unavailable(){
+ approach=null;rewardToast.textContent='Move closer for a clear route';rewardToast.hidden=false;rewardTime=2;
+}
+const showEquipment=holograms(THREE,equipment,(item,name)=>{
+ if(mode!=='explore'||travelling||support!==item.level)return;
+ if(atEquipment(item)){interact();return}
+ const goal={x:item.x,z:item.z+(item.id==='Gear'?-2.8:item.id==='Heavy'?3.2:2.5)};
+ const path=route(player.position,goal,routeClear);
+ if(!path.length){unavailable();return}
+ approach={item,path,timeout:1.5};
+ renderer.domElement.focus({preventScroll:true});
+});
+function guide(dt,move){
+ if(!approach)return false;
+ if(move.x||move.y||support!==approach.item.level||touch.held.size||controls.keys.size){
+  approach=null;return false;
+ }
+ const p=player.position,goal=approach.path[0];
+ const dx=goal.x-p.x,dz=goal.z-p.z,d=Math.hypot(dx,dz);
+ if(d<(approach.path.length===1?.36:.58)){
+  approach.path.shift();approach.timeout=1.5;
+  if(!approach.path.length){
+   if(atEquipment(approach.item)){approach=null;interact();return true}
+   unavailable();return false;
+  }
+ }else if((approach.timeout-=dt)<=0){unavailable();return false}
+ const angle=yaw+followCamera.orbitOffset,k=.77/Math.max(.1,d);
+ move.x=(dx*Math.cos(angle)-dz*Math.sin(angle))*k;
+ move.y=(dz*Math.cos(angle)+dx*Math.sin(angle))*k;
+ return false;
+}
 let constructionUntil=0;
 function unfinishedNotice(){constructionUntil=performance.now()+1800;}
 function updateConstructionNotice(){const bubble=document.getElementById('constructionNotice');if(bubble)bubble.style.opacity=mode==='explore'&&performance.now()<constructionUntil?'1':'0';}
@@ -924,6 +973,7 @@ function update(dt){
   pitch=THREE.MathUtils.clamp(pitch+response(look.y)*1.85*sensitivity*dt,-.38,.78);
   const isBoxing=mode==='boxing'&&!drill();
   bag.getWorldPosition(bagCenter);
+  if(guide(dt,move))return;
   const lx=move.x,lz=move.y;
   const sprint=controls.keys.has('ShiftLeft')||controls.keys.has('ShiftRight')||buttons[10];
   const analogRun=!['KeyW','KeyA','KeyS','KeyD'].some(code=>controls.keys.has(code));
@@ -1089,6 +1139,7 @@ function render(dt){
  }
  contactShadow.position.copy(player.position);contactShadow.position.y+=.026;
  positionCamera(dt);
+ showEquipment(camera,player.position,mode==='explore'&&!travelling&&!artTest?support:null,approach?.item);
  if(artTest?.inspecting)player.visible=true;
  if(authored){
   authored.root.position.copy(player.position);
