@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Log,Session} from '../besuto-lab.mjs';
 import {Boxing} from '../suite-2021-boxing.mjs';
-import {ShadowMode} from '../besuto-shadow.mjs';
 
 test('no idle credit, completed work survives reload and affects pace and power',()=>{
  let file;
@@ -40,7 +39,7 @@ test('target drills reject premature strikes and incorrect techniques',()=>{
  assert.equal(s.hit(pad,jab),false);
  assert.ok(s.hit(pad,{name:'cross',strength:10}));
 });
-test('stance swaps both hook and uppercut hands, intro holds clear',()=>{
+test('stance swaps both hook and uppercut hands',()=>{
  const b=new Boxing();
  for(const stance of ['orthodox','southpaw']){
   b.stance=stance;
@@ -48,9 +47,6 @@ test('stance swaps both hook and uppercut hands, intro holds clear',()=>{
    b.punch(name);assert.equal(b.strike.side,Number(['jab','hook','leadUpper'].includes(name)===(stance==='southpaw')));b.reset();
   }
  }
- const m=new ShadowMode(),p={x:0,y:0,z:0};
- assert.ok(m.start(p));for(let i=0;i<10;i++)m.update(.1,p,{canOccupy:()=>true});
- assert.ok(m.position.z>5);assert.equal(m.boxing.strike,null);
 });
 import {Lesson} from '../besuto-lab.mjs';
 import {PUNCHES} from '../suite-2021-boxing.mjs';

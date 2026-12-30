@@ -6,7 +6,7 @@ import {Athletics} from '../besuto-athletics.mjs';
 
 const idle={busy:false,heading:Math.PI,yaw:0};
 const frame=1/60;
-test('the camera eases around the actor, then relinquishes control during practice',()=>{
+test('the camera eases around the actor, then relinquishes control during idle',()=>{
  const d=new Performance({},()=>.3);
  let peak=0;
  for(let i=0;i<1900;i++){
@@ -15,9 +15,9 @@ test('the camera eases around the actor, then relinquishes control during practi
   assert.ok(Math.abs(d.offset-before)<.045);
   if(i<175)assert.equal(d.offset,0);
   peak=Math.max(peak,d.offset);
-  if(a.strike)break;
+  assert.equal(a.strike,null);
  }
- assert.ok(peak>2.95&&d.action.strike);
+ assert.ok(peak>2.95);
  const prior=d.offset;
  const a=d.tick(frame,{...idle,busy:true});
  assert.equal(a.strike,null);
@@ -28,7 +28,7 @@ test('the camera eases around the actor, then relinquishes control during practi
  assert.deepEqual(d.frame(1,.12,10,4,.5,false),[1,.12,10,4,.5]);
 });
 
-test('a continuous five-minute session varies practice and keeps camera framing finite',()=>{
+test('a continuous five-minute session varies poses without punches and keeps camera framing finite',()=>{
  let seed=41;
  const d=new Performance({},()=>((seed=seed*16807%2147483647)/2147483647));
  const seen=new Set(), punches=new Set();
@@ -40,8 +40,8 @@ test('a continuous five-minute session varies practice and keeps camera framing 
   assert.ok(shot.every(Number.isFinite));
   assert.ok(shot[2]>2.5&&shot[2]<=10);
  }
- for(const p of ['study','gloves','compose','form','defense','angles','burst','nod'])assert.ok(seen.has(p),p);
- assert.equal(punches.size,4);
+ for(const p of ['study','gloves','compose','fold','loosen','scratch','breathe','nod'])assert.ok(seen.has(p),p);
+ assert.equal(punches.size,0);
 });
 
 test('a confined avatar never rehearses a strike',()=>{

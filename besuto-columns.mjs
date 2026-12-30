@@ -1,7 +1,7 @@
 // Shared action catalogue. Both rails always render the same selected triplet.
 export const pages=[
  ['Jab','Cross','Guard'],['Hook','Upper','Step'],['Rear hook','Lead upper','Feint'],
- ['Box','Stance','Spar'],['Jump','Crouch','Learn']
+ ['Box','Stance','Step'],['Jump','Crouch','Learn']
 ];
 const holds=new Set(['Guard','Crouch']);
 export function snap(page,dy,height,dx=0){

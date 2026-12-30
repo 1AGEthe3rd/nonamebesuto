@@ -2,7 +2,7 @@ const key='nnb.lab.2';
 export const skills=['power','speed','footwork','stamina','defense','accuracy','coordination','reflexes','strength','balance','experience'];
 const rewards={
  Heavy:['power','strength'],Speed:['speed','coordination'],Elastic:['accuracy','reflexes'],
- Shadow:['footwork','coordination'],Spar:['defense','reflexes'],Weave:['balance','defense'],
+ Weave:['balance','defense'],
  Rope:['footwork','stamina'],Precision:['accuracy','power'],Reaction:['reflexes','speed'],
  Squat:['strength','balance'],Run:['stamina','footwork']
 };
@@ -128,7 +128,7 @@ export function createLab(T,scene,deckY){
 
 // Sessions count only after a completed action. All timers use simulation seconds.
 export class Session {
- constructor(log){this.log=log;this.clock=0;this.count=0;this.points=0;this.taken=0;this.message='';this.ready=false;this.next=1;this.distance=0}
+ constructor(log){this.log=log;this.clock=0;this.count=0;this.message='';this.ready=false;this.next=1;this.distance=0}
  credit(id,stats){
   this.log.credit(id,stats);this.count++;this.message=id+'  ·  '+this.count;
  }
