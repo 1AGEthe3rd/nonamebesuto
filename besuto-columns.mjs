@@ -88,7 +88,7 @@ export function columns(root,dispatch,vibrate){
 export function indicatorHolds(touch,command){
  const clearers=[];
  for(const node of touch.sticks){
-  const axis=node.dataset.stick,lower=axis==='move'||axis==='look';
+  const axis=node.dataset.stick,canLock=axis==='move';
   const thumb=node.querySelector('span');
   let active=null,locked=false,lastTap=-Infinity,timer;
   function disarm(){
@@ -101,13 +101,13 @@ export function indicatorHolds(touch,command){
   clearers.push(clear);
   function arm(p,x,y){
    disarm();p.anchor={x,y};p.value=null;
-   if(lower&&Math.hypot(x,y)<.22)return;
+   if(canLock&&Math.hypot(x,y)<.22)return;
    node.dataset.holding='true';
    timer=setTimeout(()=>{
     if(active!==p)return;
-    if(lower){p.value={...touch[axis]};p.translate=thumb.style.translate}
-    node.dataset.latched='true';command(axis,lower?'lock':'center');
-   },lower?750:500);
+    if(canLock){p.value={...touch[axis]};p.translate=thumb.style.translate}
+    node.dataset.latched='true';command(axis,canLock?'lock':'center');
+   },canLock?750:500);
   }
   node.addEventListener('pointerdown',e=>{
    if(e.button!==0||active)return;
@@ -116,14 +116,14 @@ export function indicatorHolds(touch,command){
    const unlocking=locked;
    if(locked)clear();
    active={id:e.pointerId,x:e.clientX,y:e.clientY,start:performance.now(),tap:center&&!unlocking};
-   if(!lower&&center)arm(active,0,0);
+   if(!canLock&&center)arm(active,0,0);
   });
   node.addEventListener('pointermove',e=>{
    const p=active;if(!p||p.id!==e.pointerId)return;
    if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>7){
-    p.tap=false;lastTap=-Infinity;if(!lower)disarm();
+    p.tap=false;lastTap=-Infinity;if(!canLock)disarm();
    }
-   if(!lower)return;
+   if(!canLock)return;
    const {x,y}=touch[axis];
    if(!p.anchor||Math.hypot(x-p.anchor.x,y-p.anchor.y)>.14)arm(p,x,y);
   });

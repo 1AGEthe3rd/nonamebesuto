@@ -91,7 +91,7 @@ body.nnb-capture #touchControls{opacity:.18}
   <div id="bagRoundResults" role="status" hidden></div>
  </section>
  <div id="paused" hidden><button data-action="resume">Resume</button> <label>Graphics <select id="quality"><option>Performance</option><option selected>Balanced</option><option>High</option><option>Cinematic</option></select></label> <button type="button" id="journalOpen">Records</button> <button type="button" id="filmOpen">Film Studio</button> <button type="button" id="cleanHud" aria-pressed="false">Clean HUD</button> <button type="button" id="opportunityOpen">Opportunities</button><details id="labReport"><summary>Performance & controls</summary>
-<p>Swipe either button column. Hold a lower stick steady for ¾ second to lock, tap again to release. Double-tap left to box or relax, right to guard. Hold or double-tap either camera stick to recenter.</p><p>L · Learn   Q · Box / relax   T · Stance   X · Step   F · Feint<br>J K U I · Jab, cross, hook, uppercut   O P · Rear hook, lead uppercut<br>Hold Space to guard. Right stick slips and ducks. E to train or leave.</p>
+<p>Swipe either button column. Hold the movement stick steady for ¾ second to lock, tap again to release. Double-tap left to box or relax, right to guard. Hold or double-tap either camera stick to recenter.</p><p>L · Learn   Q · Box / relax   T · Stance   X · Step   F · Feint<br>J K U I · Jab, cross, hook, uppercut   O P · Rear hook, lead uppercut<br>Hold Space to guard. Lower right rotates the camera. Hold Guard while dragging it to slip or duck. E to train or leave.</p>
 <label>Stick gain <input id="gain" type="range" min=".6" max="1.6" step=".05" value="1"></label>
 <label>Extra dead zone <input id="dead" type="range" min="0" max=".35" step=".01" value="0"></label>
 <label><input id="buzz" type="checkbox"> Haptics</label><pre id="labReadout"></pre></details> <label><input type="checkbox" id="artRain"> Illustrated rain</label>
@@ -104,7 +104,7 @@ body.nnb-capture #touchControls{opacity:.18}
  <section id="sfxPanel" aria-label="Sound effects"><button type="button" id="sfxToggle" aria-pressed="true">Effects: On</button><label>Effects volume <input id="sfxVolume" type="range" min="0" max="1" step=".05" value=".65"></label></section></div>
  <div id="labStatus" hidden></div><div id="touchControls" aria-label="Touch controls">
   <button type="button" class="stick" data-stick="move" aria-label="Move"><span></span></button>
-  <button type="button" class="stick" data-stick="look" aria-label="Lean and duck"><span></span></button>
+  <button type="button" class="stick" data-stick="look" aria-label="Camera angle. Hold Guard to lean or duck"><span></span></button>
   <button type="button" class="stick cameraStick" data-stick="camL" aria-label="Left camera"><span></span></button>
   <button type="button" class="stick cameraStick" data-stick="camR" aria-label="Right camera"><span></span></button>
   <button type="button" class="touch-action" id="touchInteract" hidden>Train</button>
@@ -148,7 +148,7 @@ body.nnb-capture #touchControls{opacity:.18}
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
 
 import { PlayerControls } from './shared/player-controls.mjs';
-import {columns,indicatorHolds} from './besuto-columns.mjs';
+import {columns,indicatorHolds} from './besuto-columns.mjs?v=look1';
 import {holograms,route} from './besuto-holograms.mjs';
 import {createLab,Session,Log,Lesson} from './besuto-lab.mjs?v=holo1';
 import {stick} from './shared/gamepad-model.mjs';
@@ -166,7 +166,7 @@ import { createCombatArt } from './besuto-combat-art.mjs';
 import { createArtStyles, saveArtStyle } from './besuto-art-styles.mjs';
 import { createSuite2021Property } from './suite-2021-property.mjs?v=halo1';
 import { BESUTO_OUTFITS, DEFAULT_BESUTO_OUTFIT, besutoTravelState, hq1FromBesuto } from './shared/besuto-travel.mjs';
-import { addTrainingPresentation, studioFinishes, dressFighter } from './suite-2021-presentation.mjs?v=cinema3';
+import { addTrainingPresentation, dressFighter } from './suite-2021-presentation.mjs?v=warm1';
 import { music } from './besuto-startup-music.mjs';
 import { createGameAudio } from './besuto-audio.mjs';
 import { BagRound } from './besuto-round.mjs';
@@ -205,11 +205,11 @@ renderer.toneMappingExposure=1.05;
 renderer.domElement.tabIndex=0;
 document.body.prepend(renderer.domElement);
 
-const {scene,cameraObstacles,walkableFloor,footSurface,deckY,garageDoor}=createSuite2021Property(THREE,{finishes:studioFinishes,
+const {scene,cameraObstacles,walkableFloor,footSurface,deckY,garageDoor}=createSuite2021Property(THREE,{
  maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),
 });
 addEventListener('pageshow',()=>{artStyles.apply('besuto');});
-const artStyles=createArtStyles(THREE,scene,renderer,{preserveLighting:true});artStyles.apply('besuto');try{saveArtStyle(localStorage,'besuto');}catch{}
+const artStyles=createArtStyles(THREE,scene,renderer);artStyles.apply('besuto');try{saveArtStyle(localStorage,'besuto');}catch{}
 
 const combatArt=createCombatArt(THREE,scene);
 const weatherArt=createWeatherArt(THREE,scene);const rainToggle=document.querySelector('#artRain');try{rainToggle.checked=localStorage.getItem('nnb.art.rain.v1')==='1';}catch{}rainToggle.onchange=()=>{try{localStorage.setItem('nnb.art.rain.v1',rainToggle.checked?'1':'0');}catch{}};
@@ -237,8 +237,8 @@ const releaseHolds=indicatorHolds(touch,(axis,gesture)=>{
  if(ui('buzz').checked)navigator.vibrate?.(12);
  if(gesture==='lock')return;
  if(axis==='move'&&!station&&(mode==='explore'||free))action('Box','tap');
- if(axis==='look'&&!drill()){action('Guard','tap');shortGuard=.58}
- if(axis==='camL'||axis==='camR'){
+ if(axis==='look'&&gesture==='double'&&!drill()){action('Guard','tap');shortGuard=.58}
+ if(axis==='camL'||axis==='camR'||(axis==='look'&&gesture==='center')){
   centerAngle=player.rotation.y-Math.PI;recenter=.57;manualTime=2.4;
   yaw=director.takeCamera(yaw);
  }
@@ -313,7 +313,7 @@ const bagHardware=new THREE.MeshStandardMaterial({color:0x414b4a,roughness:.42,m
 const bagPivot=new THREE.Group();
 bagPivot.position.set(0,15.4,4);
 const bag=new THREE.Mesh(new THREE.CylinderGeometry(bagRadius,bagRadius*.97,bagHalfHeight*2,24),
- new THREE.MeshStandardMaterial({color:0x111620,roughness:.32}));
+ new THREE.MeshStandardMaterial({color:0x28312c,roughness:.43}));
 bag.position.y=-10.95;
 bagPivot.add(bag);
 const seam=new THREE.Mesh(new THREE.TorusGeometry(bagRadius,.038,8,24),bagHardware);
@@ -930,8 +930,11 @@ function update(dt){
  if(mode==='explore'){coach?.update(dt,player.position,false);peopleTime+=dt;residents.update(peopleTime,player.position);}
  if(mode==='explore'||mode==='boxing'){
   const manualPad=mode!=='boxing'||buttons[7];
-  const defense=manualPad?{...touch.look}:stick(touch.look.x+look.x,touch.look.y+look.y,0);
-  const cameraStick=[touch.camL,touch.camR].find(a=>a&&(a.x||a.y));
+  // Keep physical pad defense independent of the touch camera.
+  const defending=touch.held.has('guard');
+  const defense=manualPad?{x:0,y:0}:{...look};
+  if(defending){defense.x+=touch.look.x;defense.y+=touch.look.y}
+  const cameraStick=[touch.camL,touch.camR,!defending&&touch.look].find(a=>a&&(a.x||a.y));
   if(cameraStick||!manualPad)Object.assign(look,cameraStick||{x:0,y:0});
   for(const axis of [move,look,defense]){
    const clean=stick(axis.x,axis.y,+ui('dead').value);
@@ -946,7 +949,7 @@ function update(dt){
   }
   else manualTime=Math.max(0,manualTime-dt);
   const response=(axis)=>Math.sign(axis)*Math.abs(axis)**1.35;
-  // Both upper sticks use the same camera response.
+  // All camera sticks use the same camera response.
   // Positive X moves the camera right; negative Y raises it.
   if(director.mix&&(dragPointer!==null||Math.hypot(look.x,look.y)>.015)){
    yaw=director.takeCamera(yaw);
