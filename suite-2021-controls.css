@@ -29,7 +29,16 @@ body.touch-active #training, body.touch-active #context { display: none; }
 [data-stick="move"] { left: var(--left); }
 [data-stick="look"], [data-stick="strike"] { right: var(--right); }
 #touchControls .touch-action { min-width: 44px; min-height: 44px; font-size: 12px; opacity: .86; }
-#touchPause { right: var(--right); top: var(--top); }
+#touchControls #touchPause {
+  left: 50%; bottom: var(--bottom); transform: translateX(-50%);
+  width: var(--key); height: var(--key); padding: 0; border-radius: 50%;
+  background: black; border: 1px solid #a9d5f693; opacity: 1;
+}
+#touchPause img { display: block; width: 100%; height: 100%; pointer-events: none; }
+#touchControls #touchPause:active { border-color: #1bfd9c; transform: translateX(-50%) scale(.94); }
+@media (max-width: 340px) {
+  #touchControls { --left: max(9px, env(safe-area-inset-left)); --right: max(9px, env(safe-area-inset-right)); }
+}
 #touchExit { left: var(--left); top: var(--top); }
 #strikeHint { position: absolute; right: calc(var(--right) + var(--stick) + 8px);
   bottom: calc(var(--bottom) + 12px); max-width: 108px; text-align: right; font-size: 11px;
@@ -37,10 +46,6 @@ body.touch-active #training, body.touch-active #context { display: none; }
 @media (orientation: landscape) and (max-height: 500px) {
   #touchControls { --stick: 72px; --bottom: max(10px, env(safe-area-inset-bottom)); }
 }
-.pause-glyph { display: block; width: 10px; height: 11px; margin: auto;
-  border: solid currentColor; border-width: 0 2px; }
-
-
 #paused { width:min(280px,90vw);max-height:85dvh;overflow:auto;top:50%;transform:translate(-50%,-50%); }
 #sfxPanel { display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #ffffff25; }
 #paused label { display:grid;gap:4px; }
